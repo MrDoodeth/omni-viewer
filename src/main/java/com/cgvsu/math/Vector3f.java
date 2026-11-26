@@ -1,18 +1,51 @@
 package com.cgvsu.math;
 
 // Это заготовка для собственной библиотеки для работы с линейной алгеброй
-public class Vector3f {
+public class Vector3f extends Vector {
+    public final float x, y, z;
+
     public Vector3f(float x, float y, float z) {
+        super(x, y, z);
         this.x = x;
         this.y = y;
         this.z = z;
     }
 
-    public boolean equals(Vector3f other) {
-        // todo: желательно, чтобы это была глобальная константа
-        final float eps = 1e-7f;
-        return Math.abs(x - other.x) < eps && Math.abs(y - other.y) < eps && Math.abs(z - other.z) < eps;
+    public Vector3f cross(Vector3f other) {
+        return new Vector3f(
+                this.at(1) * other.at(2) - this.at(2) * other.at(1),
+                this.at(2) * other.at(0) - this.at(0) * other.at(2),
+                this.at(0) * other.at(1) - this.at(1) * other.at(0)
+        );
     }
 
-    public float x, y, z;
+    @Override
+    public Vector3f add(Vector other) {
+        Vector v = super.add(other);
+        return new Vector3f(v.at(0), v.at(1), v.at(2));
+    }
+
+    @Override
+    public Vector3f subtract(Vector other) {
+        Vector v = super.subtract(other);
+        return new Vector3f(v.at(0), v.at(1), v.at(2));
+    }
+
+    @Override
+    public Vector3f multiply(float other) {
+        Vector v = super.multiply(other);
+        return new Vector3f(v.at(0), v.at(1), v.at(2));
+    }
+
+    @Override
+    public Vector3f divide(float other) {
+        Vector v = super.divide(other);
+        return new Vector3f(v.at(0), v.at(1), v.at(2));
+    }
+
+    @Override
+    public Vector3f normalize() {
+        Vector v = super.normalize();
+        return new Vector3f(v.at(0), v.at(1), v.at(2));
+    }
 }
