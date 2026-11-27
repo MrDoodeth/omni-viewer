@@ -1,52 +1,190 @@
 package com.cgvsu;
 
+import com.cgvsu.objreader.ObjReader;
+import com.cgvsu.scene.SceneDocument;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
+import javafx.concurrent.WorkerStateEvent;
+import javafx.event.Event;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Side;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+import javax.vecmath.Vector3f;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Run on a desktop or with xvfb-run to exercise actual FXML, controller and window creation. */
+/** Run on a desktop or with xvfb-run: exercises real FXML, controls and background file tasks. */
 @EnabledIfEnvironmentVariable(named = "DISPLAY", matches = ".+")
 class ApplicationStartupTest {
-    @Test void startsWindowAndWiresSaveAction() throws Exception {
-        CompletableFuture<Void> started = new CompletableFuture<>();
+    @BeforeAll static void startToolkit() throws Exception {
+        CompletableFuture<Void> ready = new CompletableFuture<>();
         Platform.startup(() -> {
             Platform.setImplicitExit(false);
-            Platform.runLater(() -> checkWindow(started));
+            ready.complete(null);
         });
-        started.get(20, TimeUnit.SECONDS);
+        ready.get(20, TimeUnit.SECONDS);
     }
 
-    private static void checkWindow(CompletableFuture<Void> started) {
+    @AfterAll static void stopToolkit() { Platform.exit(); }
+
+    private static <T> T onFx(Callable<T> action) throws Exception {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try { result.complete(action.call()); }
+            catch (Throwable exception) { result.completeExceptionally(exception); }
+        });
+        return result.get(20, TimeUnit.SECONDS);
+    }
+
+    @Test void startsWindowAndWiresSaveAction() throws Exception {
+        onFx(() -> {
             Stage stage = new Stage();
             Simple3DViewer application = new Simple3DViewer();
             try {
                 application.start(stage);
                 assertTrue(stage.isShowing());
                 assertEquals("Omni Viewer", stage.getTitle());
-                var root = (BorderPane) stage.getScene().getRoot();
-                var menus = (MenuBar) root.getTop();
-                var save = menus.getMenus().getFirst().getItems().get(1);
-                assertTrue(save.isDisable(), "Save must be disabled before loading a model");
+                var menus = (MenuBar) ((BorderPane) stage.getScene().getRoot()).getTop();
+                var save = menus.getMenus().getFirst().getItems().stream()
+                        .filter(item -> "saveModelMenuItem".equals(item.getId())).findFirst().orElseThrow();
+                assertTrue(save.isDisable());
                 assertNotNull(save.getOnAction());
                 assertEquals(new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN), save.getAccelerator());
-                started.complete(null);
-            } catch (Throwable exception) {
-                started.completeExceptionally(exception);
             } finally {
                 application.stop();
                 stage.close();
-                Platform.exit();
             }
+            return null;
+        });
     }
+
+    @Test void bottomTabsCreateSelectAndCloseIndependentScenes() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                assertEquals(Side.BOTTOM, view.tabs().getSide());
+                assertEquals(1, view.tabs().getTabs().size());
+                SceneDocument first = document(view.tabs().getTabs().getFirst());
+                view.controller().handleCameraForward(null);
+                Vector3f firstPosition = new Vector3f(first.getCamera().getPosition());
+                view.add().fire();
+                assertEquals(2, view.tabs().getTabs().size());
+                Tab secondTab = view.tabs().getSelectionModel().getSelectedItem();
+                SceneDocument second = document(secondTab);
+                assertNull(second.getModel());
+                assertTrue(view.save().isDisable());
+                assertEquals(new Vector3f(0, 0, 100), second.getCamera().getPosition());
+                view.controller().handleCameraLeft(null);
+                view.tabs().getSelectionModel().selectFirst();
+                assertEquals(firstPosition, first.getCamera().getPosition());
+                view.controller().handleCameraUp(null);
+                assertEquals(0, second.getCamera().getPosition().y);
+                view.tabs().getSelectionModel().select(secondTab);
+                Event.fireEvent(secondTab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+                assertEquals(1, view.tabs().getTabs().size());
+                assertSame(first, document(view.tabs().getSelectionModel().getSelectedItem()));
+                Event.fireEvent(view.tabs().getTabs().getFirst(), new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+                assertEquals(1, view.tabs().getTabs().size());
+                assertNotSame(first, document(view.tabs().getTabs().getFirst()));
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test void backgroundLoadAndSaveStayWithOriginatingTab(@TempDir Path directory) throws Exception {
+        Path input = directory.resolve("triangle.obj");
+        Path output = directory.resolve("saved.obj");
+        Files.writeString(input, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3");
+        View view = onFx(ApplicationStartupTest::openView);
+        try {
+            CompletableFuture<Void> loaded = onFx(() -> {
+                SceneDocument first = document(view.tabs().getTabs().getFirst());
+                var task = view.controller().loadModel(first, input);
+                var completion = observe(task);
+                assertFalse(view.tabs().getTabs().getFirst().isClosable());
+                assertTrue(view.load().isDisable());
+                view.add().fire(); // Switch before the queued completion callback can run.
+                assertFalse(view.load().isDisable());
+                assertTrue(view.save().isDisable());
+                return completion;
+            });
+            loaded.get(20, TimeUnit.SECONDS);
+            CompletableFuture<Void> saved = onFx(() -> {
+                SceneDocument first = document(view.tabs().getTabs().getFirst());
+                SceneDocument second = document(view.tabs().getTabs().get(1));
+                assertNotNull(first.getModel());
+                assertEquals(input, first.getModelPath());
+                assertFalse(first.isBusy());
+                assertNull(second.getModel());
+                assertNull(second.getModelPath());
+                assertTrue(view.save().isDisable());
+                view.tabs().getSelectionModel().selectFirst();
+                assertFalse(view.save().isDisable());
+                var task = view.controller().saveModel(first, output);
+                var completion = observe(task);
+                view.tabs().getSelectionModel().selectLast();
+                return completion;
+            });
+            saved.get(20, TimeUnit.SECONDS);
+            assertEquals(3, ObjReader.readFile(output).vertices.size());
+            onFx(() -> {
+                assertEquals(output, document(view.tabs().getTabs().getFirst()).getModelPath());
+                assertNull(document(view.tabs().getTabs().getLast()).getModelPath());
+                assertTrue(view.save().isDisable());
+                assertFalse(view.load().isDisable());
+                assertTrue(view.tabs().getTabs().getFirst().isClosable());
+                return null;
+            });
+        } finally {
+            onFx(() -> { closeView(view); return null; });
+        }
+    }
+
+    private static CompletableFuture<Void> observe(Task<?> task) {
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        task.addEventHandler(WorkerStateEvent.WORKER_STATE_SUCCEEDED, event -> completion.complete(null));
+        task.addEventHandler(WorkerStateEvent.WORKER_STATE_FAILED, event -> completion.completeExceptionally(task.getException()));
+        return completion;
+    }
+
+    private static View openView() throws Exception {
+        FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("fxml/gui.fxml"));
+        BorderPane root = loader.load();
+        Stage stage = new Stage();
+        stage.setScene(new Scene(root, 1000, 700));
+        stage.show();
+        root.applyCss();
+        root.layout();
+        return new View(stage, loader.getController(), (TabPane) loader.getNamespace().get("sceneTabs"),
+                (Button) loader.getNamespace().get("newSceneButton"),
+                (MenuItem) loader.getNamespace().get("loadModelMenuItem"),
+                (MenuItem) loader.getNamespace().get("saveModelMenuItem"));
+    }
+
+    private static SceneDocument document(Tab tab) { return (SceneDocument) tab.getUserData(); }
+    private static void closeView(View view) { view.controller().dispose(); view.stage().close(); }
+    private record View(Stage stage, GuiController controller, TabPane tabs, Button add, MenuItem load, MenuItem save) { }
 }

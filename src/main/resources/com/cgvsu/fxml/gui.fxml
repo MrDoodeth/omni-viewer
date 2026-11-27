@@ -3,6 +3,11 @@
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.StackPane?>
@@ -12,6 +17,11 @@
     <top>
     <MenuBar>
         <Menu mnemonicParsing="false" text="File">
+            <MenuItem fx:id="newSceneMenuItem" mnemonicParsing="false" onAction="#onNewSceneMenuItemClick" text="New Scene">
+                <accelerator>
+                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="N"/>
+                </accelerator>
+            </MenuItem>
             <MenuItem fx:id="loadModelMenuItem" mnemonicParsing="false" onAction="#onOpenModelMenuItemClick" text="Load Model">
             <accelerator>
                 <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="F"/>
@@ -57,5 +67,20 @@
         </Menu>
     </MenuBar>
     </top>
-    <center><StackPane fx:id="viewport"><Canvas fx:id="canvas" /></StackPane></center>
+    <center>
+        <StackPane fx:id="viewport">
+            <Canvas fx:id="canvas" />
+            <Label fx:id="emptySceneHint" text="Empty scene — load an OBJ model to begin" mouseTransparent="true"
+                   style="-fx-text-fill: #727272; -fx-font-size: 15px;"/>
+        </StackPane>
+    </center>
+    <bottom>
+        <HBox alignment="CENTER_LEFT" spacing="4" style="-fx-background-color: -fx-control-inner-background; -fx-border-color: -fx-box-border; -fx-border-width: 1 0 0 0;">
+            <padding><Insets top="2" right="4" bottom="2" left="4"/></padding>
+            <Button fx:id="newSceneButton" text="+" accessibleText="New scene" onAction="#onNewSceneMenuItemClick"
+                    style="-fx-font-size: 18px;"/>
+            <TabPane fx:id="sceneTabs" side="BOTTOM" tabClosingPolicy="ALL_TABS" tabMinWidth="100"
+                     minHeight="36" prefHeight="36" maxHeight="36" HBox.hgrow="ALWAYS"/>
+        </HBox>
+    </bottom>
 </BorderPane>
