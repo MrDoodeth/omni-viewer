@@ -17,6 +17,8 @@ public final class Model {
     private long revision;
     private boolean readOnly;
     private ReadLease activeLease;
+    private ObjSource objSource;
+    private long objSourceRevision;
 
     public Model() {
     }
@@ -30,6 +32,17 @@ public final class Model {
     public int getNormalCount() { return normals.size(); }
     public int getPolygonCount() { return polygons.size(); }
     public long getRevision() { return revision; }
+
+    /** Reader-only provenance: source text remains valid only until the geometry changes. */
+    public synchronized void attachObjSource(ObjSource source) {
+        requireWritable();
+        if (objSource != null) throw new IllegalStateException("OBJ source is already attached.");
+        objSource = java.util.Objects.requireNonNull(source, "source");
+        objSourceRevision = revision;
+    }
+
+    public synchronized ObjSource getObjSource() { return objSource; }
+    public synchronized boolean isObjSourceCurrent() { return objSource != null && revision == objSourceRevision; }
 
     /** Unmodifiable detached snapshots, including copies of the mutable vectors and polygons. */
     public List<Vector3f> getVertices() { return List.copyOf(copyVector3List(vertices)); }

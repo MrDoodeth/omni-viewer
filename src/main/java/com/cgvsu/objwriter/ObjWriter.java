@@ -4,6 +4,7 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
+import com.cgvsu.model.ObjSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,14 @@ public final class ObjWriter {
 
     /** Uses Float.toString for lossless float round trips, including tiny coordinates. */
     public static String write(Model model) {
+        if (model == null) throw new ObjWriterException("Model must not be null.");
+        ObjSource source = model.getObjSource();
+        if (source != null) {
+            if (!model.isObjSourceCurrent()) {
+                throw new ObjWriterException("The imported OBJ was modified. Its original records cannot yet be safely reconciled with edited geometry.");
+            }
+            return source.text();
+        }
         return serialize(model, null);
     }
 
@@ -39,7 +48,12 @@ public final class ObjWriter {
     /** Serialize and validate before touching the destination; replace via a sibling temporary file. */
     public static void writeFile(Path path, Model model) throws IOException {
         String content = write(model);
-        Path destination = path.toAbsolutePath();
+        Path destination = path.toAbsolutePath().normalize();
+        ObjSource source = model.getObjSource();
+        if (source != null && source.hasMaterialLibrary()
+                && (source.baseDirectory() == null || !source.baseDirectory().equals(destination.getParent()))) {
+            throw new ObjWriterException("Cannot safely save an OBJ with material libraries to a different directory; relative resource paths are not rewritten yet.");
+        }
         Path temporary = Files.createTempFile(destination.getParent(), ".omni-viewer-", ".obj.tmp");
         try {
             Files.writeString(temporary, content, StandardCharsets.UTF_8);

@@ -4,6 +4,7 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
+import com.cgvsu.model.ObjSource;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -27,21 +28,29 @@ public final class ObjReader {
     public static Model read(String fileContent) {
         if (fileContent == null) throw new ObjReaderException("File content must not be null.", 0);
         try {
-            return readFrom(new StringReader(fileContent));
+            return readText(fileContent, null);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception); // StringReader does not perform external I/O.
         }
     }
 
     public static Model readFile(Path path) throws IOException {
-        try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            return readFrom(reader);
-        }
+        Path absolute = path.toAbsolutePath().normalize();
+        return readText(Files.readString(absolute, StandardCharsets.UTF_8), absolute.getParent());
     }
 
     /** Does not close the caller's reader. File I/O errors are not treated as syntax errors. */
     public static Model readFrom(Reader source) throws IOException {
         if (source == null) throw new ObjReaderException("Reader must not be null.", 0);
+        StringBuilder text = new StringBuilder();
+        char[] buffer = new char[8192];
+        int count;
+        while ((count = source.read(buffer)) != -1) text.append(buffer, 0, count);
+        return readText(text.toString(), null);
+    }
+
+    private static Model readText(String text, Path baseDirectory) throws IOException {
+        Reader source = new StringReader(text);
         BufferedReader reader = source instanceof BufferedReader buffered ? buffered : new BufferedReader(source);
         GeometryDraft result = new GeometryDraft();
         StringBuilder logicalLine = new StringBuilder();
@@ -74,7 +83,9 @@ public final class ObjReader {
             validateIndices(face.normals(), result.normals.size(), "Normal", face.lineNumber());
             polygons.add(new Polygon(face.vertices(), face.textures(), face.normals()));
         }
-        return new Model(result.vertices, result.textureVertices, result.normals, polygons);
+        Model model = new Model(result.vertices, result.textureVertices, result.normals, polygons);
+        model.attachObjSource(new ObjSource(text, baseDirectory, result.hasMaterialLibrary));
+        return model;
     }
 
     private static void parseLine(String line, int lineNumber, GeometryDraft result) {
@@ -92,6 +103,7 @@ public final class ObjReader {
                 resolveRelativeIndices(face.normals(), result.normals.size(), "Normal", lineNumber);
                 result.faces.add(face);
             }
+            case "mtllib" -> result.hasMaterialLibrary = true;
             default -> { /* Geometry-only reader: unsupported directives are not preserved. */ }
         }
     }
@@ -203,6 +215,7 @@ public final class ObjReader {
         private final List<Vector2f> textureVertices = new ArrayList<>();
         private final List<Vector3f> normals = new ArrayList<>();
         private final List<ParsedFace> faces = new ArrayList<>();
+        private boolean hasMaterialLibrary;
     }
 
     private record ParsedFace(List<Integer> vertices, List<Integer> textures, List<Integer> normals, int lineNumber) { }
