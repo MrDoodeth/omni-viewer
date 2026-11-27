@@ -17,13 +17,25 @@ public class RenderEngine {
             final int width,
             final int height)
     {
-        Matrix4f modelMatrix = rotateScaleTranslate();
+        render(graphicsContext, camera, mesh, rotateScaleTranslate(), width, height);
+    }
+
+    /** Renders local geometry using a column-vector model matrix, without changing the mesh. */
+    public static void render(
+            final GraphicsContext graphicsContext,
+            final Camera camera,
+            final Model mesh,
+            final Matrix4f modelMatrix,
+            final int width,
+            final int height)
+    {
+        if (width <= 0 || height <= 0) return;
         Matrix4f viewMatrix = camera.getViewMatrix();
         Matrix4f projectionMatrix = camera.getProjectionMatrix();
 
-        Matrix4f modelViewProjectionMatrix = new Matrix4f(modelMatrix);
+        Matrix4f modelViewProjectionMatrix = new Matrix4f(projectionMatrix);
         modelViewProjectionMatrix.mul(viewMatrix);
-        modelViewProjectionMatrix.mul(projectionMatrix);
+        modelViewProjectionMatrix.mul(modelMatrix);
 
         final int nPolygons = mesh.polygons.size();
         for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
@@ -35,11 +47,12 @@ public class RenderEngine {
 
                 javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
 
-                Point2f resultPoint = vertexToPoint(multiplyMatrix4ByVector3(modelViewProjectionMatrix, vertexVecmath), width, height);
+                Point2f resultPoint = projectVertex(modelViewProjectionMatrix, vertexVecmath, width, height);
                 resultPoints.add(resultPoint);
             }
 
             for (int vertexInPolygonInd = 1; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
+                if (resultPoints.get(vertexInPolygonInd - 1) == null || resultPoints.get(vertexInPolygonInd) == null) continue;
                 graphicsContext.strokeLine(
                         resultPoints.get(vertexInPolygonInd - 1).x,
                         resultPoints.get(vertexInPolygonInd - 1).y,
@@ -47,12 +60,24 @@ public class RenderEngine {
                         resultPoints.get(vertexInPolygonInd).y);
             }
 
-            if (nVerticesInPolygon > 0)
+            if (nVerticesInPolygon > 0 && resultPoints.get(nVerticesInPolygon - 1) != null && resultPoints.get(0) != null)
                 graphicsContext.strokeLine(
                         resultPoints.get(nVerticesInPolygon - 1).x,
                         resultPoints.get(nVerticesInPolygon - 1).y,
                         resultPoints.get(0).x,
                         resultPoints.get(0).y);
         }
+    }
+
+    // Guard undefined projections without throwing from the UI render loop.
+    // Edges crossing the camera plane still require full clipping in the rasterizer.
+    static Point2f projectVertex(Matrix4f matrix, javax.vecmath.Vector3f vertex, int width, int height) {
+        Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
+        matrix.transform(clip);
+        if (!Float.isFinite(clip.w) || clip.w <= 0) return null;
+        javax.vecmath.Vector3f ndc = new javax.vecmath.Vector3f(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
+        if (!Float.isFinite(ndc.x) || !Float.isFinite(ndc.y) || !Float.isFinite(ndc.z)) return null;
+        Point2f point = vertexToPoint(ndc, width, height);
+        return Float.isFinite(point.x) && Float.isFinite(point.y) ? point : null;
     }
 }
