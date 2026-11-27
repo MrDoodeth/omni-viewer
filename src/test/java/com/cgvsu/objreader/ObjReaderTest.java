@@ -51,7 +51,7 @@ class ObjReaderTest {
     @Test
     void readsWhitespaceCommentsAndRelativeIndices() {
         var model = ObjReader.read("  v 0 0 0\n v 1 0 0\n v 0 1 0\n  f -3 -2 -1 # triangle\n");
-        Assertions.assertEquals(java.util.List.of(0, 1, 2), model.polygons.get(0).getVertexIndices());
+        Assertions.assertEquals(java.util.List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
     }
 
     @Test
@@ -70,8 +70,8 @@ class ObjReaderTest {
             try (var input = ObjReaderTest.class.getResourceAsStream("/examples/" + name)) {
                 Assertions.assertNotNull(input, name);
                 var model = ObjReader.read(new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
-                Assertions.assertFalse(model.vertices.isEmpty());
-                Assertions.assertFalse(model.polygons.isEmpty());
+                Assertions.assertTrue(model.getVertexCount() > 0);
+                Assertions.assertTrue(model.getPolygonCount() > 0);
             }
         }
     }

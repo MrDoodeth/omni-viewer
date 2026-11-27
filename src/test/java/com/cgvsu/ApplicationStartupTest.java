@@ -149,7 +149,7 @@ class ApplicationStartupTest {
                 return completion;
             });
             saved.get(20, TimeUnit.SECONDS);
-            assertEquals(3, ObjReader.readFile(output).vertices.size());
+            assertEquals(3, ObjReader.readFile(output).getVertexCount());
             onFx(() -> {
                 assertEquals(output, document(view.tabs().getTabs().getFirst()).getModelPath());
                 assertNull(document(view.tabs().getTabs().getLast()).getModelPath());

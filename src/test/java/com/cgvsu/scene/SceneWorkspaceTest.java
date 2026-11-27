@@ -39,7 +39,7 @@ class SceneWorkspaceTest {
         assertNull(second.getModelPath());
         assertEquals(new Vector3f(), second.getTransform().getTranslation());
         second.installModel(triangle(), Path.of("second.obj"), 2);
-        second.getModel().vertices.getFirst().x = 42;
+        second.getModel().setVertex(0, new com.cgvsu.math.Vector3f(42, 0, 0));
         second.getCamera().movePosition(new Vector3f(-3, 0, 0));
         second.getTransform().setScale(new Vector3f(2, 2, 2));
 
@@ -47,7 +47,7 @@ class SceneWorkspaceTest {
         assertEquals(position, first.getCamera().getPosition());
         assertEquals(new Vector3f(4, 5, 6), first.getTransform().getTranslation());
         assertEquals(new Vector3f(1, 1, 1), first.getTransform().getScale());
-        assertEquals(0, first.getModel().vertices.getFirst().x);
+        assertEquals(0, first.getModel().getVertex(0).x);
         assertEquals(Path.of("first.obj").toAbsolutePath(), first.getModelPath());
     }
 
@@ -135,7 +135,7 @@ class SceneWorkspaceTest {
         assertThrows(IllegalStateException.class, () -> scene.setModelPath(Path.of("empty.obj")));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(triangle(), Path.of("bad.obj"), 0));
         Model large = triangle();
-        large.vertices.getFirst().x = Float.MAX_VALUE;
+        large.setVertex(0, new com.cgvsu.math.Vector3f(Float.MAX_VALUE, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(large, Path.of("large.obj"), 1));
         assertNull(scene.getModel());
     }

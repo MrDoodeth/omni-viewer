@@ -37,13 +37,17 @@ public class RenderEngine {
         modelViewProjectionMatrix.mul(viewMatrix);
         modelViewProjectionMatrix.mul(modelMatrix);
 
-        final int nPolygons = mesh.polygons.size();
+        // Read detached collections once per render, never once per polygon corner.
+        var vertices = mesh.getVertices();
+        var polygons = mesh.getPolygons();
+        final int nPolygons = polygons.size();
         for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
-            final int nVerticesInPolygon = mesh.polygons.get(polygonInd).getVertexIndices().size();
+            var indices = polygons.get(polygonInd).getVertexIndices();
+            final int nVerticesInPolygon = indices.size();
 
             ArrayList<Point2f> resultPoints = new ArrayList<>();
             for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                Vector3f vertex = mesh.vertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd));
+                Vector3f vertex = vertices.get(indices.get(vertexInPolygonInd));
 
                 javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
 

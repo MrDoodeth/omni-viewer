@@ -42,18 +42,18 @@ class ObjWriterTest {
 
     @Test void writesAllSupportedFaceForms() {
         Model model = completeTriangleModel();
-        model.polygons.add(polygon(indices(0, 1, 2), indices(), indices()));
-        model.polygons.add(polygon(indices(0, 1, 2), indices(2, 1, 0), indices()));
-        model.polygons.add(polygon(indices(0, 1, 2), indices(), indices(0, 0, 0)));
-        model.polygons.add(polygon(indices(0, 1, 2), indices(2, 1, 0), indices(0, 0, 0)));
+        model.addPolygon(polygon(indices(0, 1, 2), indices(), indices()));
+        model.addPolygon(polygon(indices(0, 1, 2), indices(2, 1, 0), indices()));
+        model.addPolygon(polygon(indices(0, 1, 2), indices(), indices(0, 0, 0)));
+        model.addPolygon(polygon(indices(0, 1, 2), indices(2, 1, 0), indices(0, 0, 0)));
         assertEquals(COMPLETE_OBJ, ObjWriter.write(model, PRECISION));
     }
 
     @Test void writesPolygonWithMoreThanThreeVerticesWithoutTriangulation() {
         Model model = new Model();
-        model.vertices.addAll(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0),
+        model.setVertices(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0),
                 new Vector3f(1, 1, 0), new Vector3f(0, 1, 0)));
-        model.polygons.add(polygon(indices(0, 1, 2, 3), indices(), indices()));
+        model.addPolygon(polygon(indices(0, 1, 2, 3), indices(), indices()));
         assertEquals("""
                 v 0.000000 0.000000 0.000000
                 v 1.000000 0.000000 0.000000
@@ -68,7 +68,7 @@ class ObjWriterTest {
         try {
             Locale.setDefault(Locale.GERMANY);
             Model model = new Model();
-            model.vertices.add(new Vector3f(1.5f, -2.25f, -0.0f));
+            model.addVertex(new Vector3f(1.5f, -2.25f, -0.0f));
             assertEquals("v 1.500000 -2.250000 -0.000000\n", ObjWriter.write(model, PRECISION));
             assertEquals("v 1.5 -2.25 -0.0\n", ObjWriter.write(model));
         } finally {
@@ -78,7 +78,7 @@ class ObjWriterTest {
 
     @Test void roundsCoordinatesToSixDecimalPlaces() {
         Model model = new Model();
-        model.vertices.add(new Vector3f(1.2345678f, -1.2345678f, 0));
+        model.addVertex(new Vector3f(1.2345678f, -1.2345678f, 0));
         assertEquals("v 1.234568 -1.234568 0.000000\n", ObjWriter.write(model, PRECISION));
     }
 
@@ -92,7 +92,7 @@ class ObjWriterTest {
 
     @Test void writerAndReaderRoundTripKeepsCanonicalRepresentation() {
         Model model = completeTriangleModel();
-        model.polygons.add(polygon(indices(0, 1, 2), indices(0, 1, 2), indices(0, 0, 0)));
+        model.addPolygon(polygon(indices(0, 1, 2), indices(0, 1, 2), indices(0, 0, 0)));
         String serialized = ObjWriter.write(model, PRECISION);
         assertEquals(serialized, ObjWriter.write(ObjReader.read(serialized), PRECISION));
     }
@@ -103,9 +103,9 @@ class ObjWriterTest {
 
     @Test void defaultExportPreservesSmallAndLargeFloatsExactly() {
         Model model = completeTriangleModel();
-        model.vertices.set(0, new Vector3f(Float.MIN_VALUE, Float.MAX_VALUE, -0.0f));
-        model.vertices.set(1, new Vector3f(1.2345678f, -1e-20f, 1e20f));
-        model.polygons.add(polygon(indices(0, 1, 2), indices(), indices()));
+        model.setVertex(0, new Vector3f(Float.MIN_VALUE, Float.MAX_VALUE, -0.0f));
+        model.setVertex(1, new Vector3f(1.2345678f, -1e-20f, 1e20f));
+        model.addPolygon(polygon(indices(0, 1, 2), indices(), indices()));
         Model restored = ObjReader.read(ObjWriter.write(model));
         assertModelEquals(model, restored);
     }
@@ -123,44 +123,22 @@ class ObjWriterTest {
         }
     }
 
-    @Test void rejectsMalformedModelWithoutMutatingIt() {
-        Model model = completeTriangleModel();
-        var face = polygon(indices(0, 1, 2), indices(0, 1), indices());
-        model.polygons.add(face);
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        assertEquals(List.of(0, 1), face.getTextureVertexIndices());
-        face.setTextureVertexIndices(indices());
-        face.setVertexIndices(indices(-1, 1, 2));
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        face.setVertexIndices(indices(0, 1, 3));
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        face.setVertexIndices(indices(0, 1, 2));
-        face.setNormalIndices(indices(0, 0, 1));
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        face.setNormalIndices(indices());
-        face.setTextureVertexIndices(indices(0, 1, 3));
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        face.setTextureVertexIndices(null);
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        model.polygons.set(0, null);
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
+    @Test void invalidEditsAreRejectedBeforeTheyCanReachWriter() {
+        Model model = ObjReader.read(COMPLETE_OBJ);
+        String original = ObjWriter.write(model);
+        assertThrows(IllegalArgumentException.class, () -> model.setPolygon(0, new Polygon(List.of(0, 1, 3))));
+        assertThrows(IllegalArgumentException.class, () -> model.setVertices(List.of(new Vector3f(0, 0, 0))));
+        assertThrows(IllegalArgumentException.class, () -> model.setPolygons(null));
+        assertEquals(original, ObjWriter.write(model));
     }
 
-    @Test void rejectsNonFiniteAndNullCoordinates() {
-        Model model = completeTriangleModel();
-        model.vertices.getFirst().x = Float.NaN;
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        model.vertices.getFirst().x = 0;
-        model.normals.getFirst().z = Float.POSITIVE_INFINITY;
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        model.normals.clear();
-        model.textureVertices.set(0, null);
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        model.textureVertices.clear();
-        model.vertices.set(0, null);
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
-        model.vertices = null;
-        assertThrows(ObjWriterException.class, () -> ObjWriter.write(model));
+    @Test void editsToDetachedDataCannotCorruptExport() {
+        Model model = ObjReader.read(COMPLETE_OBJ);
+        model.getVertex(0).x = Float.NaN;
+        model.getNormals().getFirst().z = Float.POSITIVE_INFINITY;
+        model.getTextureVertex(0).x = Float.NaN;
+        model.getPolygon(0).setVertexIndices(List.of(0, 1, 999));
+        assertEquals(COMPLETE_OBJ, ObjWriter.write(model, PRECISION));
     }
 
     @Test void writesAndReplacesUtf8FileWithCyrillicPath(@TempDir Path directory) throws IOException {
@@ -169,7 +147,7 @@ class ObjWriterTest {
         ObjWriter.writeFile(file, model);
         assertModelEquals(model, ObjReader.readFile(file));
         ObjWriter.writeFile(file, ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"));
-        assertEquals(1, ObjReader.readFile(file).polygons.size());
+        assertEquals(1, ObjReader.readFile(file).getPolygonCount());
         try (var files = Files.list(directory)) {
             assertEquals(List.of(file), files.toList());
         }
@@ -178,9 +156,7 @@ class ObjWriterTest {
     @Test void failedSaveDoesNotDestroyExistingDestination(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("existing.obj");
         Files.writeString(file, "original content");
-        Model invalid = new Model();
-        invalid.vertices.add(new Vector3f(Float.NaN, 0, 0));
-        assertThrows(ObjWriterException.class, () -> ObjWriter.writeFile(file, invalid));
+        assertThrows(ObjWriterException.class, () -> ObjWriter.writeFile(file, null));
         assertEquals("original content", Files.readString(file));
         Path folder = directory.resolve("not-a-file.obj");
         Files.createDirectory(folder);
@@ -194,18 +170,14 @@ class ObjWriterTest {
 
     private static Model completeTriangleModel() {
         Model model = new Model();
-        model.vertices.addAll(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0), new Vector3f(0, 1, 0)));
-        model.textureVertices.addAll(List.of(new Vector2f(0, 0), new Vector2f(1, 0), new Vector2f(0, 1)));
-        model.normals.add(new Vector3f(0, 0, 1));
+        model.setVertices(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0), new Vector3f(0, 1, 0)));
+        model.setTextureVertices(List.of(new Vector2f(0, 0), new Vector2f(1, 0), new Vector2f(0, 1)));
+        model.addNormal(new Vector3f(0, 0, 1));
         return model;
     }
 
     private static Polygon polygon(ArrayList<Integer> vertices, ArrayList<Integer> textures, ArrayList<Integer> normals) {
-        Polygon polygon = new Polygon();
-        polygon.setVertexIndices(vertices);
-        polygon.setTextureVertexIndices(textures);
-        polygon.setNormalIndices(normals);
-        return polygon;
+        return new Polygon(vertices, textures, normals);
     }
 
     private static ArrayList<Integer> indices(Integer... values) {
@@ -213,28 +185,28 @@ class ObjWriterTest {
     }
 
     private static void assertModelEquals(Model expected, Model actual) {
-        assertEquals(expected.vertices.size(), actual.vertices.size());
-        for (int i = 0; i < expected.vertices.size(); i++) {
-            assertEquals(expected.vertices.get(i).x, actual.vertices.get(i).x);
-            assertEquals(expected.vertices.get(i).y, actual.vertices.get(i).y);
-            assertEquals(expected.vertices.get(i).z, actual.vertices.get(i).z);
+        assertEquals(expected.getVertexCount(), actual.getVertexCount());
+        for (int i = 0; i < expected.getVertexCount(); i++) {
+            assertEquals(expected.getVertex(i).x, actual.getVertex(i).x);
+            assertEquals(expected.getVertex(i).y, actual.getVertex(i).y);
+            assertEquals(expected.getVertex(i).z, actual.getVertex(i).z);
         }
-        assertEquals(expected.normals.size(), actual.normals.size());
-        for (int i = 0; i < expected.normals.size(); i++) {
-            assertEquals(expected.normals.get(i).x, actual.normals.get(i).x);
-            assertEquals(expected.normals.get(i).y, actual.normals.get(i).y);
-            assertEquals(expected.normals.get(i).z, actual.normals.get(i).z);
+        assertEquals(expected.getNormalCount(), actual.getNormalCount());
+        for (int i = 0; i < expected.getNormalCount(); i++) {
+            assertEquals(expected.getNormal(i).x, actual.getNormal(i).x);
+            assertEquals(expected.getNormal(i).y, actual.getNormal(i).y);
+            assertEquals(expected.getNormal(i).z, actual.getNormal(i).z);
         }
-        assertEquals(expected.textureVertices.size(), actual.textureVertices.size());
-        for (int i = 0; i < expected.textureVertices.size(); i++) {
-            assertEquals(expected.textureVertices.get(i).x, actual.textureVertices.get(i).x);
-            assertEquals(expected.textureVertices.get(i).y, actual.textureVertices.get(i).y);
+        assertEquals(expected.getTextureVertexCount(), actual.getTextureVertexCount());
+        for (int i = 0; i < expected.getTextureVertexCount(); i++) {
+            assertEquals(expected.getTextureVertex(i).x, actual.getTextureVertex(i).x);
+            assertEquals(expected.getTextureVertex(i).y, actual.getTextureVertex(i).y);
         }
-        assertEquals(expected.polygons.size(), actual.polygons.size());
-        for (int i = 0; i < expected.polygons.size(); i++) {
-            assertEquals(expected.polygons.get(i).getVertexIndices(), actual.polygons.get(i).getVertexIndices());
-            assertEquals(expected.polygons.get(i).getTextureVertexIndices(), actual.polygons.get(i).getTextureVertexIndices());
-            assertEquals(expected.polygons.get(i).getNormalIndices(), actual.polygons.get(i).getNormalIndices());
+        assertEquals(expected.getPolygonCount(), actual.getPolygonCount());
+        for (int i = 0; i < expected.getPolygonCount(); i++) {
+            assertEquals(expected.getPolygon(i).getVertexIndices(), actual.getPolygon(i).getVertexIndices());
+            assertEquals(expected.getPolygon(i).getTextureVertexIndices(), actual.getPolygon(i).getTextureVertexIndices());
+            assertEquals(expected.getPolygon(i).getNormalIndices(), actual.getPolygon(i).getNormalIndices());
         }
     }
 }

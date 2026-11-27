@@ -27,22 +27,22 @@ class ObjReaderValidationTest {
 
     @Test void supportsBomCrLfTabsCommentsAndContinuations() {
         var model = ObjReader.read("\uFEFF# model\r\n\tv 0 0 0\r\nv 1 0 0\r\nv 0 1 0\r\nf 1 \\\r\n 2 3 # face\r\n");
-        assertEquals(List.of(0, 1, 2), model.polygons.getFirst().getVertexIndices());
+        assertEquals(List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
     }
 
     @Test void preservesOriginalPolygonsAndAllFourFaceForms() {
         var model = ObjReader.read(VERTICES + ATTRIBUTES + "f 1 2 3 1\nf 1/1 2/2 3/3\nf 1//1 2//1 3//1\nf 1/1/1 2/2/1 3/3/1\n");
-        assertEquals(4, model.polygons.size());
-        assertEquals(4, model.polygons.getFirst().getVertexIndices().size());
-        assertTrue(model.polygons.getFirst().getTextureVertexIndices().isEmpty());
-        assertEquals(List.of(0, 1, 2), model.polygons.get(1).getTextureVertexIndices());
-        assertEquals(List.of(0, 0, 0), model.polygons.get(2).getNormalIndices());
-        assertEquals(List.of(0, 1, 2), model.polygons.get(3).getTextureVertexIndices());
+        assertEquals(4, model.getPolygonCount());
+        assertEquals(4, model.getPolygon(0).getVertexIndices().size());
+        assertTrue(model.getPolygon(0).getTextureVertexIndices().isEmpty());
+        assertEquals(List.of(0, 1, 2), model.getPolygon(1).getTextureVertexIndices());
+        assertEquals(List.of(0, 0, 0), model.getPolygon(2).getNormalIndices());
+        assertEquals(List.of(0, 1, 2), model.getPolygon(3).getTextureVertexIndices());
     }
 
     @Test void resolvesEachRelativeIndexAgainstItsOwnListAtFaceTime() {
         var model = ObjReader.read(VERTICES + ATTRIBUTES + "f -3/-3/-1 -2/-2/-1 -1/-1/-1\nv 9 9 9\nvt 9 9\nvn 1 0 0");
-        var face = model.polygons.getFirst();
+        var face = model.getPolygon(0);
         assertEquals(List.of(0, 1, 2), face.getVertexIndices());
         assertEquals(List.of(0, 1, 2), face.getTextureVertexIndices());
         assertEquals(List.of(0, 0, 0), face.getNormalIndices());
@@ -50,7 +50,7 @@ class ObjReaderValidationTest {
 
     @Test void validatesPositiveForwardReferencesAfterReadingFile() {
         var model = ObjReader.read("f 1/1/1 2/2/1 3/3/1\n" + VERTICES + ATTRIBUTES);
-        assertEquals(List.of(0, 1, 2), model.polygons.getFirst().getVertexIndices());
+        assertEquals(List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
         var exception = assertThrows(ObjReaderException.class, () -> ObjReader.read("f 1 2 4\n" + VERTICES));
         assertTrue(exception.getMessage().contains("line: 1."));
     }
@@ -81,11 +81,11 @@ class ObjReaderValidationTest {
 
     @Test void supportsScientificNotationAndOptionalCoordinates() {
         var model = ObjReader.read("v 2e0 -4 6 2\nv 1 0 0\nv 0 1 0\nvt .5\nvt 2 -1 0\nf 1/1 2/2 3/1");
-        assertEquals(1, model.vertices.getFirst().x);
-        assertEquals(-2, model.vertices.getFirst().y);
-        assertEquals(3, model.vertices.getFirst().z);
-        assertEquals(0, model.textureVertices.getFirst().y);
-        assertEquals(-1, model.textureVertices.get(1).y); // UVs need not belong to [0, 1].
+        assertEquals(1, model.getVertex(0).x);
+        assertEquals(-2, model.getVertex(0).y);
+        assertEquals(3, model.getVertex(0).z);
+        assertEquals(0, model.getTextureVertex(0).y);
+        assertEquals(-1, model.getTextureVertex(1).y); // UVs need not belong to [0, 1].
     }
 
     @Test void reportsContinuationErrorsAtStartingPhysicalLine() {
@@ -106,7 +106,7 @@ class ObjReaderValidationTest {
 
     @Test void ignoresUnsupportedNonGeometryRecords() {
         var model = ObjReader.read("mtllib материал.mtl\no Object\ng group\nusemtl paint\ns 1\n" + VERTICES + "f 1 2 3");
-        assertEquals(1, model.polygons.size());
+        assertEquals(1, model.getPolygonCount());
     }
 
     @Test void propagatesIoFailureAndDoesNotCloseCallerReader() throws IOException {
@@ -122,7 +122,7 @@ class ObjReaderValidationTest {
     @Test void readsUtf8FileWithSpacesAndCyrillicPath(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("модель с пробелами.obj");
         Files.writeString(file, VERTICES + "f 1 2 3");
-        assertEquals(3, ObjReader.readFile(file).vertices.size());
+        assertEquals(3, ObjReader.readFile(file).getVertexCount());
         assertThrows(IOException.class, () -> ObjReader.readFile(directory.resolve("missing.obj")));
     }
 }

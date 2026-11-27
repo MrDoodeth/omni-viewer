@@ -1,41 +1,65 @@
 package com.cgvsu.model;
 
-import java.util.ArrayList;
+import java.util.List;
 
-public class Polygon {
+/** A complete polygon with zero-based indices. Bounds against geometry are checked by Model. */
+public final class Polygon {
+    private List<Integer> vertexIndices;
+    private List<Integer> textureVertexIndices;
+    private List<Integer> normalIndices;
 
-    private ArrayList<Integer> vertexIndices;
-    private ArrayList<Integer> textureVertexIndices;
-    private ArrayList<Integer> normalIndices;
-
-
-    public Polygon() {
-        vertexIndices = new ArrayList<Integer>();
-        textureVertexIndices = new ArrayList<Integer>();
-        normalIndices = new ArrayList<Integer>();
+    public Polygon(List<Integer> vertices) {
+        this(vertices, List.of(), List.of());
     }
 
-    public void setVertexIndices(ArrayList<Integer> vertexIndices) {
-        this.vertexIndices = vertexIndices;
+    public Polygon(List<Integer> vertices, List<Integer> textures, List<Integer> normals) {
+        setIndices(vertices, textures, normals);
     }
 
-    public void setTextureVertexIndices(ArrayList<Integer> textureVertexIndices) {
-        this.textureVertexIndices = textureVertexIndices;
+    public List<Integer> getVertexIndices() { return vertexIndices; }
+    public List<Integer> getTextureVertexIndices() { return textureVertexIndices; }
+    public List<Integer> getNormalIndices() { return normalIndices; }
+
+    public void setVertexIndices(List<Integer> indices) {
+        setIndices(indices, textureVertexIndices, normalIndices);
     }
 
-    public void setNormalIndices(ArrayList<Integer> normalIndices) {
-        this.normalIndices = normalIndices;
+    public void setTextureVertexIndices(List<Integer> indices) {
+        setIndices(vertexIndices, indices, normalIndices);
     }
 
-    public ArrayList<Integer> getVertexIndices() {
-        return vertexIndices;
+    public void setNormalIndices(List<Integer> indices) {
+        setIndices(vertexIndices, textureVertexIndices, indices);
     }
 
-    public ArrayList<Integer> getTextureVertexIndices() {
-        return textureVertexIndices;
+    /** Validate and replace all attributes together, never exposing an incomplete polygon. */
+    public void setIndices(List<Integer> vertices, List<Integer> textures, List<Integer> normals) {
+        List<Integer> newVertices = copyIndices(vertices, "Vertex");
+        List<Integer> newTextures = copyIndices(textures, "Texture");
+        List<Integer> newNormals = copyIndices(normals, "Normal");
+        if (newVertices.size() < 3) throw new IllegalArgumentException("A polygon must have at least three vertices.");
+        checkAttributeCount(newTextures, newVertices.size(), "Texture");
+        checkAttributeCount(newNormals, newVertices.size(), "Normal");
+        vertexIndices = newVertices;
+        textureVertexIndices = newTextures;
+        normalIndices = newNormals;
     }
 
-    public ArrayList<Integer> getNormalIndices() {
-        return normalIndices;
+    public Polygon copy() {
+        return new Polygon(vertexIndices, textureVertexIndices, normalIndices);
+    }
+
+    private static List<Integer> copyIndices(List<Integer> indices, String kind) {
+        if (indices == null) throw new IllegalArgumentException(kind + " indices must not be null.");
+        for (Integer index : indices) {
+            if (index == null || index < 0) throw new IllegalArgumentException(kind + " indices must be nonnegative and non-null.");
+        }
+        return List.copyOf(indices);
+    }
+
+    private static void checkAttributeCount(List<Integer> indices, int count, String kind) {
+        if (!indices.isEmpty() && indices.size() != count) {
+            throw new IllegalArgumentException(kind + " indices must be empty or match the vertex count.");
+        }
     }
 }

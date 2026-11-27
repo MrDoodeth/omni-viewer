@@ -57,11 +57,11 @@ public final class SceneDocument {
     public void finishFileOperation() { busy = false; }
 
     private static CameraFraming calculateFraming(Model model, float aspectRatio) {
-        if (model.vertices.isEmpty()) throw new IllegalArgumentException("Cannot frame a model without vertices.");
+        if (model.getVertexCount() == 0) throw new IllegalArgumentException("Cannot frame a model without vertices.");
         if (!Float.isFinite(aspectRatio) || aspectRatio <= 0) throw new IllegalArgumentException("Invalid viewport aspect ratio.");
         double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
         double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
-        for (var vertex : model.vertices) {
+        for (var vertex : model.getVertices()) {
             if (vertex == null || !Float.isFinite(vertex.x) || !Float.isFinite(vertex.y) || !Float.isFinite(vertex.z)) {
                 throw new IllegalArgumentException("Model coordinates must be finite.");
             }

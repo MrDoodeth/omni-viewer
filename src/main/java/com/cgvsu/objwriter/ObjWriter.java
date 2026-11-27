@@ -54,12 +54,12 @@ public final class ObjWriter {
     }
 
     private static String serialize(Model model, Integer precision) {
-        validate(model);
+        if (model == null) throw new ObjWriterException("Model must not be null.");
         StringBuilder result = new StringBuilder();
-        appendVector3List(result, "v", model.vertices, precision);
-        appendVector2List(result, "vt", model.textureVertices, precision);
-        appendVector3List(result, "vn", model.normals, precision);
-        for (Polygon polygon : model.polygons) {
+        appendVector3List(result, "v", model.getVertices(), precision);
+        appendVector2List(result, "vt", model.getTextureVertices(), precision);
+        appendVector3List(result, "vn", model.getNormals(), precision);
+        for (Polygon polygon : model.getPolygons()) {
             result.append('f');
             appendPolygonElements(result, polygon);
             result.append(LINE_SEPARATOR);
@@ -105,44 +105,4 @@ public final class ObjWriter {
         return precision == null ? Float.toString(value) : String.format(Locale.ROOT, "%." + precision + "f", value);
     }
 
-    private static void validate(Model model) {
-        if (model == null) throw new ObjWriterException("Model must not be null.");
-        if (model.vertices == null || model.textureVertices == null || model.normals == null || model.polygons == null) {
-            throw new ObjWriterException("Model collections must not be null.");
-        }
-        validateVector3List(model.vertices, "Vertex");
-        validateVector3List(model.normals, "Normal");
-        for (Vector2f vector : model.textureVertices) {
-            if (vector == null || !Float.isFinite(vector.x) || !Float.isFinite(vector.y)) {
-                throw new ObjWriterException("Texture coordinates must be finite and non-null.");
-            }
-        }
-        for (int i = 0; i < model.polygons.size(); i++) {
-            Polygon polygon = model.polygons.get(i);
-            String label = "Face " + (i + 1) + ": ";
-            if (polygon == null) throw new ObjWriterException(label + "polygon must not be null.");
-            List<Integer> vertices = polygon.getVertexIndices();
-            if (vertices == null || vertices.size() < 3) throw new ObjWriterException(label + "at least three vertices required.");
-            validateIndices(vertices, model.vertices.size(), vertices.size(), label + "vertex");
-            validateIndices(polygon.getTextureVertexIndices(), model.textureVertices.size(), vertices.size(), label + "texture");
-            validateIndices(polygon.getNormalIndices(), model.normals.size(), vertices.size(), label + "normal");
-        }
-    }
-
-    private static void validateVector3List(List<Vector3f> vectors, String kind) {
-        for (Vector3f vector : vectors) {
-            if (vector == null || !Float.isFinite(vector.x) || !Float.isFinite(vector.y) || !Float.isFinite(vector.z)) {
-                throw new ObjWriterException(kind + " coordinates must be finite and non-null.");
-            }
-        }
-    }
-
-    private static void validateIndices(List<Integer> indices, int size, int count, String label) {
-        if (indices == null || (!indices.isEmpty() && indices.size() != count)) {
-            throw new ObjWriterException(label + " indices must be empty or match the vertex count.");
-        }
-        for (Integer index : indices) {
-            if (index == null || index < 0 || index >= size) throw new ObjWriterException(label + " index out of range.");
-        }
-    }
 }

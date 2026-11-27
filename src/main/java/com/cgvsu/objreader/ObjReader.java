@@ -43,8 +43,7 @@ public final class ObjReader {
     public static Model readFrom(Reader source) throws IOException {
         if (source == null) throw new ObjReaderException("Reader must not be null.", 0);
         BufferedReader reader = source instanceof BufferedReader buffered ? buffered : new BufferedReader(source);
-        Model result = new Model();
-        List<Integer> faceLines = new ArrayList<>();
+        GeometryDraft result = new GeometryDraft();
         StringBuilder logicalLine = new StringBuilder();
         int lineNumber = 0;
         int startLine = 1;
@@ -60,24 +59,25 @@ public final class ObjReader {
             continued = line.endsWith("\\");
             logicalLine.append(continued ? line.substring(0, line.length() - 1) : line).append(' ');
             if (continued) continue;
-            parseLine(logicalLine.toString().trim(), startLine, result, faceLines);
+            parseLine(logicalLine.toString().trim(), startLine, result);
             logicalLine.setLength(0);
         }
         if (continued) throw new ObjReaderException("Unfinished line continuation.", startLine);
-        if (result.vertices.isEmpty() || result.polygons.isEmpty()) {
+        if (result.vertices.isEmpty() || result.faces.isEmpty()) {
             throw new ObjReaderException("Model must contain vertices and faces.", lineNumber);
         }
         // Positive absolute indices may refer to records later in the file.
-        for (int i = 0; i < result.polygons.size(); i++) {
-            Polygon polygon = result.polygons.get(i);
-            validateIndices(polygon.getVertexIndices(), result.vertices.size(), "Vertex", faceLines.get(i));
-            validateIndices(polygon.getTextureVertexIndices(), result.textureVertices.size(), "Texture", faceLines.get(i));
-            validateIndices(polygon.getNormalIndices(), result.normals.size(), "Normal", faceLines.get(i));
+        List<Polygon> polygons = new ArrayList<>(result.faces.size());
+        for (ParsedFace face : result.faces) {
+            validateIndices(face.vertices(), result.vertices.size(), "Vertex", face.lineNumber());
+            validateIndices(face.textures(), result.textureVertices.size(), "Texture", face.lineNumber());
+            validateIndices(face.normals(), result.normals.size(), "Normal", face.lineNumber());
+            polygons.add(new Polygon(face.vertices(), face.textures(), face.normals()));
         }
-        return result;
+        return new Model(result.vertices, result.textureVertices, result.normals, polygons);
     }
 
-    private static void parseLine(String line, int lineNumber, Model result, List<Integer> faceLines) {
+    private static void parseLine(String line, int lineNumber, GeometryDraft result) {
         if (line.isEmpty()) return;
         List<String> words = new ArrayList<>(Arrays.asList(line.split("\\s+")));
         String token = words.removeFirst();
@@ -86,12 +86,11 @@ public final class ObjReader {
             case "vt" -> result.textureVertices.add(parseTextureVertex(words, lineNumber));
             case "vn" -> result.normals.add(parseNormal(words, lineNumber));
             case "f" -> {
-                Polygon polygon = parseFace(words, lineNumber);
-                resolveRelativeIndices(polygon.getVertexIndices(), result.vertices.size(), "Vertex", lineNumber);
-                resolveRelativeIndices(polygon.getTextureVertexIndices(), result.textureVertices.size(), "Texture", lineNumber);
-                resolveRelativeIndices(polygon.getNormalIndices(), result.normals.size(), "Normal", lineNumber);
-                result.polygons.add(polygon);
-                faceLines.add(lineNumber);
+                ParsedFace face = parseFace(words, lineNumber);
+                resolveRelativeIndices(face.vertices(), result.vertices.size(), "Vertex", lineNumber);
+                resolveRelativeIndices(face.textures(), result.textureVertices.size(), "Texture", lineNumber);
+                resolveRelativeIndices(face.normals(), result.normals.size(), "Normal", lineNumber);
+                result.faces.add(face);
             }
             default -> { /* Geometry-only reader: unsupported directives are not preserved. */ }
         }
@@ -161,7 +160,7 @@ public final class ObjReader {
         }
     }
 
-    protected static Polygon parseFace(List<String> words, int lineNumber) {
+    private static ParsedFace parseFace(List<String> words, int lineNumber) {
         if (words.size() < 3) throw new ObjReaderException("Face must have at least three vertices.", lineNumber);
         ArrayList<Integer> vertices = new ArrayList<>();
         ArrayList<Integer> textures = new ArrayList<>();
@@ -171,11 +170,7 @@ public final class ObjReader {
         if ((!textures.isEmpty() && textures.size() != count) || (!normals.isEmpty() && normals.size() != count)) {
             throw new ObjReaderException("Inconsistent face attributes.", lineNumber);
         }
-        Polygon result = new Polygon();
-        result.setVertexIndices(vertices);
-        result.setTextureVertexIndices(textures);
-        result.setNormalIndices(normals);
-        return result;
+        return new ParsedFace(vertices, textures, normals, lineNumber);
     }
 
     protected static void parseFaceWord(String word, List<Integer> vertices, List<Integer> textures,
@@ -201,4 +196,14 @@ public final class ObjReader {
             throw new ObjReaderException("Invalid OBJ index: '" + value + "' (expected a nonzero integer in range).", lineNumber);
         }
     }
+
+    // Untrusted/relative/forward indices stay in this parser-local draft, never in Model/Polygon.
+    private static final class GeometryDraft {
+        private final List<Vector3f> vertices = new ArrayList<>();
+        private final List<Vector2f> textureVertices = new ArrayList<>();
+        private final List<Vector3f> normals = new ArrayList<>();
+        private final List<ParsedFace> faces = new ArrayList<>();
+    }
+
+    private record ParsedFace(List<Integer> vertices, List<Integer> textures, List<Integer> normals, int lineNumber) { }
 }
