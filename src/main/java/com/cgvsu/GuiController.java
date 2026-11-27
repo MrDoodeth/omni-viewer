@@ -9,16 +9,21 @@ import javafx.event.ActionEvent;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.StackPane;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.MenuItem;
+import javafx.concurrent.Task;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
 import java.nio.file.Files;
-import java.io.IOException;
 import java.io.File;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import javax.vecmath.Vector3f;
 
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
-import com.cgvsu.objreader.ObjReaderException;
+import com.cgvsu.objwriter.ObjWriter;
 import com.cgvsu.render_engine.Camera;
 
 public class GuiController {
@@ -31,7 +36,14 @@ public class GuiController {
     @FXML
     private Canvas canvas;
 
+    @FXML
+    private MenuItem loadModelMenuItem;
+
+    @FXML
+    private MenuItem saveModelMenuItem;
+
     private Model mesh;
+    private File modelFile;
 
     private final Camera camera = new Camera(
             new Vector3f(0, 0, 100),
@@ -39,6 +51,10 @@ public class GuiController {
             1.0F, 1, 0.01F, 100000);
 
     private Timeline timeline;
+
+    void dispose() {
+        if (timeline != null) timeline.stop();
+    }
 
     @FXML
     private void initialize() {
@@ -76,19 +92,78 @@ public class GuiController {
             return;
         }
 
-        try {
-            String fileContent = Files.readString(file.toPath());
-            Model loaded = ObjReader.read(fileContent);
+        runFileOperation("Cannot load model", file, () -> ObjReader.readFile(file.toPath()), loaded -> {
             frameModel(loaded);
             mesh = loaded;
-        } catch (IOException | ObjReaderException exception) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.initOwner(canvas.getScene().getWindow());
-            alert.setTitle("Cannot load model");
-            alert.setHeaderText("Could not open " + file.getName());
-            alert.setContentText(exception.getMessage());
-            alert.showAndWait();
+            modelFile = file;
+        });
+    }
+
+    @FXML
+    private void onSaveModelMenuItemClick() {
+        if (mesh == null) return;
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Model As (geometry only)");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Model (*.obj)", "*.obj"));
+        chooser.setInitialFileName(modelFile == null ? "model.obj" : modelFile.getName());
+        if (modelFile != null && modelFile.getParentFile().isDirectory()) chooser.setInitialDirectory(modelFile.getParentFile());
+        File selected = chooser.showSaveDialog(canvas.getScene().getWindow());
+        if (selected == null) return;
+        File destination = selected.getName().toLowerCase(Locale.ROOT).endsWith(".obj")
+                ? selected : new File(selected.getPath() + ".obj");
+        // The native dialog may not have checked the path after adding the extension.
+        if (!destination.equals(selected) && Files.exists(destination.toPath())) {
+            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Replace " + destination.getName() + "?", ButtonType.OK, ButtonType.CANCEL);
+            confirmation.initOwner(canvas.getScene().getWindow());
+            confirmation.setTitle("Confirm overwrite");
+            confirmation.setHeaderText("The destination already exists");
+            if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         }
+        Model modelToSave = mesh;
+        runFileOperation("Cannot save model", destination, () -> {
+            ObjWriter.writeFile(destination.toPath(), modelToSave);
+            return destination;
+        }, saved -> modelFile = saved);
+    }
+
+    private <T> void runFileOperation(String errorTitle, File file, Callable<T> operation, Consumer<T> onSuccess) {
+        loadModelMenuItem.setDisable(true);
+        saveModelMenuItem.setDisable(true);
+        Task<T> task = new Task<>() {
+            @Override
+            protected T call() throws Exception {
+                return operation.call();
+            }
+        };
+        task.setOnSucceeded(event -> {
+            try {
+                onSuccess.accept(task.getValue());
+            } catch (RuntimeException exception) {
+                showFileError(errorTitle, file, exception);
+            } finally {
+                finishFileOperation();
+            }
+        });
+        task.setOnFailed(event -> {
+            finishFileOperation();
+            showFileError(errorTitle, file, task.getException());
+        });
+        Thread.ofVirtual().name("obj-file-operation").start(task);
+    }
+
+    private void finishFileOperation() {
+        loadModelMenuItem.setDisable(false);
+        saveModelMenuItem.setDisable(mesh == null);
+    }
+
+    private void showFileError(String title, File file, Throwable exception) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(canvas.getScene().getWindow());
+        alert.setTitle(title);
+        alert.setHeaderText(file.getName());
+        alert.setContentText(exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
+        alert.showAndWait();
     }
 
     private void frameModel(Model model) {

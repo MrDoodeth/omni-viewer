@@ -12,9 +12,13 @@ import java.util.Objects;
 
 public class Simple3DViewer extends Application {
 
+    private GuiController controller;
+
     @Override
     public void start(Stage stage) throws IOException {
-        Parent viewport = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("fxml/gui.fxml")));
+        FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(getClass().getResource("fxml/gui.fxml")));
+        Parent viewport = loader.load();
+        controller = loader.getController();
 
         Scene scene = new Scene(viewport, 1000, 700);
         stage.setMinWidth(640);
@@ -24,6 +28,11 @@ public class Simple3DViewer extends Application {
         stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("icon.png"))));
         stage.setScene(scene);
         stage.show();
+    }
+
+    @Override
+    public void stop() {
+        if (controller != null) controller.dispose();
     }
 
     public static void main(String[] args) {
