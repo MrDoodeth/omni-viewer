@@ -33,7 +33,7 @@ public final class SceneWorkspace {
     public void close(SceneDocument document) {
         int index = documents.indexOf(document);
         if (index < 0) throw new IllegalArgumentException("Scene does not belong to this workspace.");
-        if (document.isBusy()) throw new IllegalStateException("Wait for the scene's file operation to finish before closing it.");
+        if (document.isBusy() || document.isEditing()) throw new IllegalStateException("Finish the scene's file operation or edit before closing it.");
         documents.remove(index);
         if (documents.isEmpty()) {
             createScene();

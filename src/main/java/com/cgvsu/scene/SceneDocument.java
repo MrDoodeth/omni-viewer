@@ -16,6 +16,8 @@ public final class SceneDocument {
     private Model model;
     private Path modelPath;
     private boolean busy;
+    private EditSession editing;
+    private Model.ReadLease saveLease;
 
     SceneDocument(String name) {
         this.name = Objects.requireNonNull(name);
@@ -27,6 +29,7 @@ public final class SceneDocument {
     public Camera getCamera() { return camera; }
     public ModelTransform getTransform() { return transform; }
     public boolean isBusy() { return busy; }
+    public boolean isEditing() { return editing != null; }
 
     public String getDisplayName() {
         return modelPath == null ? name : name + " — " + modelPath.getFileName();
@@ -34,6 +37,7 @@ public final class SceneDocument {
 
     /** Installs loaded geometry only after framing succeeds, leaving old state intact on failure. */
     public void installModel(Model loaded, Path path, float aspectRatio) {
+        if (isEditing()) throw new IllegalStateException("Finish editing before loading a model.");
         Objects.requireNonNull(loaded, "Model");
         Path absolutePath = Objects.requireNonNull(path, "Path").toAbsolutePath().normalize();
         CameraFraming framing = calculateFraming(loaded, aspectRatio);
@@ -50,11 +54,86 @@ public final class SceneDocument {
     }
 
     public void beginFileOperation() {
-        if (busy) throw new IllegalStateException("A file operation is already running for this scene.");
+        if (busy || isEditing()) throw new IllegalStateException("Scene is already editing or performing a file operation.");
         busy = true;
     }
 
     public void finishFileOperation() { busy = false; }
+
+    /** Lock live geometry before starting a background save; release only when the writer actually returns. */
+    public void beginSave() {
+        if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
+        beginFileOperation();
+        try {
+            saveLease = model.acquireReadLease();
+        } catch (RuntimeException exception) {
+            busy = false;
+            throw exception;
+        }
+    }
+
+    public void finishSave() {
+        if (saveLease == null) throw new IllegalStateException("No save is running.");
+        saveLease.close();
+        saveLease = null;
+        finishFileOperation();
+    }
+
+    /** Edit a detached draft; commit applies all validated geometry atomically. */
+    public EditSession beginEditing() {
+        if (model == null) throw new IllegalStateException("An empty scene cannot be edited.");
+        if (busy || isEditing()) throw new IllegalStateException("Scene is already editing or performing a file operation.");
+        Model.ReadLease lease = model.acquireReadLease();
+        try {
+            Model draft = new Model(model.getVertices(), model.getTextureVertices(), model.getNormals(), model.getPolygons());
+            editing = new EditSession(model, lease, draft);
+            return editing;
+        } catch (RuntimeException exception) {
+            lease.close();
+            throw exception;
+        }
+    }
+
+    public final class EditSession implements AutoCloseable {
+        private final Model original;
+        private final Model.ReadLease lease;
+        private final Model draft;
+        private boolean closed;
+
+        private EditSession(Model original, Model.ReadLease lease, Model draft) {
+            this.original = original;
+            this.lease = lease;
+            this.draft = draft;
+        }
+
+        public Model getDraft() {
+            requireOpen();
+            return draft;
+        }
+
+        public void commit() {
+            requireOpen();
+            // The live model stays locked until the complete replacement has been prepared.
+            var vertices = draft.getVertices();
+            var textures = draft.getTextureVertices();
+            var normals = draft.getNormals();
+            var polygons = draft.getPolygons();
+            original.replaceUnderLease(lease, vertices, textures, normals, polygons);
+            close();
+        }
+
+        private void requireOpen() {
+            if (closed || editing != this) throw new IllegalStateException("Edit session is already closed.");
+        }
+
+        /** Closing without commit cancels the draft. */
+        @Override public void close() {
+            if (closed) return;
+            closed = true;
+            lease.close();
+            if (editing == this) editing = null;
+        }
+    }
 
     private static CameraFraming calculateFraming(Model model, float aspectRatio) {
         if (model.getVertexCount() == 0) throw new IllegalArgumentException("Cannot frame a model without vertices.");

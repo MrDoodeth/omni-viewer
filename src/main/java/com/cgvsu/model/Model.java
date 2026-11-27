@@ -15,6 +15,8 @@ public final class Model {
     private List<Vector3f> normals = new ArrayList<>();
     private List<Polygon> polygons = new ArrayList<>();
     private long revision;
+    private boolean readOnly;
+    private ReadLease activeLease;
 
     public Model() {
     }
@@ -42,8 +44,9 @@ public final class Model {
     /** Transactional geometry replacement, also suitable for reindexing/deletion and bulk edits.
      * Failure leaves all old data and the revision unchanged. Empty geometry is valid.
      */
-    public void setGeometry(List<Vector3f> vertices, List<Vector2f> textures,
+    public synchronized void setGeometry(List<Vector3f> vertices, List<Vector2f> textures,
                             List<Vector3f> normals, List<Polygon> polygons) {
+        requireWritable();
         List<Vector3f> newVertices = copyVector3List(vertices);
         List<Vector2f> newTextures = copyVector2List(textures);
         List<Vector3f> newNormals = copyVector3List(normals);
@@ -55,49 +58,97 @@ public final class Model {
         revision++;
     }
 
-    public void setVertices(List<Vector3f> values) {
+    public synchronized void setVertices(List<Vector3f> values) {
+        requireWritable();
         List<Vector3f> replacement = copyVector3List(values);
         validatePolygons(polygons, replacement.size(), textureVertices.size(), normals.size());
         vertices = replacement;
         revision++;
     }
 
-    public void setTextureVertices(List<Vector2f> values) {
+    public synchronized void setTextureVertices(List<Vector2f> values) {
+        requireWritable();
         List<Vector2f> replacement = copyVector2List(values);
         validatePolygons(polygons, vertices.size(), replacement.size(), normals.size());
         textureVertices = replacement;
         revision++;
     }
 
-    public void setNormals(List<Vector3f> values) {
+    public synchronized void setNormals(List<Vector3f> values) {
+        requireWritable();
         List<Vector3f> replacement = copyVector3List(values);
         validatePolygons(polygons, vertices.size(), textureVertices.size(), replacement.size());
         normals = replacement;
         revision++;
     }
 
-    public void setPolygons(List<Polygon> values) {
+    public synchronized void setPolygons(List<Polygon> values) {
+        requireWritable();
         List<Polygon> replacement = copyPolygons(values, vertices.size(), textureVertices.size(), normals.size());
         polygons = replacement;
         revision++;
     }
 
-    public void setVertex(int index, Vector3f value) { vertices.set(index, copyVector3(value)); revision++; }
-    public void setTextureVertex(int index, Vector2f value) { textureVertices.set(index, copyVector2(value)); revision++; }
-    public void setNormal(int index, Vector3f value) { normals.set(index, copyVector3(value)); revision++; }
+    public synchronized void setVertex(int index, Vector3f value) { requireWritable(); vertices.set(index, copyVector3(value)); revision++; }
+    public synchronized void setTextureVertex(int index, Vector2f value) { requireWritable(); textureVertices.set(index, copyVector2(value)); revision++; }
+    public synchronized void setNormal(int index, Vector3f value) { requireWritable(); normals.set(index, copyVector3(value)); revision++; }
 
-    public void setPolygon(int index, Polygon value) {
+    public synchronized void setPolygon(int index, Polygon value) {
+        requireWritable();
         Polygon replacement = copyPolygon(value, vertices.size(), textureVertices.size(), normals.size());
         polygons.set(index, replacement);
         revision++;
     }
 
-    public void addVertex(Vector3f value) { vertices.add(copyVector3(value)); revision++; }
-    public void addTextureVertex(Vector2f value) { textureVertices.add(copyVector2(value)); revision++; }
-    public void addNormal(Vector3f value) { normals.add(copyVector3(value)); revision++; }
+    public synchronized void addVertex(Vector3f value) { requireWritable(); vertices.add(copyVector3(value)); revision++; }
+    public synchronized void addTextureVertex(Vector2f value) { requireWritable(); textureVertices.add(copyVector2(value)); revision++; }
+    public synchronized void addNormal(Vector3f value) { requireWritable(); normals.add(copyVector3(value)); revision++; }
 
-    public void addPolygon(Polygon value) {
+    public synchronized void addPolygon(Polygon value) {
+        requireWritable();
         polygons.add(copyPolygon(value, vertices.size(), textureVertices.size(), normals.size()));
+        revision++;
+    }
+
+    /** Exclusive read lease; only its owner can release it. Mutations are rejected until close. */
+    public synchronized ReadLease acquireReadLease() {
+        if (readOnly) throw new IllegalStateException("Model is already in use.");
+        readOnly = true;
+        activeLease = new ReadLease();
+        return activeLease;
+    }
+
+    public final class ReadLease implements AutoCloseable {
+        private boolean closed;
+
+        private ReadLease() { }
+
+        @Override public void close() {
+            synchronized (Model.this) {
+                if (closed) return;
+                closed = true;
+                readOnly = false;
+                activeLease = null;
+            }
+        }
+    }
+
+    private void requireWritable() {
+        if (readOnly) throw new IllegalStateException("Model is locked by a file operation or edit session.");
+    }
+
+    /** Transactional edit commit, allowed only to the holder of the current exclusive lease. */
+    public synchronized void replaceUnderLease(ReadLease lease, List<Vector3f> vertices, List<Vector2f> textures,
+                                                List<Vector3f> normals, List<Polygon> polygons) {
+        if (lease == null || lease != activeLease || lease.closed) throw new IllegalStateException("Invalid model lease.");
+        List<Vector3f> newVertices = copyVector3List(vertices);
+        List<Vector2f> newTextures = copyVector2List(textures);
+        List<Vector3f> newNormals = copyVector3List(normals);
+        List<Polygon> newPolygons = copyPolygons(polygons, newVertices.size(), newTextures.size(), newNormals.size());
+        this.vertices = newVertices;
+        this.textureVertices = newTextures;
+        this.normals = newNormals;
+        this.polygons = newPolygons;
         revision++;
     }
 

@@ -55,7 +55,8 @@ public class GuiController {
     void dispose() {
         disposed = true;
         if (timeline != null) timeline.stop();
-        for (Task<?> task : List.copyOf(fileOperations.values())) task.cancel();
+        // Do not cancel active writers: Task cancellation does not stop blocking I/O.
+        // Their leases are released only after the worker returns.
         fileOperations.clear();
     }
 
@@ -97,7 +98,7 @@ public class GuiController {
         tab.setUserData(document);
         tab.setOnCloseRequest(event -> {
             event.consume(); // Selection and the last-tab invariant belong to the workspace.
-            if (!document.isBusy()) {
+            if (!document.isBusy() && !document.isEditing()) {
                 workspace.close(document);
                 refreshSceneControls();
             }
@@ -113,7 +114,7 @@ public class GuiController {
             List<Tab> orderedTabs = documents.stream().map(document -> {
                 Tab tab = tabs.computeIfAbsent(document, this::createTab);
                 tab.setText(document.getDisplayName() + (document.isBusy() ? " …" : ""));
-                tab.setClosable(!document.isBusy());
+                tab.setClosable(!document.isBusy() && !document.isEditing());
                 tab.setTooltip(new Tooltip(document.getModelPath() == null ? "Empty scene" : document.getModelPath().toString()));
                 return tab;
             }).toList();
@@ -123,8 +124,8 @@ public class GuiController {
             synchronizingTabs = false;
         }
         SceneDocument active = workspace.getActiveDocument();
-        loadModelMenuItem.setDisable(active.isBusy());
-        saveModelMenuItem.setDisable(active.isBusy() || active.getModel() == null);
+        loadModelMenuItem.setDisable(active.isBusy() || active.isEditing());
+        saveModelMenuItem.setDisable(active.isBusy() || active.isEditing() || active.getModel() == null);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         renderActiveScene(); // Switching tabs clears the old frame immediately.
@@ -133,7 +134,7 @@ public class GuiController {
     @FXML
     private void onOpenModelMenuItemClick() {
         SceneDocument document = workspace.getActiveDocument();
-        if (document.isBusy()) return;
+        if (document.isBusy() || document.isEditing()) return;
         FileChooser chooser = modelFileChooser("Load Model into " + document.getName());
         setInitialDirectory(chooser, document.getModelPath());
         File file = chooser.showOpenDialog(canvas.getScene().getWindow());
@@ -141,14 +142,14 @@ public class GuiController {
     }
 
     Task<Model> loadModel(SceneDocument document, Path file) {
-        return runFileOperation(document, "Cannot load model", file, () -> ObjReader.readFile(file),
+        return runFileOperation(document, false, "Cannot load model", file, () -> ObjReader.readFile(file),
                 model -> document.installModel(model, file, viewportAspectRatio()));
     }
 
     @FXML
     private void onSaveModelMenuItemClick() {
         SceneDocument document = workspace.getActiveDocument();
-        if (document.isBusy() || document.getModel() == null) return;
+        if (document.isBusy() || document.isEditing() || document.getModel() == null) return;
         FileChooser chooser = modelFileChooser("Save " + document.getName() + " As (geometry only)");
         Path modelPath = document.getModelPath();
         chooser.setInitialFileName(modelPath == null ? "model.obj" : modelPath.getFileName().toString());
@@ -171,7 +172,7 @@ public class GuiController {
     Task<Path> saveModel(SceneDocument document, Path file) {
         Model model = document.getModel();
         if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
-        return runFileOperation(document, "Cannot save model", file, () -> {
+        return runFileOperation(document, true, "Cannot save model", file, () -> {
             ObjWriter.writeFile(file, model);
             return file;
         }, document::setModelPath);
@@ -192,10 +193,10 @@ public class GuiController {
         return canvas.getWidth() > 0 && canvas.getHeight() > 0 ? (float) (canvas.getWidth() / canvas.getHeight()) : 1;
     }
 
-    private <T> Task<T> runFileOperation(SceneDocument document, String errorTitle, Path file,
+    private <T> Task<T> runFileOperation(SceneDocument document, boolean saving, String errorTitle, Path file,
                                         Callable<T> operation, Consumer<T> onSuccess) {
         if (disposed || !workspace.contains(document)) throw new IllegalStateException("Scene is no longer open.");
-        document.beginFileOperation();
+        if (saving) document.beginSave(); else document.beginFileOperation();
         refreshSceneControls();
         Task<T> task = new Task<>() {
             @Override protected T call() throws Exception { return operation.call(); }
@@ -206,23 +207,26 @@ public class GuiController {
                 if (!disposed && workspace.contains(document)) onSuccess.accept(task.getValue());
             } catch (RuntimeException exception) {
                 showFileError(errorTitle, document, file, exception);
-            } finally {
-                finishFileOperation(document);
             }
         });
         task.setOnFailed(event -> {
-            finishFileOperation(document);
             if (!disposed) showFileError(errorTitle, document, file, task.getException());
         });
-        task.setOnCancelled(event -> finishFileOperation(document));
         fileOperations.put(document, task);
-        Thread.ofVirtual().name("obj-file-operation").start(task);
+        Thread.ofVirtual().name("obj-file-operation").start(() -> {
+            try {
+                task.run();
+            } finally {
+                // Task.cancel can post its event before I/O finishes. Never unlock from that event.
+                javafx.application.Platform.runLater(() -> finishFileOperation(document, saving));
+            }
+        });
         return task;
     }
 
-    private void finishFileOperation(SceneDocument document) {
+    private void finishFileOperation(SceneDocument document, boolean saving) {
         fileOperations.remove(document);
-        document.finishFileOperation();
+        if (saving) document.finishSave(); else document.finishFileOperation();
         if (!disposed) refreshSceneControls();
     }
 
