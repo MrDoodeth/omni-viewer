@@ -45,7 +45,7 @@ class ObjReaderTest {
     public void testParseVertex05() {
         // OBJ permits an optional fourth homogeneous coordinate.
         ArrayList<String> wordsInLineWithoutToken = new ArrayList<>(Arrays.asList("1.0", "2.0", "3.0", "4.0"));
-        Assertions.assertTrue(ObjReader.parseVertex(wordsInLineWithoutToken, 10).equals(new Vector3f(1, 2, 3)));
+        Assertions.assertTrue(ObjReader.parseVertex(wordsInLineWithoutToken, 10).equals(new Vector3f(.25f, .5f, .75f)));
     }
 
     @Test

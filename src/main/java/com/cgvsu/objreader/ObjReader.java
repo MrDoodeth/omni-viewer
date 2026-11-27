@@ -5,170 +5,200 @@ import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Scanner;
+import java.util.List;
 
-public class ObjReader {
+/** Reads polygonal OBJ geometry; material, grouping and free-form directives are ignored.
+ * Attributes may differ between faces, but must be consistent within each face.
+ */
+public final class ObjReader {
+    private ObjReader() {
+    }
 
-	private static final String OBJ_VERTEX_TOKEN = "v";
-	private static final String OBJ_TEXTURE_TOKEN = "vt";
-	private static final String OBJ_NORMAL_TOKEN = "vn";
-	private static final String OBJ_FACE_TOKEN = "f";
+    public static Model read(String fileContent) {
+        if (fileContent == null) throw new ObjReaderException("File content must not be null.", 0);
+        try {
+            return readFrom(new StringReader(fileContent));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception); // StringReader does not perform external I/O.
+        }
+    }
 
-	public static Model read(String fileContent) {
-		Model result = new Model();
+    public static Model readFile(Path path) throws IOException {
+        try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            return readFrom(reader);
+        }
+    }
 
-		int lineInd = 0;
-		Scanner scanner = new Scanner(fileContent);
-		while (scanner.hasNextLine()) {
-			String line = scanner.nextLine();
-			++lineInd;
-			int comment = line.indexOf('#');
-			if (comment >= 0) line = line.substring(0, comment);
-			line = line.trim();
-			if (line.isEmpty()) continue;
-			ArrayList<String> wordsInLine = new ArrayList<>(Arrays.asList(line.split("\\s+")));
+    /** Does not close the caller's reader. File I/O errors are not treated as syntax errors. */
+    public static Model readFrom(Reader source) throws IOException {
+        if (source == null) throw new ObjReaderException("Reader must not be null.", 0);
+        BufferedReader reader = source instanceof BufferedReader buffered ? buffered : new BufferedReader(source);
+        Model result = new Model();
+        List<Integer> faceLines = new ArrayList<>();
+        StringBuilder logicalLine = new StringBuilder();
+        int lineNumber = 0;
+        int startLine = 1;
+        boolean continued = false;
+        String line;
+        while ((line = reader.readLine()) != null) {
+            lineNumber++;
+            if (lineNumber == 1 && line.startsWith("\uFEFF")) line = line.substring(1);
+            int comment = line.indexOf('#');
+            if (comment >= 0) line = line.substring(0, comment);
+            line = line.trim();
+            if (!continued) startLine = lineNumber;
+            continued = line.endsWith("\\");
+            logicalLine.append(continued ? line.substring(0, line.length() - 1) : line).append(' ');
+            if (continued) continue;
+            parseLine(logicalLine.toString().trim(), startLine, result, faceLines);
+            logicalLine.setLength(0);
+        }
+        if (continued) throw new ObjReaderException("Unfinished line continuation.", startLine);
+        if (result.vertices.isEmpty() || result.polygons.isEmpty()) {
+            throw new ObjReaderException("Model must contain vertices and faces.", lineNumber);
+        }
+        // Positive absolute indices may refer to records later in the file.
+        for (int i = 0; i < result.polygons.size(); i++) {
+            Polygon polygon = result.polygons.get(i);
+            validateIndices(polygon.getVertexIndices(), result.vertices.size(), "Vertex", faceLines.get(i));
+            validateIndices(polygon.getTextureVertexIndices(), result.textureVertices.size(), "Texture", faceLines.get(i));
+            validateIndices(polygon.getNormalIndices(), result.normals.size(), "Normal", faceLines.get(i));
+        }
+        return result;
+    }
 
-			final String token = wordsInLine.get(0);
-			wordsInLine.remove(0);
+    private static void parseLine(String line, int lineNumber, Model result, List<Integer> faceLines) {
+        if (line.isEmpty()) return;
+        List<String> words = new ArrayList<>(Arrays.asList(line.split("\\s+")));
+        String token = words.removeFirst();
+        switch (token) {
+            case "v" -> result.vertices.add(parseVertex(words, lineNumber));
+            case "vt" -> result.textureVertices.add(parseTextureVertex(words, lineNumber));
+            case "vn" -> result.normals.add(parseNormal(words, lineNumber));
+            case "f" -> {
+                Polygon polygon = parseFace(words, lineNumber);
+                resolveRelativeIndices(polygon.getVertexIndices(), result.vertices.size(), "Vertex", lineNumber);
+                resolveRelativeIndices(polygon.getTextureVertexIndices(), result.textureVertices.size(), "Texture", lineNumber);
+                resolveRelativeIndices(polygon.getNormalIndices(), result.normals.size(), "Normal", lineNumber);
+                result.polygons.add(polygon);
+                faceLines.add(lineNumber);
+            }
+            default -> { /* Geometry-only reader: unsupported directives are not preserved. */ }
+        }
+    }
 
-			switch (token) {
-				case OBJ_VERTEX_TOKEN -> result.vertices.add(parseVertex(wordsInLine, lineInd));
-				case OBJ_TEXTURE_TOKEN -> result.textureVertices.add(parseTextureVertex(wordsInLine, lineInd));
-				case OBJ_NORMAL_TOKEN -> result.normals.add(parseNormal(wordsInLine, lineInd));
-				case OBJ_FACE_TOKEN -> {
-					Polygon polygon = parseFace(wordsInLine, lineInd);
-					resolveIndices(polygon.getVertexIndices(), result.vertices.size(), lineInd);
-					resolveIndices(polygon.getTextureVertexIndices(), result.textureVertices.size(), lineInd);
-					resolveIndices(polygon.getNormalIndices(), result.normals.size(), lineInd);
-					result.polygons.add(polygon);
-				}
-				default -> {}
-			}
-		}
+    private static void resolveRelativeIndices(List<Integer> indices, int size, String kind, int lineNumber) {
+        for (int i = 0; i < indices.size(); i++) {
+            int index = indices.get(i);
+            if (index >= 0) continue;
+            // parseFaceWord subtracts one; undo that offset when resolving a negative OBJ index.
+            index = size + index + 1;
+            if (index < 0 || index >= size) throw new ObjReaderException(kind + " relative index out of range.", lineNumber);
+            indices.set(i, index);
+        }
+    }
 
-		if (result.vertices.isEmpty() || result.polygons.isEmpty()) {
-			throw new ObjReaderException("Model must contain vertices and faces.", lineInd);
-		}
-		return result;
-	}
+    private static void validateIndices(List<Integer> indices, int size, String kind, int lineNumber) {
+        for (int index : indices) {
+            if (index < 0 || index >= size) throw new ObjReaderException(kind + " index out of range.", lineNumber);
+        }
+    }
 
-	private static void resolveIndices(ArrayList<Integer> indices, int size, int lineInd) {
-		for (int i = 0; i < indices.size(); i++) {
-			int index = indices.get(i);
-			// parseFaceWord converts OBJ indices to zero-based, including negative ones.
-			if (index < -1) index = size + index + 1;
-			if (index < 0 || index >= size) throw new ObjReaderException("Index out of range.", lineInd);
-			indices.set(i, index);
-		}
-	}
+    protected static Vector3f parseVertex(List<String> words, int lineNumber) {
+        checkCount(words, 3, 4, "vertex", lineNumber);
+        float x = parseFinite(words.get(0), lineNumber);
+        float y = parseFinite(words.get(1), lineNumber);
+        float z = parseFinite(words.get(2), lineNumber);
+        float w = words.size() == 4 ? parseFinite(words.get(3), lineNumber) : 1;
+        if (w == 0) throw new ObjReaderException("Vertex weight must not be zero.", lineNumber);
+        x /= w;
+        y /= w;
+        z /= w;
+        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+            throw new ObjReaderException("Vertex coordinates overflow after division by weight.", lineNumber);
+        }
+        return new Vector3f(x, y, z);
+    }
 
-	protected static Vector3f parseVertex(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
-		try {
-			return new Vector3f(
-					parseFinite(wordsInLineWithoutToken.get(0)),
-					parseFinite(wordsInLineWithoutToken.get(1)),
-					parseFinite(wordsInLineWithoutToken.get(2)));
+    protected static Vector2f parseTextureVertex(List<String> words, int lineNumber) {
+        checkCount(words, 1, 3, "texture vertex", lineNumber);
+        float u = parseFinite(words.get(0), lineNumber);
+        float v = words.size() >= 2 ? parseFinite(words.get(1), lineNumber) : 0;
+        if (words.size() == 3 && parseFinite(words.get(2), lineNumber) != 0) {
+            throw new ObjReaderException("Nonzero third texture coordinate is not supported by this 2D viewer.", lineNumber);
+        }
+        return new Vector2f(u, v);
+    }
 
-		} catch(NumberFormatException e) {
-			throw new ObjReaderException("Failed to parse float value.", lineInd);
+    protected static Vector3f parseNormal(List<String> words, int lineNumber) {
+        checkCount(words, 3, 3, "normal", lineNumber);
+        return new Vector3f(parseFinite(words.get(0), lineNumber),
+                parseFinite(words.get(1), lineNumber), parseFinite(words.get(2), lineNumber));
+    }
 
-		} catch(IndexOutOfBoundsException e) {
-			throw new ObjReaderException("Too few vertex arguments.", lineInd);
-		}
-	}
+    private static void checkCount(List<String> words, int min, int max, String kind, int lineNumber) {
+        if (words.size() < min) throw new ObjReaderException("Too few " + kind + " arguments.", lineNumber);
+        if (words.size() > max) throw new ObjReaderException("Too many " + kind + " arguments.", lineNumber);
+    }
 
-	protected static Vector2f parseTextureVertex(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
-		try {
-			return new Vector2f(
-					parseFinite(wordsInLineWithoutToken.get(0)),
-					parseFinite(wordsInLineWithoutToken.get(1)));
+    private static float parseFinite(String value, int lineNumber) {
+        try {
+            float number = Float.parseFloat(value);
+            if (!Float.isFinite(number)) throw new NumberFormatException();
+            return number;
+        } catch (NumberFormatException exception) {
+            throw new ObjReaderException("Failed to parse float value.", lineNumber);
+        }
+    }
 
-		} catch(NumberFormatException e) {
-			throw new ObjReaderException("Failed to parse float value.", lineInd);
+    protected static Polygon parseFace(List<String> words, int lineNumber) {
+        if (words.size() < 3) throw new ObjReaderException("Face must have at least three vertices.", lineNumber);
+        ArrayList<Integer> vertices = new ArrayList<>();
+        ArrayList<Integer> textures = new ArrayList<>();
+        ArrayList<Integer> normals = new ArrayList<>();
+        for (String word : words) parseFaceWord(word, vertices, textures, normals, lineNumber);
+        int count = vertices.size();
+        if ((!textures.isEmpty() && textures.size() != count) || (!normals.isEmpty() && normals.size() != count)) {
+            throw new ObjReaderException("Inconsistent face attributes.", lineNumber);
+        }
+        Polygon result = new Polygon();
+        result.setVertexIndices(vertices);
+        result.setTextureVertexIndices(textures);
+        result.setNormalIndices(normals);
+        return result;
+    }
 
-		} catch(IndexOutOfBoundsException e) {
-			throw new ObjReaderException("Too few texture vertex arguments.", lineInd);
-		}
-	}
+    protected static void parseFaceWord(String word, List<Integer> vertices, List<Integer> textures,
+                                        List<Integer> normals, int lineNumber) {
+        String[] indices = word.split("/", -1);
+        if (indices.length > 3) throw new ObjReaderException("Invalid face element: " + word, lineNumber);
+        // Parse first, append second: a malformed element never partially changes the lists.
+        int vertex = parseIndex(indices[0], lineNumber);
+        Integer texture = indices.length >= 2 && !indices[1].isEmpty() ? parseIndex(indices[1], lineNumber) : null;
+        Integer normal = indices.length == 3 ? parseIndex(indices[2], lineNumber) : null;
+        if (indices.length == 2 && texture == null) throw new ObjReaderException("Missing texture index.", lineNumber);
+        vertices.add(vertex);
+        if (texture != null) textures.add(texture);
+        if (normal != null) normals.add(normal);
+    }
 
-	protected static Vector3f parseNormal(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
-		try {
-			return new Vector3f(
-					parseFinite(wordsInLineWithoutToken.get(0)),
-					parseFinite(wordsInLineWithoutToken.get(1)),
-					parseFinite(wordsInLineWithoutToken.get(2)));
-
-		} catch(NumberFormatException e) {
-			throw new ObjReaderException("Failed to parse float value.", lineInd);
-
-		} catch(IndexOutOfBoundsException e) {
-			throw new ObjReaderException("Too few normal arguments.", lineInd);
-		}
-	}
-
-	private static float parseFinite(String value) {
-		float number = Float.parseFloat(value);
-		if (!Float.isFinite(number)) throw new NumberFormatException("Non-finite number");
-		return number;
-	}
-
-	protected static Polygon parseFace(final ArrayList<String> wordsInLineWithoutToken, int lineInd) {
-		if (wordsInLineWithoutToken.size() < 3) throw new ObjReaderException("Face must have at least three vertices.", lineInd);
-		ArrayList<Integer> onePolygonVertexIndices = new ArrayList<>();
-		ArrayList<Integer> onePolygonTextureVertexIndices = new ArrayList<>();
-		ArrayList<Integer> onePolygonNormalIndices = new ArrayList<>();
-
-		for (String s : wordsInLineWithoutToken) {
-			parseFaceWord(s, onePolygonVertexIndices, onePolygonTextureVertexIndices, onePolygonNormalIndices, lineInd);
-		}
-		int count = onePolygonVertexIndices.size();
-		if ((!onePolygonTextureVertexIndices.isEmpty() && onePolygonTextureVertexIndices.size() != count)
-				|| (!onePolygonNormalIndices.isEmpty() && onePolygonNormalIndices.size() != count)) {
-			throw new ObjReaderException("Inconsistent face attributes.", lineInd);
-		}
-
-		Polygon result = new Polygon();
-		result.setVertexIndices(onePolygonVertexIndices);
-		result.setTextureVertexIndices(onePolygonTextureVertexIndices);
-		result.setNormalIndices(onePolygonNormalIndices);
-		return result;
-	}
-
-	protected static void parseFaceWord(
-			String wordInLine,
-			ArrayList<Integer> onePolygonVertexIndices,
-			ArrayList<Integer> onePolygonTextureVertexIndices,
-			ArrayList<Integer> onePolygonNormalIndices,
-			int lineInd) {
-		try {
-			String[] wordIndices = wordInLine.split("/", -1);
-			switch (wordIndices.length) {
-				case 1 -> {
-					onePolygonVertexIndices.add(Integer.parseInt(wordIndices[0]) - 1);
-				}
-				case 2 -> {
-					onePolygonVertexIndices.add(Integer.parseInt(wordIndices[0]) - 1);
-					onePolygonTextureVertexIndices.add(Integer.parseInt(wordIndices[1]) - 1);
-				}
-				case 3 -> {
-					onePolygonVertexIndices.add(Integer.parseInt(wordIndices[0]) - 1);
-					onePolygonNormalIndices.add(Integer.parseInt(wordIndices[2]) - 1);
-					if (!wordIndices[1].equals("")) {
-						onePolygonTextureVertexIndices.add(Integer.parseInt(wordIndices[1]) - 1);
-					}
-				}
-				default -> {
-					throw new ObjReaderException("Invalid element size.", lineInd);
-				}
-			}
-
-		} catch(NumberFormatException e) {
-			throw new ObjReaderException("Failed to parse int value.", lineInd);
-
-		} catch(IndexOutOfBoundsException e) {
-			throw new ObjReaderException("Too few arguments.", lineInd);
-		}
-	}
+    private static int parseIndex(String value, int lineNumber) {
+        try {
+            int index = Integer.parseInt(value);
+            if (index == 0 || index == Integer.MIN_VALUE) throw new NumberFormatException();
+            return index - 1;
+        } catch (NumberFormatException exception) {
+            throw new ObjReaderException("Invalid OBJ index: '" + value + "' (expected a nonzero integer in range).", lineNumber);
+        }
+    }
 }
