@@ -4,6 +4,7 @@ import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objwriter.ObjWriter;
 import com.cgvsu.render_engine.RenderEngine;
+import com.cgvsu.render_engine.RenderStateTracker;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.animation.Animation;
@@ -48,6 +49,7 @@ public class GuiController {
     private final SceneWorkspace workspace = new SceneWorkspace();
     private final Map<SceneDocument, Tab> tabs = new HashMap<>();
     private final Map<SceneDocument, Task<?>> fileOperations = new HashMap<>();
+    private final RenderStateTracker renderState = new RenderStateTracker();
     private Timeline timeline;
     private boolean synchronizingTabs;
     private boolean disposed;
@@ -77,14 +79,20 @@ public class GuiController {
 
     private void renderActiveScene() {
         double width = canvas.getWidth(), height = canvas.getHeight();
-        canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) {
+            renderState.invalidate();
+            return;
+        }
         SceneDocument document = workspace.getActiveDocument();
+        int pixelWidth = (int) width, pixelHeight = (int) height;
+        if (!renderState.needsRender(document, width, height)) return;
+        canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
         document.getCamera().setAspectRatio((float) (width / height));
         if (document.getModel() != null) {
             RenderEngine.render(canvas.getGraphicsContext2D(), document.getCamera(), document.getModel(),
-                    document.getTransform().toMatrix(), (int) width, (int) height);
+                    document.getTransform().toMatrix(), pixelWidth, pixelHeight);
         }
+        renderState.markRendered(document, width, height);
     }
 
     @FXML

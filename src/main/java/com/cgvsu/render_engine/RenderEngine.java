@@ -1,7 +1,5 @@
 package com.cgvsu.render_engine;
 
-import java.util.ArrayList;
-
 import com.cgvsu.math.Vector3f;
 import javafx.scene.canvas.GraphicsContext;
 import javax.vecmath.*;
@@ -40,36 +38,29 @@ public class RenderEngine {
         // Read detached collections once per render, never once per polygon corner.
         var vertices = mesh.getVertices();
         var polygons = mesh.getPolygons();
+        // Each model vertex is projected at most once per frame, even if many faces share it.
+        Point2f[] projected = new Point2f[vertices.size()];
+        for (int i = 0; i < vertices.size(); i++) {
+            Vector3f vertex = vertices.get(i);
+            projected[i] = projectVertex(modelViewProjectionMatrix,
+                    new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z), width, height);
+        }
         final int nPolygons = polygons.size();
         for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
             var indices = polygons.get(polygonInd).getVertexIndices();
             final int nVerticesInPolygon = indices.size();
 
-            ArrayList<Point2f> resultPoints = new ArrayList<>();
-            for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                Vector3f vertex = vertices.get(indices.get(vertexInPolygonInd));
-
-                javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
-
-                Point2f resultPoint = projectVertex(modelViewProjectionMatrix, vertexVecmath, width, height);
-                resultPoints.add(resultPoint);
-            }
-
             for (int vertexInPolygonInd = 1; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                if (resultPoints.get(vertexInPolygonInd - 1) == null || resultPoints.get(vertexInPolygonInd) == null) continue;
+                Point2f previous = projected[indices.get(vertexInPolygonInd - 1)];
+                Point2f current = projected[indices.get(vertexInPolygonInd)];
+                if (previous == null || current == null) continue;
                 graphicsContext.strokeLine(
-                        resultPoints.get(vertexInPolygonInd - 1).x,
-                        resultPoints.get(vertexInPolygonInd - 1).y,
-                        resultPoints.get(vertexInPolygonInd).x,
-                        resultPoints.get(vertexInPolygonInd).y);
+                        previous.x, previous.y, current.x, current.y);
             }
 
-            if (nVerticesInPolygon > 0 && resultPoints.get(nVerticesInPolygon - 1) != null && resultPoints.get(0) != null)
-                graphicsContext.strokeLine(
-                        resultPoints.get(nVerticesInPolygon - 1).x,
-                        resultPoints.get(nVerticesInPolygon - 1).y,
-                        resultPoints.get(0).x,
-                        resultPoints.get(0).y);
+            Point2f last = projected[indices.get(nVerticesInPolygon - 1)];
+            Point2f first = projected[indices.get(0)];
+            if (last != null && first != null) graphicsContext.strokeLine(last.x, last.y, first.x, first.y);
         }
     }
 
