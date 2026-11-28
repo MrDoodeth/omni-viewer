@@ -7,6 +7,7 @@ import com.cgvsu.model.Polygon;
 import com.cgvsu.model.ObjSource;
 
 import java.io.IOException;
+import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -15,8 +16,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
 
-/** Adapted from Task3/cg-task3: geometry-only OBJ writer, preserving original polygons.
- * Materials, groups and other directives not represented in Model cannot be exported.
+/** Adapted from Task3/cg-task3. Unchanged imported OBJ text is preserved; generated
+ * models use geometry-only export. See README for the restrictions after editing.
  */
 public final class ObjWriter {
     private static final char LINE_SEPARATOR = '\n';
@@ -25,7 +26,7 @@ public final class ObjWriter {
     private ObjWriter() {
     }
 
-    /** Uses Float.toString for lossless float round trips, including tiny coordinates. */
+    /** Preserves unchanged source text; otherwise serializes generated geometry without rounding. */
     public static String write(Model model) {
         if (model == null) throw new ObjWriterException("Model must not be null.");
         ObjSource source = model.getObjSource();
@@ -45,9 +46,9 @@ public final class ObjWriter {
         return serialize(model, precision);
     }
 
-    /** Serialize and validate before touching the destination; replace via a sibling temporary file. */
+    /** Validate first; stream to a sibling temporary file before replacing the destination. */
     public static void writeFile(Path path, Model model) throws IOException {
-        String content = write(model);
+        validateSource(model);
         Path destination = path.toAbsolutePath().normalize();
         ObjSource source = model.getObjSource();
         if (source != null && source.hasMaterialLibrary()
@@ -56,7 +57,11 @@ public final class ObjWriter {
         }
         Path temporary = Files.createTempFile(destination.getParent(), ".omni-viewer-", ".obj.tmp");
         try {
-            Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+                ObjSource original = model.getObjSource();
+                if (original != null) writer.write(original.text());
+                else writeGeometry(writer, model, null);
+            }
             try {
                 Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException exception) {
@@ -70,6 +75,22 @@ public final class ObjWriter {
     private static String serialize(Model model, Integer precision) {
         if (model == null) throw new ObjWriterException("Model must not be null.");
         StringBuilder result = new StringBuilder();
+        try {
+            writeGeometry(result, model, precision);
+        } catch (IOException impossible) {
+            throw new java.io.UncheckedIOException(impossible);
+        }
+        return result.toString();
+    }
+
+    private static void validateSource(Model model) {
+        if (model == null) throw new ObjWriterException("Model must not be null.");
+        if (model.getObjSource() != null && !model.isObjSourceCurrent()) {
+            throw new ObjWriterException("The imported OBJ was modified. Its original records cannot yet be safely reconciled with edited geometry.");
+        }
+    }
+
+    private static void writeGeometry(Appendable result, Model model, Integer precision) throws IOException {
         appendVector3List(result, "v", model.getVertices(), precision);
         appendVector2List(result, "vt", model.getTextureVertices(), precision);
         appendVector3List(result, "vn", model.getNormals(), precision);
@@ -78,10 +99,9 @@ public final class ObjWriter {
             appendPolygonElements(result, polygon);
             result.append(LINE_SEPARATOR);
         }
-        return result.toString();
     }
 
-    private static void appendVector3List(StringBuilder result, String token, List<Vector3f> vectors, Integer precision) {
+    private static void appendVector3List(Appendable result, String token, List<Vector3f> vectors, Integer precision) throws IOException {
         for (Vector3f vector : vectors) {
             result.append(token).append(' ')
                     .append(formatFloat(vector.x, precision)).append(' ')
@@ -90,7 +110,7 @@ public final class ObjWriter {
         }
     }
 
-    private static void appendVector2List(StringBuilder result, String token, List<Vector2f> vectors, Integer precision) {
+    private static void appendVector2List(Appendable result, String token, List<Vector2f> vectors, Integer precision) throws IOException {
         for (Vector2f vector : vectors) {
             result.append(token).append(' ')
                     .append(formatFloat(vector.x, precision)).append(' ')
@@ -98,20 +118,20 @@ public final class ObjWriter {
         }
     }
 
-    private static void appendPolygonElements(StringBuilder result, Polygon polygon) {
+    private static void appendPolygonElements(Appendable result, Polygon polygon) throws IOException {
         List<Integer> vertexIndices = polygon.getVertexIndices();
         List<Integer> textureIndices = polygon.getTextureVertexIndices();
         List<Integer> normalIndices = polygon.getNormalIndices();
         boolean hasTextures = !textureIndices.isEmpty();
         boolean hasNormals = !normalIndices.isEmpty();
         for (int index = 0; index < vertexIndices.size(); index++) {
-            result.append(' ').append(vertexIndices.get(index) + 1);
+            result.append(' ').append(Integer.toString(vertexIndices.get(index) + 1));
             if (hasTextures) {
-                result.append('/').append(textureIndices.get(index) + 1);
+                result.append('/').append(Integer.toString(textureIndices.get(index) + 1));
             } else if (hasNormals) {
                 result.append('/');
             }
-            if (hasNormals) result.append('/').append(normalIndices.get(index) + 1);
+            if (hasNormals) result.append('/').append(Integer.toString(normalIndices.get(index) + 1));
         }
     }
 

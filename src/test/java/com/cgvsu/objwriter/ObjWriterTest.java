@@ -153,6 +153,15 @@ class ObjWriterTest {
         }
     }
 
+    @Test void streamsProgrammaticallyCreatedGeometryToFile(@TempDir Path directory) throws IOException {
+        Model model = completeTriangleModel();
+        model.addPolygon(polygon(indices(0, 1, 2), indices(0, 1, 2), indices(0, 0, 0)));
+        Path file = directory.resolve("generated.obj");
+        ObjWriter.writeFile(file, model);
+        assertEquals(ObjWriter.write(model), Files.readString(file));
+        assertModelEquals(model, ObjReader.readFile(file));
+    }
+
     @Test void failedSaveDoesNotDestroyExistingDestination(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("existing.obj");
         Files.writeString(file, "original content");
