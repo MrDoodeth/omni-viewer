@@ -14,6 +14,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
+import javafx.stage.Modality;
 import javax.vecmath.Vector3f;
 
 import java.io.File;
@@ -27,6 +28,7 @@ public class GuiController {
     @FXML private StackPane viewport;
     @FXML private Canvas canvas;
     @FXML private Label emptySceneHint;
+    @FXML private Label shutdownHint;
     @FXML private TabPane sceneTabs;
     @FXML private MenuItem loadModelMenuItem;
     @FXML private MenuItem saveModelMenuItem;
@@ -35,6 +37,11 @@ public class GuiController {
     private SceneTabs tabs;
     private SceneViewport sceneViewport;
     private SceneFileOperations fileOperations;
+
+    /** Called by the window close handler on the JavaFX thread. */
+    boolean requestClose(Runnable onReady) {
+        return fileOperations == null || fileOperations.requestClose(onReady);
+    }
 
     void dispose() {
         if (fileOperations != null) fileOperations.dispose();
@@ -59,8 +66,11 @@ public class GuiController {
     private void refreshSceneControls() {
         tabs.refresh();
         SceneDocument active = workspace.getActiveDocument();
-        loadModelMenuItem.setDisable(active.isBusy() || active.isEditing());
-        saveModelMenuItem.setDisable(active.isBusy() || active.isEditing() || active.getModel() == null);
+        boolean closing = fileOperations.isClosing();
+        shutdownHint.setVisible(closing);
+        shutdownHint.setManaged(closing);
+        loadModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing());
+        saveModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing() || active.getModel() == null);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
@@ -121,10 +131,11 @@ public class GuiController {
     private void showFileError(String title, SceneDocument document, Path file, Throwable exception) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.initOwner(canvas.getScene().getWindow());
+        alert.initModality(Modality.NONE);
         alert.setTitle(title);
         alert.setHeaderText(document.getName() + " — " + file.getFileName());
         alert.setContentText(exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
-        alert.showAndWait();
+        alert.show(); // Non-modal: a failure in a background scene must not block the active scene.
     }
 
     private void moveActiveCamera(Vector3f translation) {

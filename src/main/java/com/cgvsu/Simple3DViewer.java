@@ -27,6 +27,12 @@ public class Simple3DViewer extends Application {
         stage.setTitle("Omni Viewer");
         stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("icon.png"))));
         stage.setScene(scene);
+        stage.setOnCloseRequest(event -> {
+            if (!controller.requestClose(() -> {
+                controller.dispose();
+                stage.hide();
+            })) event.consume();
+        });
         stage.show();
     }
 

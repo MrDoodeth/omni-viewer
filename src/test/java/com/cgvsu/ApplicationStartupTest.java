@@ -31,6 +31,9 @@ import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -160,6 +163,91 @@ class ApplicationStartupTest {
             });
         } finally {
             onFx(() -> { closeView(view); return null; });
+        }
+    }
+
+    @Test void closeWaitsForActualWorkerEvenWhenTaskIsCancelled() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        CompletableFuture<Void> closed = new CompletableFuture<>();
+        var workspace = new com.cgvsu.scene.SceneWorkspace();
+        SceneDocument scene = workspace.getActiveDocument();
+        scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("input.obj"), 1);
+        var operations = new SceneFileOperations(workspace, () -> 1, () -> {},
+                (title, doc, file, error) -> closed.completeExceptionally(error));
+        try {
+            Task<Void> task = onFx(() -> operations.run(scene, true, "save", Path.of("out.obj"), () -> {
+                entered.countDown();
+                // Simulate I/O that cannot be interrupted by Task.cancel().
+                boolean done = false;
+                while (!done) {
+                    try { done = release.await(10, TimeUnit.SECONDS); }
+                    catch (InterruptedException ignored) { }
+                }
+                return null;
+            }, result -> {}));
+            assertTrue(entered.await(10, TimeUnit.SECONDS));
+            onFx(() -> {
+                task.cancel(true);
+                assertFalse(operations.requestClose(() -> closed.complete(null)));
+                assertTrue(operations.isClosing());
+                assertTrue(scene.isBusy());
+                assertThrows(IllegalStateException.class, () -> scene.getModel().setVertex(0, new com.cgvsu.math.Vector3f(4, 0, 0)));
+                assertFalse(closed.isDone());
+                return null;
+            });
+            release.countDown();
+            closed.get(10, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertFalse(scene.isBusy());
+                scene.getModel().setVertex(0, new com.cgvsu.math.Vector3f(4, 0, 0));
+                operations.dispose();
+                return null;
+            });
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test void fileFailureCancelsPendingCloseAndReleasesOnlyOriginatingScene() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        CompletableFuture<Throwable> failure = new CompletableFuture<>();
+        CompletableFuture<Void> finished = new CompletableFuture<>();
+        AtomicBoolean closed = new AtomicBoolean();
+        var workspace = new com.cgvsu.scene.SceneWorkspace();
+        SceneDocument first = workspace.getActiveDocument();
+        var operations = new SceneFileOperations(workspace, () -> 1,
+                () -> { if (!first.isBusy()) finished.complete(null); },
+                (title, scene, file, error) -> failure.complete(error));
+        try {
+            onFx(() -> {
+                operations.run(first, false, "load", Path.of("bad.obj"), () -> {
+                    entered.countDown();
+                    release.await(10, TimeUnit.SECONDS);
+                    throw new IOException("test failure");
+                }, result -> fail("Failure must not install a model"));
+                return null;
+            });
+            assertTrue(entered.await(10, TimeUnit.SECONDS));
+            onFx(() -> {
+                SceneDocument second = workspace.createScene();
+                assertFalse(second.isBusy());
+                assertFalse(operations.requestClose(() -> closed.set(true)));
+                return null;
+            });
+            release.countDown();
+            assertInstanceOf(IOException.class, failure.get(10, TimeUnit.SECONDS));
+            finished.get(10, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertFalse(closed.get());
+                assertFalse(operations.isClosing());
+                assertFalse(first.isBusy());
+                assertNull(first.getModel());
+                assertTrue(operations.requestClose(() -> fail("No callback when already idle")));
+                operations.dispose();
+                return null;
+            });
+        } finally {
+            release.countDown();
         }
     }
 

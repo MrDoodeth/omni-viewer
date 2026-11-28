@@ -9,6 +9,8 @@ import javafx.application.Platform;
 import javafx.concurrent.Task;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 
@@ -23,6 +25,9 @@ final class SceneFileOperations {
     private final Runnable stateChanged;
     private final ErrorHandler errorHandler;
     private boolean disposed;
+    private boolean closing;
+    private Runnable closeWhenFinished;
+    private final Set<SceneDocument> active = new HashSet<>();
 
     SceneFileOperations(SceneWorkspace workspace, DoubleSupplier aspectRatio, Runnable stateChanged, ErrorHandler errorHandler) {
         this.workspace = workspace;
@@ -45,10 +50,11 @@ final class SceneFileOperations {
         }, scene::setModelPath);
     }
 
-    private <T> Task<T> run(SceneDocument scene, boolean saving, String title, Path file,
+    <T> Task<T> run(SceneDocument scene, boolean saving, String title, Path file,
                             Callable<T> operation, Consumer<T> onSuccess) {
-        if (disposed || !workspace.contains(scene)) throw new IllegalStateException("Scene is no longer open.");
+        if (disposed || closing || !workspace.contains(scene)) throw new IllegalStateException("Scene is no longer available for file operations.");
         if (saving) scene.beginSave(); else scene.beginFileOperation();
+        active.add(scene);
         stateChanged.run();
         Task<T> task = new Task<>() {
             @Override protected T call() throws Exception { return operation.call(); }
@@ -57,11 +63,15 @@ final class SceneFileOperations {
             try {
                 if (!disposed && workspace.contains(scene)) onSuccess.accept(task.getValue());
             } catch (RuntimeException exception) {
+                cancelPendingClose();
                 errorHandler.accept(title, scene, file, exception);
             }
         });
         task.setOnFailed(event -> {
-            if (!disposed) errorHandler.accept(title, scene, file, task.getException());
+            if (!disposed) {
+                cancelPendingClose();
+                errorHandler.accept(title, scene, file, task.getException());
+            }
         });
         Thread.ofVirtual().name("obj-file-operation").start(() -> {
             try {
@@ -70,12 +80,45 @@ final class SceneFileOperations {
                 // Do not release the lease on Task cancellation before the I/O worker returns.
                 Platform.runLater(() -> {
                     if (saving) scene.finishSave(); else scene.finishFileOperation();
-                    if (!disposed) stateChanged.run();
+                    active.remove(scene);
+                    if (!disposed) {
+                        stateChanged.run();
+                        if (closing && active.isEmpty()) {
+                            Runnable close = closeWhenFinished;
+                            closing = false;
+                            closeWhenFinished = null;
+                            close.run();
+                        }
+                    }
                 });
             }
         });
         return task;
     }
 
-    void dispose() { disposed = true; }
+    /** Returns true if the caller may close now; otherwise closes after actual worker completion.
+     * No cancellation is attempted: in-flight writes must finish their safe replacement step.
+     */
+    boolean requestClose(Runnable onReady) {
+        if (disposed || active.isEmpty()) return true;
+        if (!closing) {
+            closing = true;
+            closeWhenFinished = onReady;
+            stateChanged.run();
+        }
+        return false;
+    }
+
+    boolean isClosing() { return closing; }
+
+    private void cancelPendingClose() {
+        closing = false;
+        closeWhenFinished = null;
+    }
+
+    void dispose() {
+        disposed = true;
+        closing = false;
+        closeWhenFinished = null;
+    }
 }

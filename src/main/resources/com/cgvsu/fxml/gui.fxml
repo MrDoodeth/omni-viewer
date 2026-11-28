@@ -81,6 +81,7 @@
                     style="-fx-font-size: 18px;"/>
             <TabPane fx:id="sceneTabs" side="BOTTOM" tabClosingPolicy="ALL_TABS" tabMinWidth="100"
                      minHeight="36" prefHeight="36" maxHeight="36" HBox.hgrow="ALWAYS"/>
+            <Label fx:id="shutdownHint" text="Finishing file operations before closing…" visible="false" managed="false"/>
         </HBox>
     </bottom>
 </BorderPane>
