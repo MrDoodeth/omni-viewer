@@ -98,13 +98,13 @@ class SceneWorkspaceTest {
         assertSame(second, workspace.getActiveDocument());
     }
 
-    @Test void closingLastSceneCreatesFreshDocumentWithUniqueName() {
+    @Test void lastSceneCannotBeClosedOrReplaced() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument original = workspace.getActiveDocument();
-        workspace.close(original);
+        assertThrows(IllegalStateException.class, () -> workspace.close(original));
         assertEquals(1, workspace.getDocuments().size());
-        assertNotSame(original, workspace.getActiveDocument());
-        assertEquals("Scene 2", workspace.getActiveDocument().getName());
+        assertSame(original, workspace.getActiveDocument());
+        assertEquals("Scene 1", workspace.getActiveDocument().getName());
         assertNull(workspace.getActiveDocument().getModel());
     }
 

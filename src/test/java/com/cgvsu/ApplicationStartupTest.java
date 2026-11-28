@@ -14,6 +14,8 @@ import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TextField;
+import javafx.event.ActionEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -89,11 +91,13 @@ class ApplicationStartupTest {
             try {
                 assertEquals(Side.BOTTOM, view.tabs().getSide());
                 assertEquals(1, view.tabs().getTabs().size());
+                assertFalse(view.tabs().getTabs().getFirst().isClosable());
                 SceneDocument first = document(view.tabs().getTabs().getFirst());
                 com.cgvsu.render_engine.CameraNavigation.move(first.getCamera(), 1, 0, 0, .5f);
                 Vector3f firstPosition = new Vector3f(first.getCamera().getPosition());
                 view.add().fire();
                 assertEquals(2, view.tabs().getTabs().size());
+                assertTrue(view.tabs().getTabs().getFirst().isClosable());
                 Tab secondTab = view.tabs().getSelectionModel().getSelectedItem();
                 SceneDocument second = document(secondTab);
                 assertNull(second.getModel());
@@ -108,9 +112,10 @@ class ApplicationStartupTest {
                 Event.fireEvent(secondTab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
                 assertEquals(1, view.tabs().getTabs().size());
                 assertSame(first, document(view.tabs().getSelectionModel().getSelectedItem()));
+                assertFalse(view.tabs().getTabs().getFirst().isClosable());
                 Event.fireEvent(view.tabs().getTabs().getFirst(), new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
                 assertEquals(1, view.tabs().getTabs().size());
-                assertNotSame(first, document(view.tabs().getTabs().getFirst()));
+                assertSame(first, document(view.tabs().getTabs().getFirst()));
             } finally {
                 closeView(view);
             }
@@ -142,6 +147,52 @@ class ApplicationStartupTest {
             } finally {
                 input.dispose();
             }
+            return null;
+        });
+    }
+
+    @Test void transformPanelEditsOnlySelectedSceneAndRejectsInvalidInput() throws Exception {
+        onFx(() -> {
+            var workspace = new com.cgvsu.scene.SceneWorkspace();
+            var first = workspace.getActiveDocument();
+            var pane = new javafx.scene.layout.VBox();
+            var panel = new TransformPanel(pane, () -> {});
+            panel.showScene(first, false);
+            assertTrue(pane.isDisabled());
+            first.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("one.obj"), 1);
+            panel.showScene(first, false);
+            assertFalse(pane.isDisabled());
+            var scale = (TextField) pane.lookup("#scaleX");
+            var rotation = (TextField) pane.lookup("#rotationY");
+            var position = (TextField) pane.lookup("#positionZ");
+            assertNotNull(scale);
+            scale.setText("-2.5");
+            scale.fireEvent(new ActionEvent());
+            rotation.setText("90");
+            rotation.fireEvent(new ActionEvent());
+            position.setText("3.25");
+            position.fireEvent(new ActionEvent());
+            assertEquals(-2.5f, first.getTransform().getScale().x);
+            assertEquals(Math.PI / 2, first.getTransform().getRotation().y, 1e-6);
+            assertEquals(3.25f, first.getTransform().getTranslation().z);
+            position.setText("NaN");
+            position.fireEvent(new ActionEvent());
+            assertEquals(3.25f, first.getTransform().getTranslation().z);
+            assertFalse(position.getStyle().isEmpty());
+            var second = workspace.createScene();
+            second.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("two.obj"), 1);
+            panel.showScene(second, false);
+            assertEquals("1.0", scale.getText());
+            assertEquals("0.0", position.getText());
+            scale.setText("0");
+            scale.fireEvent(new ActionEvent());
+            assertEquals(0, second.getTransform().getScale().x);
+            assertEquals(-2.5f, first.getTransform().getScale().x);
+            panel.showScene(first, false);
+            assertEquals("-2.5", scale.getText());
+            assertEquals("3.25", position.getText());
+            panel.showScene(first, true);
+            assertTrue(pane.isDisabled());
             return null;
         });
     }

@@ -7,6 +7,8 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.BorderPane?>
@@ -42,6 +44,12 @@
                    style="-fx-text-fill: #727272; -fx-font-size: 15px;"/>
         </StackPane>
     </center>
+    <right>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="220" minWidth="180"
+                    style="-fx-border-color: -fx-box-border; -fx-border-width: 0 0 0 1;">
+            <content><VBox fx:id="transformPanel"/></content>
+        </ScrollPane>
+    </right>
     <bottom>
         <HBox alignment="CENTER_LEFT" spacing="4" style="-fx-background-color: -fx-control-inner-background; -fx-border-color: -fx-box-border; -fx-border-width: 1 0 0 0;">
             <padding><Insets top="2" right="4" bottom="2" left="4"/></padding>

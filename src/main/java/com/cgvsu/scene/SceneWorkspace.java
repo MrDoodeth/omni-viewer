@@ -29,15 +29,14 @@ public final class SceneWorkspace {
         activeDocument = document;
     }
 
-    /** Closing the last document creates a new empty scene. Busy documents cannot be closed. */
+    /** The final scene and scenes with active work cannot be closed. */
     public void close(SceneDocument document) {
         int index = documents.indexOf(document);
         if (index < 0) throw new IllegalArgumentException("Scene does not belong to this workspace.");
         if (document.isBusy() || document.isEditing()) throw new IllegalStateException("Finish the scene's file operation or edit before closing it.");
+        if (documents.size() == 1) throw new IllegalStateException("The last scene cannot be closed.");
         documents.remove(index);
-        if (documents.isEmpty()) {
-            createScene();
-        } else if (activeDocument == document) {
+        if (activeDocument == document) {
             activeDocument = documents.get(Math.min(index, documents.size() - 1));
         }
     }

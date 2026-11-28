@@ -12,6 +12,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 
@@ -28,12 +29,14 @@ public class GuiController {
     @FXML private TabPane sceneTabs;
     @FXML private MenuItem loadModelMenuItem;
     @FXML private MenuItem saveModelMenuItem;
+    @FXML private VBox transformPanel;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
     private SceneTabs tabs;
     private SceneViewport sceneViewport;
     private SceneFileOperations fileOperations;
     private CameraInput cameraInput;
+    private TransformPanel transforms;
 
     /** Called by the window close handler on the JavaFX thread. */
     boolean requestClose(Runnable onReady) {
@@ -50,6 +53,7 @@ public class GuiController {
     @FXML
     private void initialize() {
         sceneViewport = new SceneViewport(canvas, viewport, workspace);
+        transforms = new TransformPanel(transformPanel, sceneViewport::render);
         cameraInput = new CameraInput(viewport, workspace);
         tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls);
         sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
@@ -73,6 +77,7 @@ public class GuiController {
         shutdownHint.setManaged(closing);
         loadModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing());
         saveModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing() || active.getModel() == null);
+        transforms.showScene(active, closing || active.isBusy() || active.isEditing());
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
