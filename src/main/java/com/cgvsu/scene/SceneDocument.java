@@ -41,11 +41,10 @@ public final class SceneDocument {
         Objects.requireNonNull(loaded, "Model");
         Path absolutePath = Objects.requireNonNull(path, "Path").toAbsolutePath().normalize();
         CameraFraming framing = calculateFraming(loaded, aspectRatio);
+        camera.setPose(framing.position(), framing.target());
         model = loaded;
         modelPath = absolutePath;
         transform.reset();
-        camera.setTarget(framing.target());
-        camera.setPosition(framing.position());
     }
 
     public void setModelPath(Path path) {

@@ -4,7 +4,6 @@ import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.concurrent.Task;
-import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Alert;
@@ -15,7 +14,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
-import javax.vecmath.Vector3f;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -23,8 +21,6 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 public class GuiController {
-    private static final float TRANSLATION = .5f;
-
     @FXML private StackPane viewport;
     @FXML private Canvas canvas;
     @FXML private Label emptySceneHint;
@@ -37,6 +33,7 @@ public class GuiController {
     private SceneTabs tabs;
     private SceneViewport sceneViewport;
     private SceneFileOperations fileOperations;
+    private CameraInput cameraInput;
 
     /** Called by the window close handler on the JavaFX thread. */
     boolean requestClose(Runnable onReady) {
@@ -47,12 +44,17 @@ public class GuiController {
         if (fileOperations != null) fileOperations.dispose();
         if (sceneViewport != null) sceneViewport.dispose();
         if (tabs != null) tabs.dispose();
+        if (cameraInput != null) cameraInput.dispose();
     }
 
     @FXML
     private void initialize() {
         sceneViewport = new SceneViewport(canvas, viewport, workspace);
+        cameraInput = new CameraInput(viewport, workspace);
         tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls);
+        sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
+            if (oldTab != newTab) cameraInput.reset();
+        });
         fileOperations = new SceneFileOperations(workspace, sceneViewport::aspectRatio,
                 this::refreshSceneControls, this::showFileError);
         refreshSceneControls();
@@ -138,14 +140,4 @@ public class GuiController {
         alert.show(); // Non-modal: a failure in a background scene must not block the active scene.
     }
 
-    private void moveActiveCamera(Vector3f translation) {
-        workspace.getActiveDocument().getCamera().movePosition(translation);
-    }
-
-    @FXML public void handleCameraForward(ActionEvent event) { moveActiveCamera(new Vector3f(0, 0, -TRANSLATION)); }
-    @FXML public void handleCameraBackward(ActionEvent event) { moveActiveCamera(new Vector3f(0, 0, TRANSLATION)); }
-    @FXML public void handleCameraLeft(ActionEvent event) { moveActiveCamera(new Vector3f(TRANSLATION, 0, 0)); }
-    @FXML public void handleCameraRight(ActionEvent event) { moveActiveCamera(new Vector3f(-TRANSLATION, 0, 0)); }
-    @FXML public void handleCameraUp(ActionEvent event) { moveActiveCamera(new Vector3f(0, TRANSLATION, 0)); }
-    @FXML public void handleCameraDown(ActionEvent event) { moveActiveCamera(new Vector3f(0, -TRANSLATION, 0)); }
 }

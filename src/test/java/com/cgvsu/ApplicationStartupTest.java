@@ -17,6 +17,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
@@ -89,7 +90,7 @@ class ApplicationStartupTest {
                 assertEquals(Side.BOTTOM, view.tabs().getSide());
                 assertEquals(1, view.tabs().getTabs().size());
                 SceneDocument first = document(view.tabs().getTabs().getFirst());
-                view.controller().handleCameraForward(null);
+                com.cgvsu.render_engine.CameraNavigation.move(first.getCamera(), 1, 0, 0, .5f);
                 Vector3f firstPosition = new Vector3f(first.getCamera().getPosition());
                 view.add().fire();
                 assertEquals(2, view.tabs().getTabs().size());
@@ -98,10 +99,10 @@ class ApplicationStartupTest {
                 assertNull(second.getModel());
                 assertTrue(view.save().isDisable());
                 assertEquals(new Vector3f(0, 0, 100), second.getCamera().getPosition());
-                view.controller().handleCameraLeft(null);
+                com.cgvsu.render_engine.CameraNavigation.move(second.getCamera(), 0, -1, 0, .5f);
                 view.tabs().getSelectionModel().selectFirst();
                 assertEquals(firstPosition, first.getCamera().getPosition());
-                view.controller().handleCameraUp(null);
+                com.cgvsu.render_engine.CameraNavigation.move(first.getCamera(), 0, 0, 1, .5f);
                 assertEquals(0, second.getCamera().getPosition().y);
                 view.tabs().getSelectionModel().select(secondTab);
                 Event.fireEvent(secondTab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
@@ -112,6 +113,34 @@ class ApplicationStartupTest {
                 assertNotSame(first, document(view.tabs().getTabs().getFirst()));
             } finally {
                 closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test void viewportInputMovesOnlySelectedSceneAndResetStopsMovement() throws Exception {
+        onFx(() -> {
+            var workspace = new com.cgvsu.scene.SceneWorkspace();
+            SceneDocument first = workspace.getActiveDocument();
+            var viewport = new javafx.scene.layout.StackPane();
+            var input = new CameraInput(viewport, workspace);
+            try {
+                Event.fireEvent(viewport, new KeyEvent(KeyEvent.KEY_PRESSED, "w", "w", KeyCode.W,
+                        false, false, false, false));
+                input.update(.1);
+                assertTrue(first.getCamera().getPosition().z < 100);
+                float stoppedAt = first.getCamera().getPosition().z;
+                input.reset();
+                input.update(.1);
+                assertEquals(stoppedAt, first.getCamera().getPosition().z);
+                SceneDocument second = workspace.createScene();
+                Event.fireEvent(viewport, new KeyEvent(KeyEvent.KEY_PRESSED, "w", "w", KeyCode.W,
+                        false, true, false, false)); // Ctrl+W is not movement
+                input.update(.1);
+                assertEquals(100, second.getCamera().getPosition().z);
+                assertEquals(stoppedAt, first.getCamera().getPosition().z);
+            } finally {
+                input.dispose();
             }
             return null;
         });

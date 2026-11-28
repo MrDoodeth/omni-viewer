@@ -11,8 +11,8 @@ public class Camera {
             final float aspectRatio,
             final float nearPlane,
             final float farPlane) {
-        this.position = position;
-        this.target = target;
+        setPose(position, target);
+        GraphicConveyor.perspective(fov, aspectRatio, nearPlane, farPlane);
         this.fov = fov;
         this.aspectRatio = aspectRatio;
         this.nearPlane = nearPlane;
@@ -20,31 +20,59 @@ public class Camera {
     }
 
     public void setPosition(final Vector3f position) {
-        this.position = position;
+        setPose(position, target);
     }
 
     public void setTarget(final Vector3f target) {
-        this.target = target;
+        setPose(position, target);
     }
 
     public void setAspectRatio(final float aspectRatio) {
+        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0) throw new IllegalArgumentException("Invalid aspect ratio.");
         this.aspectRatio = aspectRatio;
     }
 
     public Vector3f getPosition() {
-        return position;
+        return new Vector3f(position);
     }
 
     public Vector3f getTarget() {
-        return target;
+        return new Vector3f(target);
     }
 
     public void movePosition(final Vector3f translation) {
-        this.position.add(translation);
+        Vector3f result = new Vector3f(position);
+        result.add(translation);
+        setPose(result, target);
     }
 
     public void moveTarget(final Vector3f translation) {
-        this.target.add(translation);
+        Vector3f result = new Vector3f(target);
+        result.add(translation);
+        setPose(position, result);
+    }
+
+    /** Validates the complete pose before replacing either mutable vector. */
+    public void setPose(Vector3f position, Vector3f target) {
+        if (position == null || target == null || !Float.isFinite(position.x) || !Float.isFinite(position.y)
+                || !Float.isFinite(position.z) || !Float.isFinite(target.x) || !Float.isFinite(target.y)
+                || !Float.isFinite(target.z)) throw new IllegalArgumentException("Camera coordinates must be finite.");
+        Vector3f direction = new Vector3f();
+        direction.sub(target, position);
+        if (!Float.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
+            throw new IllegalArgumentException("Camera direction must have finite nonzero length.");
+        }
+        GraphicConveyor.lookAt(position, target);
+        this.position = new Vector3f(position);
+        this.target = new Vector3f(target);
+    }
+
+    public void translate(Vector3f translation) {
+        Vector3f nextPosition = new Vector3f(position);
+        Vector3f nextTarget = new Vector3f(target);
+        nextPosition.add(translation);
+        nextTarget.add(translation);
+        setPose(nextPosition, nextTarget);
     }
 
     Matrix4f getViewMatrix() {
