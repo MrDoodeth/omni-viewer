@@ -1,15 +1,8 @@
 package com.cgvsu;
 
 import com.cgvsu.model.Model;
-import com.cgvsu.objreader.ObjReader;
-import com.cgvsu.objwriter.ObjWriter;
-import com.cgvsu.render_engine.RenderEngine;
-import com.cgvsu.render_engine.RenderStateTracker;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
 import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -18,23 +11,15 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
-import javafx.util.Duration;
 import javax.vecmath.Vector3f;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.function.Consumer;
 
 public class GuiController {
     private static final float TRANSLATION = .5f;
@@ -47,96 +32,38 @@ public class GuiController {
     @FXML private MenuItem saveModelMenuItem;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
-    private final Map<SceneDocument, Tab> tabs = new HashMap<>();
-    private final Map<SceneDocument, Task<?>> fileOperations = new HashMap<>();
-    private final RenderStateTracker renderState = new RenderStateTracker();
-    private Timeline timeline;
-    private boolean synchronizingTabs;
-    private boolean disposed;
+    private SceneTabs tabs;
+    private SceneViewport sceneViewport;
+    private SceneFileOperations fileOperations;
 
     void dispose() {
-        disposed = true;
-        if (timeline != null) timeline.stop();
-        // Do not cancel active writers: Task cancellation does not stop blocking I/O.
-        // Their leases are released only after the worker returns.
-        fileOperations.clear();
+        if (fileOperations != null) fileOperations.dispose();
+        if (sceneViewport != null) sceneViewport.dispose();
+        if (tabs != null) tabs.dispose();
     }
 
     @FXML
     private void initialize() {
-        canvas.widthProperty().bind(viewport.widthProperty());
-        canvas.heightProperty().bind(viewport.heightProperty());
-        sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, previous, selected) -> {
-            if (synchronizingTabs || selected == null) return;
-            workspace.select((SceneDocument) selected.getUserData());
-            refreshSceneControls();
-        });
+        sceneViewport = new SceneViewport(canvas, viewport, workspace);
+        tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls);
+        fileOperations = new SceneFileOperations(workspace, sceneViewport::aspectRatio,
+                this::refreshSceneControls, this::showFileError);
         refreshSceneControls();
-        timeline = new Timeline(new KeyFrame(Duration.millis(15), event -> renderActiveScene()));
-        timeline.setCycleCount(Animation.INDEFINITE);
-        timeline.play();
-    }
-
-    private void renderActiveScene() {
-        double width = canvas.getWidth(), height = canvas.getHeight();
-        if (width <= 0 || height <= 0) {
-            renderState.invalidate();
-            return;
-        }
-        SceneDocument document = workspace.getActiveDocument();
-        int pixelWidth = (int) width, pixelHeight = (int) height;
-        if (!renderState.needsRender(document, width, height)) return;
-        canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
-        document.getCamera().setAspectRatio((float) (width / height));
-        if (document.getModel() != null) {
-            RenderEngine.render(canvas.getGraphicsContext2D(), document.getCamera(), document.getModel(),
-                    document.getTransform().toMatrix(), pixelWidth, pixelHeight);
-        }
-        renderState.markRendered(document, width, height);
     }
 
     @FXML
     private void onNewSceneMenuItemClick() {
-        workspace.createScene();
-        refreshSceneControls();
-    }
-
-    private Tab createTab(SceneDocument document) {
-        Tab tab = new Tab();
-        tab.setUserData(document);
-        tab.setOnCloseRequest(event -> {
-            event.consume(); // Selection and the last-tab invariant belong to the workspace.
-            if (!document.isBusy() && !document.isEditing()) {
-                workspace.close(document);
-                refreshSceneControls();
-            }
-        });
-        return tab;
+        tabs.createScene();
     }
 
     private void refreshSceneControls() {
-        synchronizingTabs = true;
-        try {
-            List<SceneDocument> documents = workspace.getDocuments();
-            tabs.keySet().removeIf(document -> !workspace.contains(document));
-            List<Tab> orderedTabs = documents.stream().map(document -> {
-                Tab tab = tabs.computeIfAbsent(document, this::createTab);
-                tab.setText(document.getDisplayName() + (document.isBusy() ? " …" : ""));
-                tab.setClosable(!document.isBusy() && !document.isEditing());
-                tab.setTooltip(new Tooltip(document.getModelPath() == null ? "Empty scene" : document.getModelPath().toString()));
-                return tab;
-            }).toList();
-            if (!sceneTabs.getTabs().equals(orderedTabs)) sceneTabs.getTabs().setAll(orderedTabs);
-            sceneTabs.getSelectionModel().select(tabs.get(workspace.getActiveDocument()));
-        } finally {
-            synchronizingTabs = false;
-        }
+        tabs.refresh();
         SceneDocument active = workspace.getActiveDocument();
         loadModelMenuItem.setDisable(active.isBusy() || active.isEditing());
         saveModelMenuItem.setDisable(active.isBusy() || active.isEditing() || active.getModel() == null);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
-        renderActiveScene(); // Switching tabs clears the old frame immediately.
+        sceneViewport.render(); // Switching tabs clears the old frame immediately.
     }
 
     @FXML
@@ -150,8 +77,7 @@ public class GuiController {
     }
 
     Task<Model> loadModel(SceneDocument document, Path file) {
-        return runFileOperation(document, false, "Cannot load model", file, () -> ObjReader.readFile(file),
-                model -> document.installModel(model, file, viewportAspectRatio()));
+        return fileOperations.load(document, file);
     }
 
     @FXML
@@ -178,12 +104,7 @@ public class GuiController {
     }
 
     Task<Path> saveModel(SceneDocument document, Path file) {
-        Model model = document.getModel();
-        if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
-        return runFileOperation(document, true, "Cannot save model", file, () -> {
-            ObjWriter.writeFile(file, model);
-            return file;
-        }, document::setModelPath);
+        return fileOperations.save(document, file);
     }
 
     private static FileChooser modelFileChooser(String title) {
@@ -195,47 +116,6 @@ public class GuiController {
 
     private static void setInitialDirectory(FileChooser chooser, Path modelPath) {
         if (modelPath != null && Files.isDirectory(modelPath.getParent())) chooser.setInitialDirectory(modelPath.getParent().toFile());
-    }
-
-    private float viewportAspectRatio() {
-        return canvas.getWidth() > 0 && canvas.getHeight() > 0 ? (float) (canvas.getWidth() / canvas.getHeight()) : 1;
-    }
-
-    private <T> Task<T> runFileOperation(SceneDocument document, boolean saving, String errorTitle, Path file,
-                                        Callable<T> operation, Consumer<T> onSuccess) {
-        if (disposed || !workspace.contains(document)) throw new IllegalStateException("Scene is no longer open.");
-        if (saving) document.beginSave(); else document.beginFileOperation();
-        refreshSceneControls();
-        Task<T> task = new Task<>() {
-            @Override protected T call() throws Exception { return operation.call(); }
-        };
-        task.setOnSucceeded(event -> {
-            try {
-                // Never resolve the active tab here: the user may have selected a different scene.
-                if (!disposed && workspace.contains(document)) onSuccess.accept(task.getValue());
-            } catch (RuntimeException exception) {
-                showFileError(errorTitle, document, file, exception);
-            }
-        });
-        task.setOnFailed(event -> {
-            if (!disposed) showFileError(errorTitle, document, file, task.getException());
-        });
-        fileOperations.put(document, task);
-        Thread.ofVirtual().name("obj-file-operation").start(() -> {
-            try {
-                task.run();
-            } finally {
-                // Task.cancel can post its event before I/O finishes. Never unlock from that event.
-                javafx.application.Platform.runLater(() -> finishFileOperation(document, saving));
-            }
-        });
-        return task;
-    }
-
-    private void finishFileOperation(SceneDocument document, boolean saving) {
-        fileOperations.remove(document);
-        if (saving) document.finishSave(); else document.finishFileOperation();
-        if (!disposed) refreshSceneControls();
     }
 
     private void showFileError(String title, SceneDocument document, Path file, Throwable exception) {
