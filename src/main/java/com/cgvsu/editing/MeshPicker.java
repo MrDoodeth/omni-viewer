@@ -14,6 +14,18 @@ public final class MeshPicker {
     public enum Mode {VERTICES, EDGES, FACES}
 
     public record Hit(Mode mode, int index, MeshTopology.Edge edge) {
+        public Hit {
+            Objects.requireNonNull(mode, "mode");
+            switch (mode) {
+                case VERTICES, FACES -> {
+                    if (index < 0 || edge != null) throw new IllegalArgumentException("Invalid indexed mesh hit.");
+                }
+                case EDGES -> {
+                    if (index != -1 || edge == null) throw new IllegalArgumentException("Invalid edge mesh hit.");
+                }
+            }
+        }
+
         public static Hit vertex(int index) {
             return new Hit(Mode.VERTICES, index, null);
         }

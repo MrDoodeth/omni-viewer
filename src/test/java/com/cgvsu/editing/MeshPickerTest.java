@@ -24,6 +24,15 @@ class MeshPickerTest {
     }
 
     @Test
+    void hitPayloadMustMatchItsSelectionMode() {
+        assertThrows(IllegalArgumentException.class, () -> new MeshPicker.Hit(MeshPicker.Mode.VERTICES, -1, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MeshPicker.Hit(MeshPicker.Mode.FACES, 0, new MeshTopology.Edge(0, 1)));
+        assertThrows(IllegalArgumentException.class, () -> new MeshPicker.Hit(MeshPicker.Mode.EDGES, 0, null));
+        assertThrows(NullPointerException.class, () -> new MeshPicker.Hit(null, 0, null));
+    }
+
+    @Test
     void picksNearestProjectedVertexWithPixelToleranceAndStableTieBreak() {
         var frame = new MeshPicker(triangle()).frame(identity(), 201, 201);
         assertEquals(MeshPicker.Hit.vertex(0), frame.pick(MeshPicker.Mode.VERTICES, 54, 153, false));
