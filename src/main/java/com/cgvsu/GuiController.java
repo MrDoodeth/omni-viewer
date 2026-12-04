@@ -47,15 +47,13 @@ public class GuiController {
     private GeometryEditor geometryEditor;
     private volatile boolean disposed;
     private final ErrorDialogs errors = new ErrorDialogs(
-            () -> canvas == null || canvas.getScene() == null ? null : canvas.getScene().getWindow(),
-            this::prepareErrorWindow);
+            () -> canvas == null || canvas.getScene() == null ? null : canvas.getScene().getWindow());
 
-    private void prepareErrorWindow() {
+    private void prepareErrorResponse() {
         if (cameraInput != null) cameraInput.reset();
-        if (fileOperations != null) fileOperations.cancelPendingClose();
-        if (shutdownHint != null) {
-            shutdownHint.setVisible(false);
-            shutdownHint.setManaged(false);
+        if (fileOperations != null && fileOperations.isClosing()) {
+            fileOperations.cancelPendingClose();
+            if (tabs != null) refreshSceneControls();
         }
     }
 
@@ -155,8 +153,7 @@ public class GuiController {
     }
 
     private void showRenderError(RuntimeException failure) {
-        if (cameraInput != null) cameraInput.reset();
-        if (fileOperations != null) fileOperations.cancelPendingClose();
+        prepareErrorResponse();
         updateRenderFailureOverlay();
         errors.show(ErrorReport.rendering(workspace.getActiveDocument().getDisplayName(), failure));
     }
@@ -170,7 +167,7 @@ public class GuiController {
             Platform.runLater(() -> showUnexpectedError(thread, failure));
             return;
         }
-        prepareErrorWindow();
+        prepareErrorResponse();
         errors.show(ErrorReport.unexpected("Scene: " + workspace.getActiveDocument().getDisplayName()
                 + "\nThread: " + thread.getName(), failure));
     }
@@ -230,6 +227,7 @@ public class GuiController {
     }
 
     private void showFileError(String title, SceneDocument document, Path file, Throwable exception) {
+        prepareErrorResponse();
         errors.show(ErrorReport.file(title, document.getDisplayName(), file, exception));
     }
 

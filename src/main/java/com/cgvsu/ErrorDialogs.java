@@ -18,7 +18,6 @@ import java.util.function.Supplier;
  */
 final class ErrorDialogs implements AutoCloseable {
     private final Supplier<Window> owner;
-    private final Runnable beforeShow;
 
     private record Pending(ErrorReport report, Runnable onDismiss) {
     }
@@ -29,9 +28,8 @@ final class ErrorDialogs implements AutoCloseable {
     private volatile boolean closed;
     private Alert current;
 
-    ErrorDialogs(Supplier<Window> owner, Runnable beforeShow) {
+    ErrorDialogs(Supplier<Window> owner) {
         this.owner = owner;
-        this.beforeShow = beforeShow;
     }
 
     void show(ErrorReport report) {
@@ -75,7 +73,6 @@ final class ErrorDialogs implements AutoCloseable {
         }
         ErrorReport report = next.report();
         try {
-            beforeShow.run();
             Alert alert = new Alert(Alert.AlertType.ERROR, report.message(), ButtonType.OK);
             Window window = owner.get();
             if (window != null && window.isShowing()) alert.initOwner(window);

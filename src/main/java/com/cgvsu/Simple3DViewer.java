@@ -19,8 +19,7 @@ public class Simple3DViewer extends Application {
 
     @Override
     public void start(Stage stage) {
-        startupErrors = new ErrorDialogs(() -> stage, () -> {
-        });
+        startupErrors = new ErrorDialogs(() -> stage);
         uncaughtErrors = new UncaughtErrors((thread, failure) -> {
             if (started) controller.showUnexpectedError(thread, failure);
             else startupErrors.show(ErrorReport.unexpected("Thread: " + thread.getName(), failure));
