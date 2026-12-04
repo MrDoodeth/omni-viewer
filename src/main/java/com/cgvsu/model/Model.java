@@ -6,7 +6,8 @@ import com.cgvsu.math.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Valid geometry owned by one document. No mutable internal data escapes through this API.
+/**
+ * Valid geometry owned by one document. No mutable internal data escapes through this API.
  * Mutations must be coordinated by the document owner; this class is not a concurrent editor.
  */
 public final class Model {
@@ -27,13 +28,29 @@ public final class Model {
         setGeometry(vertices, textures, normals, polygons);
     }
 
-    public int getVertexCount() { return vertices.size(); }
-    public int getTextureVertexCount() { return textureVertices.size(); }
-    public int getNormalCount() { return normals.size(); }
-    public int getPolygonCount() { return polygons.size(); }
-    public long getRevision() { return revision; }
+    public int getVertexCount() {
+        return vertices.size();
+    }
 
-    /** Reader-only provenance: source text remains valid only until the geometry changes. */
+    public int getTextureVertexCount() {
+        return textureVertices.size();
+    }
+
+    public int getNormalCount() {
+        return normals.size();
+    }
+
+    public int getPolygonCount() {
+        return polygons.size();
+    }
+
+    public long getRevision() {
+        return revision;
+    }
+
+    /**
+     * Reader-only provenance: source text remains valid only until the geometry changes.
+     */
     public synchronized void attachObjSource(ObjSource source) {
         requireWritable();
         if (objSource != null) throw new IllegalStateException("OBJ source is already attached.");
@@ -41,24 +58,55 @@ public final class Model {
         objSourceRevision = revision;
     }
 
-    public synchronized ObjSource getObjSource() { return objSource; }
-    public synchronized boolean isObjSourceCurrent() { return objSource != null && revision == objSourceRevision; }
+    public synchronized ObjSource getObjSource() {
+        return objSource;
+    }
 
-    /** Unmodifiable detached snapshots, including copies of the mutable vectors and polygons. */
-    public List<Vector3f> getVertices() { return List.copyOf(copyVector3List(vertices)); }
-    public List<Vector2f> getTextureVertices() { return List.copyOf(copyVector2List(textureVertices)); }
-    public List<Vector3f> getNormals() { return List.copyOf(copyVector3List(normals)); }
-    public List<Polygon> getPolygons() { return polygons.stream().map(Polygon::copy).toList(); }
-    public Vector3f getVertex(int index) { return copyVector3(vertices.get(index)); }
-    public Vector2f getTextureVertex(int index) { return copyVector2(textureVertices.get(index)); }
-    public Vector3f getNormal(int index) { return copyVector3(normals.get(index)); }
-    public Polygon getPolygon(int index) { return polygons.get(index).copy(); }
+    public synchronized boolean isObjSourceCurrent() {
+        return objSource != null && revision == objSourceRevision;
+    }
 
-    /** Transactional geometry replacement, also suitable for reindexing/deletion and bulk edits.
+    /**
+     * Unmodifiable detached snapshots, including copies of the mutable vectors and polygons.
+     */
+    public List<Vector3f> getVertices() {
+        return List.copyOf(copyVector3List(vertices));
+    }
+
+    public List<Vector2f> getTextureVertices() {
+        return List.copyOf(copyVector2List(textureVertices));
+    }
+
+    public List<Vector3f> getNormals() {
+        return List.copyOf(copyVector3List(normals));
+    }
+
+    public List<Polygon> getPolygons() {
+        return polygons.stream().map(Polygon::copy).toList();
+    }
+
+    public Vector3f getVertex(int index) {
+        return copyVector3(vertices.get(index));
+    }
+
+    public Vector2f getTextureVertex(int index) {
+        return copyVector2(textureVertices.get(index));
+    }
+
+    public Vector3f getNormal(int index) {
+        return copyVector3(normals.get(index));
+    }
+
+    public Polygon getPolygon(int index) {
+        return polygons.get(index).copy();
+    }
+
+    /**
+     * Transactional geometry replacement, also suitable for reindexing/deletion and bulk edits.
      * Failure leaves all old data and the revision unchanged. Empty geometry is valid.
      */
     public synchronized void setGeometry(List<Vector3f> vertices, List<Vector2f> textures,
-                            List<Vector3f> normals, List<Polygon> polygons) {
+                                         List<Vector3f> normals, List<Polygon> polygons) {
         requireWritable();
         List<Vector3f> newVertices = copyVector3List(vertices);
         List<Vector2f> newTextures = copyVector2List(textures);
@@ -102,9 +150,23 @@ public final class Model {
         revision++;
     }
 
-    public synchronized void setVertex(int index, Vector3f value) { requireWritable(); vertices.set(index, copyVector3(value)); revision++; }
-    public synchronized void setTextureVertex(int index, Vector2f value) { requireWritable(); textureVertices.set(index, copyVector2(value)); revision++; }
-    public synchronized void setNormal(int index, Vector3f value) { requireWritable(); normals.set(index, copyVector3(value)); revision++; }
+    public synchronized void setVertex(int index, Vector3f value) {
+        requireWritable();
+        vertices.set(index, copyVector3(value));
+        revision++;
+    }
+
+    public synchronized void setTextureVertex(int index, Vector2f value) {
+        requireWritable();
+        textureVertices.set(index, copyVector2(value));
+        revision++;
+    }
+
+    public synchronized void setNormal(int index, Vector3f value) {
+        requireWritable();
+        normals.set(index, copyVector3(value));
+        revision++;
+    }
 
     public synchronized void setPolygon(int index, Polygon value) {
         requireWritable();
@@ -113,9 +175,23 @@ public final class Model {
         revision++;
     }
 
-    public synchronized void addVertex(Vector3f value) { requireWritable(); vertices.add(copyVector3(value)); revision++; }
-    public synchronized void addTextureVertex(Vector2f value) { requireWritable(); textureVertices.add(copyVector2(value)); revision++; }
-    public synchronized void addNormal(Vector3f value) { requireWritable(); normals.add(copyVector3(value)); revision++; }
+    public synchronized void addVertex(Vector3f value) {
+        requireWritable();
+        vertices.add(copyVector3(value));
+        revision++;
+    }
+
+    public synchronized void addTextureVertex(Vector2f value) {
+        requireWritable();
+        textureVertices.add(copyVector2(value));
+        revision++;
+    }
+
+    public synchronized void addNormal(Vector3f value) {
+        requireWritable();
+        normals.add(copyVector3(value));
+        revision++;
+    }
 
     public synchronized void addPolygon(Polygon value) {
         requireWritable();
@@ -123,7 +199,9 @@ public final class Model {
         revision++;
     }
 
-    /** Exclusive read lease; only its owner can release it. Mutations are rejected until close. */
+    /**
+     * Exclusive read lease; only its owner can release it. Mutations are rejected until close.
+     */
     public synchronized ReadLease acquireReadLease() {
         if (readOnly) throw new IllegalStateException("Model is already in use.");
         readOnly = true;
@@ -134,9 +212,11 @@ public final class Model {
     public final class ReadLease implements AutoCloseable {
         private boolean closed;
 
-        private ReadLease() { }
+        private ReadLease() {
+        }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             synchronized (Model.this) {
                 if (closed) return;
                 closed = true;
@@ -150,10 +230,13 @@ public final class Model {
         if (readOnly) throw new IllegalStateException("Model is locked by a file operation or edit session.");
     }
 
-    /** Transactional edit commit, allowed only to the holder of the current exclusive lease. */
+    /**
+     * Transactional edit commit, allowed only to the holder of the current exclusive lease.
+     */
     public synchronized void replaceUnderLease(ReadLease lease, List<Vector3f> vertices, List<Vector2f> textures,
-                                                List<Vector3f> normals, List<Polygon> polygons) {
-        if (lease == null || lease != activeLease || lease.closed) throw new IllegalStateException("Invalid model lease.");
+                                               List<Vector3f> normals, List<Polygon> polygons) {
+        if (lease == null || lease != activeLease || lease.closed)
+            throw new IllegalStateException("Invalid model lease.");
         List<Vector3f> newVertices = copyVector3List(vertices);
         List<Vector2f> newTextures = copyVector2List(textures);
         List<Vector3f> newNormals = copyVector3List(normals);

@@ -1,65 +1,74 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.MenuBar?>
-<?import javafx.scene.control.Menu?>
-<?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TabPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.control.ScrollPane?>
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.input.KeyCodeCombination?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.canvas.Canvas?>
-
-<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController">
+<?import javafx.scene.control.*?>
+<?import javafx.scene.input.KeyCodeCombination?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController" stylesheets="@../theme.css">
     <top>
-    <MenuBar>
-        <Menu mnemonicParsing="false" text="File">
-            <MenuItem fx:id="newSceneMenuItem" mnemonicParsing="false" onAction="#onNewSceneMenuItemClick" text="New Scene">
-                <accelerator>
-                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="N"/>
-                </accelerator>
-            </MenuItem>
-            <MenuItem fx:id="loadModelMenuItem" mnemonicParsing="false" onAction="#onOpenModelMenuItemClick" text="Load Model">
-            <accelerator>
-                <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="F"/>
-            </accelerator>
-            </MenuItem>
-            <MenuItem fx:id="saveModelMenuItem" disable="true" mnemonicParsing="false" onAction="#onSaveModelMenuItemClick" text="Save Model As…">
-                <accelerator>
-                    <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="S"/>
-                </accelerator>
-            </MenuItem>
-        </Menu>
-    </MenuBar>
+        <MenuBar>
+            <Menu mnemonicParsing="false" text="File">
+                <MenuItem fx:id="newSceneMenuItem" mnemonicParsing="false" onAction="#onNewSceneMenuItemClick"
+                          text="New Scene">
+                    <accelerator>
+                        <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="N"/>
+                    </accelerator>
+                </MenuItem>
+                <MenuItem fx:id="loadModelMenuItem" mnemonicParsing="false" onAction="#onOpenModelMenuItemClick"
+                          text="Load Model">
+                    <accelerator>
+                        <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="F"/>
+                    </accelerator>
+                </MenuItem>
+                <MenuItem fx:id="saveModelMenuItem" disable="true" mnemonicParsing="false"
+                          onAction="#onSaveModelMenuItemClick" text="Save Model As…">
+                    <accelerator>
+                        <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="S"/>
+                    </accelerator>
+                </MenuItem>
+            </Menu>
+        </MenuBar>
     </top>
     <center>
-        <StackPane fx:id="viewport">
-            <Canvas fx:id="canvas" />
+      <BorderPane>
+        <top><VBox fx:id="geometryToolbar"/></top>
+        <center>
+        <StackPane fx:id="viewport" styleClass="scene-viewport">
+            <Canvas fx:id="canvas"/>
             <Label fx:id="emptySceneHint" text="Empty scene — load an OBJ model to begin" mouseTransparent="true"
-                   style="-fx-text-fill: #727272; -fx-font-size: 15px;"/>
+                   styleClass="empty-scene-hint"/>
+            <VBox fx:id="renderFailureOverlay" alignment="CENTER" spacing="10" visible="false" managed="false"
+                  maxWidth="340" maxHeight="120" styleClass="preview-error">
+                <Label text="Preview paused after an error" wrapText="true"/>
+                <Button text="Retry preview" onAction="#onRetryPreview"/>
+            </VBox>
         </StackPane>
+        </center>
+      </BorderPane>
     </center>
     <right>
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="220" minWidth="180"
-                    style="-fx-border-color: -fx-box-border; -fx-border-width: 0 0 0 1;">
-            <content><VBox fx:id="transformPanel"/></content>
+                    styleClass="transform-scroll">
+            <content>
+                <VBox fx:id="transformPanel" styleClass="transform-panel"/>
+            </content>
         </ScrollPane>
     </right>
     <bottom>
-        <HBox alignment="CENTER_LEFT" spacing="4" style="-fx-background-color: -fx-control-inner-background; -fx-border-color: -fx-box-border; -fx-border-width: 1 0 0 0;">
-            <padding><Insets top="2" right="4" bottom="2" left="4"/></padding>
+        <HBox alignment="CENTER_LEFT" spacing="4"
+               styleClass="status-bar">
+            <padding>
+                <Insets top="2" right="4" bottom="2" left="4"/>
+            </padding>
             <Button fx:id="newSceneButton" text="+" accessibleText="New scene" onAction="#onNewSceneMenuItemClick"
-                    style="-fx-font-size: 18px;"/>
+                    styleClass="new-scene-button"/>
             <TabPane fx:id="sceneTabs" side="BOTTOM" tabClosingPolicy="ALL_TABS" tabMinWidth="100"
                      minHeight="36" prefHeight="36" maxHeight="36" HBox.hgrow="ALWAYS"/>
-            <Label fx:id="shutdownHint" text="Finishing file operations before closing…" visible="false" managed="false"/>
+            <Label fx:id="shutdownHint" text="Finishing file operations before closing…" visible="false"
+                   managed="false" styleClass="shutdown-hint"/>
             <Label text="Click viewport · WASD move · Q/E down/up · RMB look · wheel move · Shift fast"
-                   style="-fx-text-fill: #727272; -fx-font-size: 10px;"/>
+                   styleClass="caption"/>
         </HBox>
     </bottom>
 </BorderPane>

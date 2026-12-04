@@ -3,6 +3,7 @@ package com.cgvsu.scene;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
+
 import javax.vecmath.Vector3f;
 import java.nio.file.Path;
 
@@ -13,7 +14,8 @@ class SceneWorkspaceTest {
         return ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3");
     }
 
-    @Test void startsWithAnActiveEmptyScene() {
+    @Test
+    void startsWithAnActiveEmptyScene() {
         SceneWorkspace workspace = new SceneWorkspace();
         assertEquals(1, workspace.getDocuments().size());
         SceneDocument scene = workspace.getActiveDocument();
@@ -24,7 +26,8 @@ class SceneWorkspaceTest {
         assertFalse(scene.isBusy());
     }
 
-    @Test void documentsHaveIndependentCamerasTransformsModelsAndPaths() {
+    @Test
+    void documentsHaveIndependentCamerasTransformsModelsAndPaths() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         first.installModel(triangle(), Path.of("first.obj"), 1);
@@ -51,7 +54,8 @@ class SceneWorkspaceTest {
         assertEquals(Path.of("first.obj").toAbsolutePath(), first.getModelPath());
     }
 
-    @Test void replacingGeometryResetsOnlyTheOwningDocumentTransform() {
+    @Test
+    void replacingGeometryResetsOnlyTheOwningDocumentTransform() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         SceneDocument second = workspace.createScene();
@@ -63,7 +67,8 @@ class SceneWorkspaceTest {
         assertSame(second, workspace.getActiveDocument());
     }
 
-    @Test void failedInstallPreservesThePreviousDocumentState() {
+    @Test
+    void failedInstallPreservesThePreviousDocumentState() {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
         Model original = triangle();
         scene.installModel(original, Path.of("original.obj"), 1);
@@ -76,7 +81,8 @@ class SceneWorkspaceTest {
         assertEquals(new Vector3f(1, 0, 0), scene.getTransform().getTranslation());
     }
 
-    @Test void closingActiveSceneSelectsNeighbourWithoutResettingIt() {
+    @Test
+    void closingActiveSceneSelectsNeighbourWithoutResettingIt() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         SceneDocument second = workspace.createScene();
@@ -90,7 +96,8 @@ class SceneWorkspaceTest {
         assertEquals(7, first.getCamera().getPosition().x);
     }
 
-    @Test void closingInactiveSceneDoesNotChangeSelection() {
+    @Test
+    void closingInactiveSceneDoesNotChangeSelection() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         SceneDocument second = workspace.createScene();
@@ -98,7 +105,8 @@ class SceneWorkspaceTest {
         assertSame(second, workspace.getActiveDocument());
     }
 
-    @Test void lastSceneCannotBeClosedOrReplaced() {
+    @Test
+    void lastSceneCannotBeClosedOrReplaced() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument original = workspace.getActiveDocument();
         assertThrows(IllegalStateException.class, () -> workspace.close(original));
@@ -108,7 +116,8 @@ class SceneWorkspaceTest {
         assertNull(workspace.getActiveDocument().getModel());
     }
 
-    @Test void fileOperationsAreIndependentAndBusyScenesCannotBeClosed() {
+    @Test
+    void fileOperationsAreIndependentAndBusyScenesCannotBeClosed() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         SceneDocument second = workspace.createScene();
@@ -122,7 +131,8 @@ class SceneWorkspaceTest {
         assertFalse(workspace.contains(first));
     }
 
-    @Test void rejectsForeignDocumentsAndDoesNotExposeMutableCollection() {
+    @Test
+    void rejectsForeignDocumentsAndDoesNotExposeMutableCollection() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument foreign = new SceneWorkspace().getActiveDocument();
         assertThrows(IllegalArgumentException.class, () -> workspace.select(foreign));
@@ -130,7 +140,8 @@ class SceneWorkspaceTest {
         assertThrows(UnsupportedOperationException.class, () -> workspace.getDocuments().clear());
     }
 
-    @Test void rejectsSavingPathForAnEmptySceneAndInvalidFraming() {
+    @Test
+    void rejectsSavingPathForAnEmptySceneAndInvalidFraming() {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
         assertThrows(IllegalStateException.class, () -> scene.setModelPath(Path.of("empty.obj")));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(triangle(), Path.of("bad.obj"), 0));

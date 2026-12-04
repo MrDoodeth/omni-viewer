@@ -2,12 +2,15 @@ package com.cgvsu.scene;
 
 import com.cgvsu.render_engine.GraphicConveyor;
 import org.junit.jupiter.api.Test;
+
 import javax.vecmath.Vector3f;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ModelTransformTest {
-    @Test void constructsColumnVectorModelMatrixWithoutMutatingGeometry() {
+    @Test
+    void constructsColumnVectorModelMatrixWithoutMutatingGeometry() {
         ModelTransform transform = new ModelTransform();
         transform.setScale(new Vector3f(2, 3, 4));
         transform.setRotation(new Vector3f(0, 0, (float) (Math.PI / 2)));
@@ -20,7 +23,8 @@ class ModelTransformTest {
         assertEquals(new Vector3f(1, 2, 3), point);
     }
 
-    @Test void gettersAndSettersDoNotShareMutableVectors() {
+    @Test
+    void gettersAndSettersDoNotShareMutableVectors() {
         ModelTransform transform = new ModelTransform();
         Vector3f input = new Vector3f(2, 3, 4);
         transform.setScale(input);
@@ -33,7 +37,8 @@ class ModelTransformTest {
         assertThrows(IllegalArgumentException.class, () -> transform.setTranslation(new Vector3f(Float.NaN, 0, 0)));
     }
 
-    @Test void resetRestoresIdentity() {
+    @Test
+    void resetRestoresIdentity() {
         ModelTransform transform = new ModelTransform();
         transform.setScale(new Vector3f(2, 3, 4));
         transform.setRotation(new Vector3f(1, 2, 3));

@@ -4,19 +4,18 @@ import com.cgvsu.render_engine.CameraNavigation;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.animation.AnimationTimer;
 import javafx.beans.value.ChangeListener;
+import javafx.event.EventHandler;
 import javafx.scene.Scene;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
-import javafx.scene.input.ScrollEvent;
+import javafx.scene.input.*;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Window;
-import javafx.event.EventHandler;
+
 import javax.vecmath.Vector3f;
 import java.util.EnumSet;
 
-/** Viewport-scoped input: click the viewport, WASD/QE move, hold RMB to look, wheel moves forward/back. */
+/**
+ * Viewport-scoped input: click the viewport, WASD/QE move, hold RMB to look, wheel moves forward/back.
+ */
 final class CameraInput {
     private static final double LOOK_SENSITIVITY = .004;
     private final StackPane viewport;
@@ -28,7 +27,9 @@ final class CameraInput {
     private final EventHandler<MouseEvent> mouseDragged = this::mouseDragged;
     private final EventHandler<MouseEvent> mouseReleased = this::mouseReleased;
     private final EventHandler<ScrollEvent> scroll = this::scroll;
-    private final ChangeListener<Boolean> focusChanged = (observable, oldValue, focused) -> { if (!focused) reset(); };
+    private final ChangeListener<Boolean> focusChanged = (observable, oldValue, focused) -> {
+        if (!focused) reset();
+    };
     private final ChangeListener<Scene> sceneChanged = (observable, oldScene, scene) -> attachScene(oldScene, scene);
     private final ChangeListener<Window> windowChanged = (observable, oldWindow, window) -> attachWindow(oldWindow, window);
     private final AnimationTimer timer;
@@ -50,7 +51,8 @@ final class CameraInput {
         viewport.sceneProperty().addListener(sceneChanged);
         attachScene(null, viewport.getScene());
         timer = new AnimationTimer() {
-            @Override public void handle(long now) {
+            @Override
+            public void handle(long now) {
                 if (lastTick != 0 && !keys.isEmpty()) update(Math.min((now - lastTick) / 1e9, .1));
                 lastTick = now;
             }
@@ -99,8 +101,11 @@ final class CameraInput {
         float right = (keys.contains(KeyCode.D) ? 1 : 0) - (keys.contains(KeyCode.A) ? 1 : 0);
         float up = (keys.contains(KeyCode.E) ? 1 : 0) - (keys.contains(KeyCode.Q) ? 1 : 0);
         float distance = (float) (movementSpeed() * seconds * (keys.contains(KeyCode.SHIFT) ? 3 : 1));
-        try { CameraNavigation.move(workspace.getActiveDocument().getCamera(), forward, right, up, distance); }
-        catch (IllegalArgumentException exception) { reset(); } // Precision limits: keep last valid pose.
+        try {
+            CameraNavigation.move(workspace.getActiveDocument().getCamera(), forward, right, up, distance);
+        } catch (IllegalArgumentException exception) {
+            reset();
+        } // Precision limits: keep last valid pose.
     }
 
     private double movementSpeed() {
@@ -114,7 +119,8 @@ final class CameraInput {
         viewport.requestFocus();
         if (event.getButton() == MouseButton.SECONDARY) {
             dragging = true;
-            lastX = event.getSceneX(); lastY = event.getSceneY();
+            lastX = event.getSceneX();
+            lastY = event.getSceneY();
             event.consume();
         }
     }
@@ -122,9 +128,13 @@ final class CameraInput {
     private void mouseDragged(MouseEvent event) {
         if (!dragging || !event.isSecondaryButtonDown()) return;
         double dx = event.getSceneX() - lastX, dy = event.getSceneY() - lastY;
-        lastX = event.getSceneX(); lastY = event.getSceneY();
-        try { CameraNavigation.rotate(workspace.getActiveDocument().getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY); }
-        catch (IllegalArgumentException exception) { reset(); }
+        lastX = event.getSceneX();
+        lastY = event.getSceneY();
+        try {
+            CameraNavigation.rotate(workspace.getActiveDocument().getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY);
+        } catch (IllegalArgumentException exception) {
+            reset();
+        }
         event.consume();
     }
 
@@ -136,12 +146,19 @@ final class CameraInput {
         if (event.getDeltaY() == 0 || event.isControlDown() || event.isMetaDown() || event.isAltDown()) return;
         float forward = event.getDeltaY() > 0 ? 1 : -1;
         float distance = (float) (movementSpeed() * Math.min(Math.abs(event.getDeltaY()) / 400, 2));
-        try { CameraNavigation.move(workspace.getActiveDocument().getCamera(), forward, 0, 0, distance); }
-        catch (IllegalArgumentException exception) { reset(); }
+        try {
+            CameraNavigation.move(workspace.getActiveDocument().getCamera(), forward, 0, 0, distance);
+        } catch (IllegalArgumentException exception) {
+            reset();
+        }
         event.consume();
     }
 
-    void reset() { keys.clear(); dragging = false; lastTick = 0; }
+    void reset() {
+        keys.clear();
+        dragging = false;
+        lastTick = 0;
+    }
 
     void dispose() {
         timer.stop();

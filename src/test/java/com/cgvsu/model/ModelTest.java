@@ -8,7 +8,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ModelTest {
     private static List<Vector3f> vertices() {
@@ -20,7 +21,8 @@ class ModelTest {
                 List.of(new Polygon(List.of(0, 1, 2), List.of(0, 0, 0), List.of(0, 0, 0))));
     }
 
-    @Test void defaultModelIsValidEmptyGeometry() {
+    @Test
+    void defaultModelIsValidEmptyGeometry() {
         Model model = new Model();
         assertEquals(0, model.getVertexCount());
         assertEquals(0, model.getTextureVertexCount());
@@ -29,7 +31,8 @@ class ModelTest {
         assertEquals(0, model.getRevision());
     }
 
-    @Test void constructorDoesNotRetainCallerOwnedGeometry() {
+    @Test
+    void constructorDoesNotRetainCallerOwnedGeometry() {
         var vertices = new ArrayList<>(vertices());
         var textures = new ArrayList<>(List.of(new Vector2f(0, 0)));
         var normals = new ArrayList<>(List.of(new Vector3f(0, 0, 1)));
@@ -49,7 +52,8 @@ class ModelTest {
         assertEquals(List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
     }
 
-    @Test void gettersCannotModifyStoredCollectionsOrNestedData() {
+    @Test
+    void gettersCannotModifyStoredCollectionsOrNestedData() {
         Model model = triangle();
         long revision = model.getRevision();
         assertThrows(UnsupportedOperationException.class, () -> model.getVertices().clear());
@@ -75,7 +79,8 @@ class ModelTest {
         assertEquals(revision, model.getRevision());
     }
 
-    @Test void bulkReplacementIsTransactionalIncludingRevision() {
+    @Test
+    void bulkReplacementIsTransactionalIncludingRevision() {
         Model model = triangle();
         long revision = model.getRevision();
         assertThrows(IllegalArgumentException.class, () -> model.setGeometry(
@@ -95,7 +100,8 @@ class ModelTest {
         assertEquals(revision + 1, model.getRevision());
     }
 
-    @Test void settersRejectRemovingReferencedDataWithoutChangingAnything() {
+    @Test
+    void settersRejectRemovingReferencedDataWithoutChangingAnything() {
         Model model = triangle();
         long revision = model.getRevision();
         assertThrows(IllegalArgumentException.class, () -> model.setVertices(List.of()));
@@ -109,7 +115,8 @@ class ModelTest {
         assertEquals(revision, model.getRevision());
     }
 
-    @Test void allIndexKindsAreValidatedWhenAddingOrReplacingPolygons() {
+    @Test
+    void allIndexKindsAreValidatedWhenAddingOrReplacingPolygons() {
         Model model = triangle();
         long revision = model.getRevision();
         for (Polygon invalid : List.of(
@@ -125,7 +132,8 @@ class ModelTest {
         assertEquals(revision, model.getRevision());
     }
 
-    @Test void rejectsNullCollectionsAndElements() {
+    @Test
+    void rejectsNullCollectionsAndElements() {
         Model model = triangle();
         long revision = model.getRevision();
         assertThrows(IllegalArgumentException.class, () -> model.setVertices(null));
@@ -139,7 +147,8 @@ class ModelTest {
         assertEquals(revision, model.getRevision());
     }
 
-    @Test void rejectsNonFiniteCoordinatesAndFailedIndexUpdates() {
+    @Test
+    void rejectsNonFiniteCoordinatesAndFailedIndexUpdates() {
         Model model = triangle();
         long revision = model.getRevision();
         for (float bad : new float[]{Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY}) {
@@ -160,7 +169,8 @@ class ModelTest {
         assertEquals(revision, model.getRevision());
     }
 
-    @Test void successfulEditsAdvanceRevisionAndOwnTheirArguments() {
+    @Test
+    void successfulEditsAdvanceRevisionAndOwnTheirArguments() {
         Model model = triangle();
         long revision = model.getRevision();
         Vector3f vertex = new Vector3f(2, 3, 4);
@@ -182,7 +192,8 @@ class ModelTest {
         assertEquals(revision + 4, model.getRevision());
     }
 
-    @Test void additionsAndBulkSettersOwnTheirArguments() {
+    @Test
+    void additionsAndBulkSettersOwnTheirArguments() {
         Model model = new Model();
         Vector3f vertex = new Vector3f(0, 0, 0);
         Vector2f texture = new Vector2f(0, 0);
@@ -223,7 +234,8 @@ class ModelTest {
         assertEquals(List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
     }
 
-    @Test void returnedCollectionsAreStableSnapshotsNotLiveViews() {
+    @Test
+    void returnedCollectionsAreStableSnapshotsNotLiveViews() {
         Model model = triangle();
         var oldVertices = model.getVertices();
         var oldPolygons = model.getPolygons();

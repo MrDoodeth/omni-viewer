@@ -1,6 +1,7 @@
 package com.cgvsu.render_engine;
-import javax.vecmath.Vector3f;
+
 import javax.vecmath.Matrix4f;
+import javax.vecmath.Vector3f;
 
 public class Camera {
 
@@ -28,7 +29,8 @@ public class Camera {
     }
 
     public void setAspectRatio(final float aspectRatio) {
-        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0) throw new IllegalArgumentException("Invalid aspect ratio.");
+        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0)
+            throw new IllegalArgumentException("Invalid aspect ratio.");
         this.aspectRatio = aspectRatio;
     }
 
@@ -52,7 +54,9 @@ public class Camera {
         setPose(position, result);
     }
 
-    /** Validates the complete pose before replacing either mutable vector. */
+    /**
+     * Validates the complete pose before replacing either mutable vector.
+     */
     public void setPose(Vector3f position, Vector3f target) {
         if (position == null || target == null || !Float.isFinite(position.x) || !Float.isFinite(position.y)
                 || !Float.isFinite(position.z) || !Float.isFinite(target.x) || !Float.isFinite(target.y)
@@ -75,11 +79,11 @@ public class Camera {
         setPose(nextPosition, nextTarget);
     }
 
-    Matrix4f getViewMatrix() {
+    public Matrix4f getViewMatrix() {
         return GraphicConveyor.lookAt(position, target);
     }
 
-    Matrix4f getProjectionMatrix() {
+    public Matrix4f getProjectionMatrix() {
         return GraphicConveyor.perspective(fov, aspectRatio, nearPlane, farPlane);
     }
 

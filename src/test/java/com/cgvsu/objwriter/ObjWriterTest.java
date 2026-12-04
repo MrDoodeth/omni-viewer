@@ -18,7 +18,9 @@ import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Task 3 writer tests adapted to the viewer's model classes, with validation/file tests added. */
+/**
+ * Task 3 writer tests adapted to the viewer's model classes, with validation/file tests added.
+ */
 class ObjWriterTest {
     private static final int PRECISION = 6;
     private static final String COMPLETE_OBJ = """
@@ -35,12 +37,14 @@ class ObjWriterTest {
             f 1/3/1 2/2/1 3/1/1
             """;
 
-    @Test void writesEmptyModelAsEmptyString() {
+    @Test
+    void writesEmptyModelAsEmptyString() {
         assertEquals("", ObjWriter.write(new Model(), PRECISION));
         assertEquals("", ObjWriter.write(new Model()));
     }
 
-    @Test void writesAllSupportedFaceForms() {
+    @Test
+    void writesAllSupportedFaceForms() {
         Model model = completeTriangleModel();
         model.addPolygon(polygon(indices(0, 1, 2), indices(), indices()));
         model.addPolygon(polygon(indices(0, 1, 2), indices(2, 1, 0), indices()));
@@ -49,7 +53,8 @@ class ObjWriterTest {
         assertEquals(COMPLETE_OBJ, ObjWriter.write(model, PRECISION));
     }
 
-    @Test void writesPolygonWithMoreThanThreeVerticesWithoutTriangulation() {
+    @Test
+    void writesPolygonWithMoreThanThreeVerticesWithoutTriangulation() {
         Model model = new Model();
         model.setVertices(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0),
                 new Vector3f(1, 1, 0), new Vector3f(0, 1, 0)));
@@ -63,7 +68,8 @@ class ObjWriterTest {
                 """, ObjWriter.write(model, PRECISION));
     }
 
-    @Test void numberFormattingDoesNotDependOnDefaultLocale() {
+    @Test
+    void numberFormattingDoesNotDependOnDefaultLocale() {
         Locale previous = Locale.getDefault();
         try {
             Locale.setDefault(Locale.GERMANY);
@@ -76,13 +82,15 @@ class ObjWriterTest {
         }
     }
 
-    @Test void roundsCoordinatesToSixDecimalPlaces() {
+    @Test
+    void roundsCoordinatesToSixDecimalPlaces() {
         Model model = new Model();
         model.addVertex(new Vector3f(1.2345678f, -1.2345678f, 0));
         assertEquals("v 1.234568 -1.234568 0.000000\n", ObjWriter.write(model, PRECISION));
     }
 
-    @Test void rejectsNullModelAndInvalidPrecision() {
+    @Test
+    void rejectsNullModelAndInvalidPrecision() {
         var exception = assertThrows(ObjWriterException.class, () -> ObjWriter.write(null, PRECISION));
         assertEquals("Failed to write OBJ model. Model must not be null.", exception.getMessage());
         exception = assertThrows(ObjWriterException.class, () -> ObjWriter.write(new Model(), -1));
@@ -90,18 +98,21 @@ class ObjWriterTest {
         assertThrows(ObjWriterException.class, () -> ObjWriter.write(new Model(), Integer.MAX_VALUE));
     }
 
-    @Test void writerAndReaderRoundTripKeepsCanonicalRepresentation() {
+    @Test
+    void writerAndReaderRoundTripKeepsCanonicalRepresentation() {
         Model model = completeTriangleModel();
         model.addPolygon(polygon(indices(0, 1, 2), indices(0, 1, 2), indices(0, 0, 0)));
         String serialized = ObjWriter.write(model, PRECISION);
         assertEquals(serialized, ObjWriter.write(ObjReader.read(serialized), PRECISION));
     }
 
-    @Test void readerAndWriterPreserveCanonicalObjWithEveryFaceForm() {
+    @Test
+    void readerAndWriterPreserveCanonicalObjWithEveryFaceForm() {
         assertEquals(COMPLETE_OBJ, ObjWriter.write(ObjReader.read(COMPLETE_OBJ), PRECISION));
     }
 
-    @Test void defaultExportPreservesSmallAndLargeFloatsExactly() {
+    @Test
+    void defaultExportPreservesSmallAndLargeFloatsExactly() {
         Model model = completeTriangleModel();
         model.setVertex(0, new Vector3f(Float.MIN_VALUE, Float.MAX_VALUE, -0.0f));
         model.setVertex(1, new Vector3f(1.2345678f, -1e-20f, 1e20f));
@@ -110,7 +121,8 @@ class ObjWriterTest {
         assertModelEquals(model, restored);
     }
 
-    @Test void exampleModelsSurviveRoundTripWithoutChangingData() throws IOException {
+    @Test
+    void exampleModelsSurviveRoundTripWithoutChangingData() throws IOException {
         for (String name : List.of("triangle.obj", "Teapot.obj", "Torus.obj")) {
             try (var input = getClass().getResourceAsStream("/examples/" + name)) {
                 assertNotNull(input, name);
@@ -123,7 +135,8 @@ class ObjWriterTest {
         }
     }
 
-    @Test void invalidEditsAreRejectedBeforeTheyCanReachWriter() {
+    @Test
+    void invalidEditsAreRejectedBeforeTheyCanReachWriter() {
         Model model = ObjReader.read(COMPLETE_OBJ);
         String original = ObjWriter.write(model);
         assertThrows(IllegalArgumentException.class, () -> model.setPolygon(0, new Polygon(List.of(0, 1, 3))));
@@ -132,7 +145,8 @@ class ObjWriterTest {
         assertEquals(original, ObjWriter.write(model));
     }
 
-    @Test void editsToDetachedDataCannotCorruptExport() {
+    @Test
+    void editsToDetachedDataCannotCorruptExport() {
         Model model = ObjReader.read(COMPLETE_OBJ);
         model.getVertex(0).x = Float.NaN;
         model.getNormals().getFirst().z = Float.POSITIVE_INFINITY;
@@ -141,7 +155,8 @@ class ObjWriterTest {
         assertEquals(COMPLETE_OBJ, ObjWriter.write(model, PRECISION));
     }
 
-    @Test void writesAndReplacesUtf8FileWithCyrillicPath(@TempDir Path directory) throws IOException {
+    @Test
+    void writesAndReplacesUtf8FileWithCyrillicPath(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("моя модель.obj");
         Model model = ObjReader.read(COMPLETE_OBJ);
         ObjWriter.writeFile(file, model);
@@ -153,7 +168,8 @@ class ObjWriterTest {
         }
     }
 
-    @Test void streamsProgrammaticallyCreatedGeometryToFile(@TempDir Path directory) throws IOException {
+    @Test
+    void streamsProgrammaticallyCreatedGeometryToFile(@TempDir Path directory) throws IOException {
         Model model = completeTriangleModel();
         model.addPolygon(polygon(indices(0, 1, 2), indices(0, 1, 2), indices(0, 0, 0)));
         Path file = directory.resolve("generated.obj");
@@ -162,7 +178,8 @@ class ObjWriterTest {
         assertModelEquals(model, ObjReader.readFile(file));
     }
 
-    @Test void failedSaveDoesNotDestroyExistingDestination(@TempDir Path directory) throws IOException {
+    @Test
+    void failedSaveDoesNotDestroyExistingDestination(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("existing.obj");
         Files.writeString(file, "original content");
         assertThrows(ObjWriterException.class, () -> ObjWriter.writeFile(file, null));

@@ -1,0 +1,111 @@
+package com.cgvsu;
+
+import com.cgvsu.objreader.ObjReaderException;
+import com.cgvsu.objwriter.ObjWriterException;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+
+/** Human-readable error information, kept independent of JavaFX. */
+record ErrorReport(String title, String heading, String message, String details) {
+    static ErrorReport file(String title, String scene, Path path, Throwable failure) {
+        rethrowFatal(failure);
+        Throwable cause = unwrap(failure);
+        String context = "Scene: " + scene + "\nFile: " + path.toAbsolutePath().normalize();
+        String heading;
+        String explanation;
+        if (cause instanceof ObjReaderException obj) {
+            heading = "Invalid OBJ file";
+            explanation = (obj.getLineNumber() > 0 ? "Line " + obj.getLineNumber() + ": " : "")
+                    + shortText(obj.getReason()) + "\n\nCheck the OBJ file and try again.";
+        } else if (cause instanceof NoSuchFileException) {
+            heading = "File or folder not found";
+            explanation = "The file may have been moved, or the selected folder no longer exists.\nChoose an existing path and try again.";
+        } else if (cause instanceof AccessDeniedException || cause instanceof SecurityException) {
+            heading = "Access denied";
+            explanation = "Omni Viewer does not have permission to access this path.\nCheck permissions or choose another file or folder.";
+        } else if (cause instanceof CharacterCodingException) {
+            heading = "Unsupported text encoding";
+            explanation = "The OBJ file could not be decoded as UTF-8.\nSave it as UTF-8 and try again.";
+        } else if (cause instanceof ObjWriterException) {
+            heading = "OBJ export could not be completed";
+            explanation = shortText(cause.getMessage()) + "\n\nReview the export restrictions or choose another destination.";
+        } else if (cause instanceof IOException) {
+            heading = "File operation failed";
+            explanation = shortText(cause.getMessage()) + "\n\nCheck the path, available disk space and file permissions, then try again.";
+        } else {
+            heading = "Unexpected error during the file operation";
+            explanation = "The operation could not be completed. Review the scene before trying again.\n"
+                    + "If this happens again, restart Omni Viewer and share the technical details.";
+        }
+        return create(title, heading, context + "\n\n" + explanation, failure);
+    }
+
+    static ErrorReport unexpected(String context, Throwable failure) {
+        rethrowFatal(failure);
+        return create("Omni Viewer — Error", "An unexpected error occurred",
+                context + "\n\nThe last action could not be completed. Review the scene before continuing.\n"
+                        + "If the problem repeats, restart Omni Viewer and share the technical details.", failure);
+    }
+
+    static ErrorReport rendering(String scene, Throwable failure) {
+        rethrowFatal(failure);
+        return create("Omni Viewer — Preview error", "Preview paused",
+                "Scene: " + scene + "\n\nAn error occurred while drawing this scene. Automatic redraw has been paused.\n"
+                        + "Use Retry preview or reload the model. Other scenes remain available.", failure);
+    }
+
+    static ErrorReport startup(Throwable failure) {
+        rethrowFatal(failure);
+        return create("Omni Viewer — Startup error", "Cannot start Omni Viewer",
+                "The application could not be initialized. Close this window and try restarting.\n"
+                        + "If the problem repeats, check the installation and share the technical details.", failure);
+    }
+
+    private static ErrorReport create(String title, String heading, String message, Throwable failure) {
+        StringWriter trace = new StringWriter();
+        failure.printStackTrace(new PrintWriter(trace));
+        String details = title + "\n" + message + "\n\n" + trace;
+        if (details.length() > 65536) details = details.substring(0, 65536) + "\n[Details truncated]";
+        return new ErrorReport(title, heading, message, details);
+    }
+
+    static Throwable unwrap(Throwable failure) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (visited.add(failure) && failure.getCause() != null
+                && (failure instanceof CompletionException || failure instanceof ExecutionException
+                || failure instanceof InvocationTargetException || failure instanceof UncheckedIOException)) {
+            failure = failure.getCause();
+        }
+        return failure;
+    }
+
+    /** Never promise recovery from a broken VM, class linkage or forced thread termination. */
+    @SuppressWarnings("removal") // Legacy ThreadDeath must not be swallowed, even on JDKs that deprecate it.
+    static void rethrowFatal(Throwable failure) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (failure != null && visited.add(failure)) {
+            if (failure instanceof VirtualMachineError fatal) throw fatal;
+            if (failure instanceof ThreadDeath fatal) throw fatal;
+            if (failure instanceof LinkageError fatal) throw fatal;
+            failure = failure.getCause();
+        }
+    }
+
+    private static String shortText(String text) {
+        if (text == null || text.isBlank()) return "No additional explanation was provided.";
+        return text.length() <= 500 ? text : text.substring(0, 500) + "…";
+    }
+}

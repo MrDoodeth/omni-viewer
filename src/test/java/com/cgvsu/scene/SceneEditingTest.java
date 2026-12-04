@@ -4,7 +4,9 @@ import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
+
 import java.nio.file.Path;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class SceneEditingTest {
@@ -14,7 +16,8 @@ class SceneEditingTest {
         return scene;
     }
 
-    @Test void savingAndEditingAreMutuallyExclusiveAndSceneLocal() {
+    @Test
+    void savingAndEditingAreMutuallyExclusiveAndSceneLocal() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = loaded(workspace);
         Model live = first.getModel();
@@ -40,7 +43,8 @@ class SceneEditingTest {
         assertEquals(3, live.getVertex(0).x);
     }
 
-    @Test void commitIsAtomicAndDetachedDraftDoesNotEscapeIntoLiveModel() {
+    @Test
+    void commitIsAtomicAndDetachedDraftDoesNotEscapeIntoLiveModel() {
         SceneDocument scene = loaded(new SceneWorkspace());
         Model live = scene.getModel();
         long revision = live.getRevision();
@@ -59,7 +63,8 @@ class SceneEditingTest {
         edit.close();
     }
 
-    @Test void errorsAndCancellationReleaseEditLock() {
+    @Test
+    void errorsAndCancellationReleaseEditLock() {
         SceneDocument scene = loaded(new SceneWorkspace());
         assertThrows(IllegalArgumentException.class, () -> {
             try (var edit = scene.beginEditing()) {
@@ -73,7 +78,8 @@ class SceneEditingTest {
         assertThrows(IllegalStateException.class, scene::finishSave);
     }
 
-    @Test void replacingModelIsForbiddenDuringEditAndEmptySceneCannotEdit() {
+    @Test
+    void replacingModelIsForbiddenDuringEditAndEmptySceneCannotEdit() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument scene = workspace.getActiveDocument();
         assertThrows(IllegalStateException.class, scene::beginEditing);

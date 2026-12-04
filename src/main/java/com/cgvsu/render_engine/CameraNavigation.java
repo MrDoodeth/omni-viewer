@@ -2,12 +2,18 @@ package com.cgvsu.render_engine;
 
 import javax.vecmath.Vector3f;
 
-/** First-person movement in the camera basis; rotations use radians and a world-up axis. */
+/**
+ * First-person movement in the camera basis; rotations use radians and a world-up axis.
+ */
 public final class CameraNavigation {
     private static final double MAX_PITCH = Math.toRadians(89);
-    private CameraNavigation() { }
 
-    /** Forward/right/up inputs are signed speeds. Simultaneous inputs are normalized. */
+    private CameraNavigation() {
+    }
+
+    /**
+     * Forward/right/up inputs are signed speeds. Simultaneous inputs are normalized.
+     */
     public static void move(Camera camera, float forward, float right, float up, float distance) {
         if (!Float.isFinite(forward) || !Float.isFinite(right) || !Float.isFinite(up)
                 || !Float.isFinite(distance) || distance < 0) throw new IllegalArgumentException("Invalid movement.");
@@ -28,9 +34,12 @@ public final class CameraNavigation {
         camera.translate(movement);
     }
 
-    /** Positive yaw turns towards camera-right; positive pitch looks up. */
+    /**
+     * Positive yaw turns towards camera-right; positive pitch looks up.
+     */
     public static void rotate(Camera camera, double yawDelta, double pitchDelta) {
-        if (!Double.isFinite(yawDelta) || !Double.isFinite(pitchDelta)) throw new IllegalArgumentException("Invalid rotation.");
+        if (!Double.isFinite(yawDelta) || !Double.isFinite(pitchDelta))
+            throw new IllegalArgumentException("Invalid rotation.");
         Vector3f eye = camera.getPosition();
         Vector3f direction = camera.getTarget();
         direction.sub(eye);

@@ -2,10 +2,13 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
+
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
 
-/** Remembers the last successfully drawn frame; does not own scene data or JavaFX objects. */
+/**
+ * Remembers the last successfully drawn frame; does not own scene data or JavaFX objects.
+ */
 public final class RenderStateTracker {
     private State rendered;
 
@@ -13,12 +16,16 @@ public final class RenderStateTracker {
         return !capture(scene, width, height).equals(rendered);
     }
 
-    /** Call only after drawing succeeds, so a failed frame is never cached as valid. */
+    /**
+     * Call only after drawing succeeds, so a failed frame is never cached as valid.
+     */
     public void markRendered(SceneDocument scene, double width, double height) {
         rendered = capture(scene, width, height);
     }
 
-    public void invalidate() { rendered = null; }
+    public void invalidate() {
+        rendered = null;
+    }
 
     private static State capture(SceneDocument scene, double width, double height) {
         Model model = scene.getModel();
@@ -31,5 +38,6 @@ public final class RenderStateTracker {
 
     private record State(SceneDocument scene, Model model, long revision, double width, double height,
                          float eyeX, float eyeY, float eyeZ, float targetX, float targetY, float targetZ,
-                         Matrix4f transform) { }
+                         Matrix4f transform) {
+    }
 }

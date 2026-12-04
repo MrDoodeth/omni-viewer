@@ -2,11 +2,13 @@ package com.cgvsu.scene;
 
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.Camera;
+
 import javax.vecmath.Vector3f;
 import java.nio.file.Path;
 import java.util.Objects;
 
-/** Independent scene document, with no dependency on JavaFX widgets.
+/**
+ * Independent scene document, with no dependency on JavaFX widgets.
  * Mutations belong to the UI thread; background file operations return data to it.
  */
 public final class SceneDocument {
@@ -23,19 +25,41 @@ public final class SceneDocument {
         this.name = Objects.requireNonNull(name);
     }
 
-    public String getName() { return name; }
-    public Model getModel() { return model; }
-    public Path getModelPath() { return modelPath; }
-    public Camera getCamera() { return camera; }
-    public ModelTransform getTransform() { return transform; }
-    public boolean isBusy() { return busy; }
-    public boolean isEditing() { return editing != null; }
+    public String getName() {
+        return name;
+    }
+
+    public Model getModel() {
+        return model;
+    }
+
+    public Path getModelPath() {
+        return modelPath;
+    }
+
+    public Camera getCamera() {
+        return camera;
+    }
+
+    public ModelTransform getTransform() {
+        return transform;
+    }
+
+    public boolean isBusy() {
+        return busy;
+    }
+
+    public boolean isEditing() {
+        return editing != null;
+    }
 
     public String getDisplayName() {
         return modelPath == null ? name : name + " — " + modelPath.getFileName();
     }
 
-    /** Installs loaded geometry only after framing succeeds, leaving old state intact on failure. */
+    /**
+     * Installs loaded geometry only after framing succeeds, leaving old state intact on failure.
+     */
     public void installModel(Model loaded, Path path, float aspectRatio) {
         if (isEditing()) throw new IllegalStateException("Finish editing before loading a model.");
         Objects.requireNonNull(loaded, "Model");
@@ -53,13 +77,18 @@ public final class SceneDocument {
     }
 
     public void beginFileOperation() {
-        if (busy || isEditing()) throw new IllegalStateException("Scene is already editing or performing a file operation.");
+        if (busy || isEditing())
+            throw new IllegalStateException("Scene is already editing or performing a file operation.");
         busy = true;
     }
 
-    public void finishFileOperation() { busy = false; }
+    public void finishFileOperation() {
+        busy = false;
+    }
 
-    /** Lock live geometry before starting a background save; release only when the writer actually returns. */
+    /**
+     * Lock live geometry before starting a background save; release only when the writer actually returns.
+     */
     public void beginSave() {
         if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
         beginFileOperation();
@@ -78,10 +107,13 @@ public final class SceneDocument {
         finishFileOperation();
     }
 
-    /** Edit a detached draft; commit applies all validated geometry atomically. */
+    /**
+     * Edit a detached draft; commit applies all validated geometry atomically.
+     */
     public EditSession beginEditing() {
         if (model == null) throw new IllegalStateException("An empty scene cannot be edited.");
-        if (busy || isEditing()) throw new IllegalStateException("Scene is already editing or performing a file operation.");
+        if (busy || isEditing())
+            throw new IllegalStateException("Scene is already editing or performing a file operation.");
         Model.ReadLease lease = model.acquireReadLease();
         try {
             Model draft = new Model(model.getVertices(), model.getTextureVertices(), model.getNormals(), model.getPolygons());
@@ -125,8 +157,11 @@ public final class SceneDocument {
             if (closed || editing != this) throw new IllegalStateException("Edit session is already closed.");
         }
 
-        /** Closing without commit cancels the draft. */
-        @Override public void close() {
+        /**
+         * Closing without commit cancels the draft.
+         */
+        @Override
+        public void close() {
             if (closed) return;
             closed = true;
             lease.close();
@@ -136,16 +171,20 @@ public final class SceneDocument {
 
     private static CameraFraming calculateFraming(Model model, float aspectRatio) {
         if (model.getVertexCount() == 0) throw new IllegalArgumentException("Cannot frame a model without vertices.");
-        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0) throw new IllegalArgumentException("Invalid viewport aspect ratio.");
+        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0)
+            throw new IllegalArgumentException("Invalid viewport aspect ratio.");
         double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
         double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
         for (var vertex : model.getVertices()) {
             if (vertex == null || !Float.isFinite(vertex.x) || !Float.isFinite(vertex.y) || !Float.isFinite(vertex.z)) {
                 throw new IllegalArgumentException("Model coordinates must be finite.");
             }
-            minX = Math.min(minX, vertex.x); maxX = Math.max(maxX, vertex.x);
-            minY = Math.min(minY, vertex.y); maxY = Math.max(maxY, vertex.y);
-            minZ = Math.min(minZ, vertex.z); maxZ = Math.max(maxZ, vertex.z);
+            minX = Math.min(minX, vertex.x);
+            maxX = Math.max(maxX, vertex.x);
+            minY = Math.min(minY, vertex.y);
+            maxY = Math.max(maxY, vertex.y);
+            minZ = Math.min(minZ, vertex.z);
+            maxZ = Math.max(maxZ, vertex.z);
         }
         double x = (minX + maxX) / 2, y = (minY + maxY) / 2, z = (minZ + maxZ) / 2;
         double size = Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ));
@@ -160,5 +199,6 @@ public final class SceneDocument {
         return new CameraFraming(target, position);
     }
 
-    private record CameraFraming(Vector3f target, Vector3f position) { }
+    private record CameraFraming(Vector3f target, Vector3f position) {
+    }
 }

@@ -3,11 +3,11 @@ package com.cgvsu.objwriter;
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
-import com.cgvsu.model.Polygon;
 import com.cgvsu.model.ObjSource;
+import com.cgvsu.model.Polygon;
 
-import java.io.IOException;
 import java.io.BufferedWriter;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -16,7 +16,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
 
-/** Adapted from Task3/cg-task3. Unchanged imported OBJ text is preserved; generated
+/**
+ * Adapted from Task3/cg-task3. Unchanged imported OBJ text is preserved; generated
  * models use geometry-only export. See README for the restrictions after editing.
  */
 public final class ObjWriter {
@@ -26,7 +27,9 @@ public final class ObjWriter {
     private ObjWriter() {
     }
 
-    /** Preserves unchanged source text; otherwise serializes generated geometry without rounding. */
+    /**
+     * Preserves unchanged source text; otherwise serializes generated geometry without rounding.
+     */
     public static String write(Model model) {
         if (model == null) throw new ObjWriterException("Model must not be null.");
         ObjSource source = model.getObjSource();
@@ -39,14 +42,18 @@ public final class ObjWriter {
         return serialize(model, null);
     }
 
-    /** Fixed decimal precision, retained from the Task 3 API. May intentionally lose detail. */
+    /**
+     * Fixed decimal precision, retained from the Task 3 API. May intentionally lose detail.
+     */
     public static String write(Model model, int precision) {
         if (precision < 0) throw new ObjWriterException("Precision must not be negative.");
         if (precision > MAX_PRECISION) throw new ObjWriterException("Precision must not exceed " + MAX_PRECISION + ".");
         return serialize(model, precision);
     }
 
-    /** Validate first; stream to a sibling temporary file before replacing the destination. */
+    /**
+     * Validate first; stream to a sibling temporary file before replacing the destination.
+     */
     public static void writeFile(Path path, Model model) throws IOException {
         validateSource(model);
         Path destination = path.toAbsolutePath().normalize();

@@ -4,19 +4,25 @@ import com.cgvsu.model.Model;
 import com.cgvsu.scene.ModelTransform;
 import com.cgvsu.scene.SceneDocument;
 import javafx.geometry.Insets;
+import javafx.css.PseudoClass;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+
 import javax.vecmath.Vector3f;
+import java.math.BigDecimal;
 import java.util.Locale;
 
-/** Edits only the selected scene's transform, without modifying local mesh vertices. */
+/**
+ * Edits only the selected scene's transform, without modifying local mesh vertices.
+ */
 final class TransformPanel {
-    private static final String INVALID_STYLE = "-fx-border-color: #c74343; -fx-border-radius: 3;";
+    private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
     private final VBox container;
     private final Runnable changed;
     private final TextField[][] fields = new TextField[3][3];
@@ -30,23 +36,23 @@ final class TransformPanel {
         container.setSpacing(10);
         container.setPadding(new Insets(12));
         Label heading = new Label("Transform");
-        heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
-        Label hint = new Label("Selected scene · Enter to apply");
+        heading.getStyleClass().add("panel-heading");
+        Label hint = new Label("Enter to apply · Focus + wheel to step · Shift ×10");
         hint.setWrapText(true);
-        hint.setStyle("-fx-text-fill: #777; -fx-font-size: 11px;");
+        hint.getStyleClass().add("hint");
         container.getChildren().addAll(heading, hint);
         addGroup("Scale", 0, "Scale factor");
         addGroup("Rotation (°)", 1, "Rotation in degrees");
         addGroup("Position", 2, "Translation in scene coordinates");
         Label note = new Label("OBJ export uses local geometry; transforms are not applied.");
         note.setWrapText(true);
-        note.setStyle("-fx-text-fill: #777; -fx-font-size: 10px;");
+        note.getStyleClass().add("caption");
         container.getChildren().add(note);
     }
 
     private void addGroup(String name, int group, String description) {
         Label title = new Label(name);
-        title.setStyle("-fx-font-weight: bold;");
+        title.getStyleClass().add("group-heading");
         GridPane grid = new GridPane();
         grid.setHgap(6);
         grid.setVgap(6);
@@ -60,15 +66,17 @@ final class TransformPanel {
             TextField field = new TextField();
             field.setId(new String[]{"scale", "rotation", "position"}[group] + axisName);
             field.setAccessibleText(name + " " + axisName);
-            field.setTooltip(new Tooltip(description + " — " + axisName));
+            field.setTooltip(new Tooltip(description + " — " + axisName
+                    + "\nFocused field: wheel ±" + (group == 1 ? "1°" : "0.1") + "; Shift ×10"));
             field.setPrefColumnCount(8);
             int selectedAxis = axis;
             field.setOnAction(event -> apply(group, selectedAxis, false));
+            field.addEventFilter(ScrollEvent.SCROLL, event -> scroll(group, selectedAxis, event));
             field.focusedProperty().addListener((observable, wasFocused, focused) -> {
                 if (!focused && wasFocused) apply(group, selectedAxis, true);
             });
             field.textProperty().addListener((observable, oldValue, newValue) -> {
-                if (!updating) field.setStyle("");
+                if (!updating) field.pseudoClassStateChanged(INVALID, false);
             });
             fields[group][axis] = field;
             grid.add(new Label(axisName), 0, axis);
@@ -77,7 +85,9 @@ final class TransformPanel {
         container.getChildren().addAll(title, grid);
     }
 
-    /** Switches the bound scene or refreshes after its model is replaced. */
+    /**
+     * Switches the bound scene or refreshes after its model is replaced.
+     */
     void showScene(SceneDocument selected, boolean locked) {
         Model selectedModel = selected.getModel();
         boolean rebind = document != selected || model != selectedModel;
@@ -94,6 +104,31 @@ final class TransformPanel {
             }
         }
         container.setDisable(selectedModel == null || locked);
+    }
+
+    private void scroll(int group, int axis, ScrollEvent event) {
+        TextField field = fields[group][axis];
+        if (!field.isFocused() || field.isDisabled() || updating || document == null || model == null
+                || event.isControlDown() || event.isAltDown() || event.isMetaDown()
+                || event.isInertia() || event.isDirect()) return;
+        // Some platforms turn Shift+wheel into horizontal scroll.
+        double delta = event.getDeltaY() != 0 ? event.getDeltaY() : event.isShiftDown() ? event.getDeltaX() : 0;
+        if (!Double.isFinite(delta) || delta == 0) return;
+        event.consume(); // Step the value instead of scrolling the surrounding panel.
+        try {
+            float value = Float.parseFloat(field.getText().trim());
+            if (!Float.isFinite(value)) throw new NumberFormatException();
+            BigDecimal step = BigDecimal.valueOf(group == 1 ? 1 : .1);
+            if (event.isShiftDown()) step = step.multiply(BigDecimal.TEN);
+            if (delta < 0) step = step.negate();
+            BigDecimal next = new BigDecimal(Float.toString(value)).add(step);
+            if (!Float.isFinite(next.floatValue())) throw new NumberFormatException();
+            field.setText(next.stripTrailingZeros().toPlainString());
+            apply(group, axis, false);
+        } catch (NumberFormatException exception) {
+            // Preserve invalid input for correction, never replace it with an arbitrary value.
+            field.pseudoClassStateChanged(INVALID, true);
+        }
     }
 
     private void apply(int group, int axis, boolean revertOnFailure) {
@@ -119,13 +154,21 @@ final class TransformPanel {
                 default -> throw new IllegalArgumentException("Invalid transform");
             }
             updating = true;
-            try { showValue(group, axis); } finally { updating = false; }
+            try {
+                showValue(group, axis);
+            } finally {
+                updating = false;
+            }
             changed.run();
         } catch (NumberFormatException exception) {
-            field.setStyle(INVALID_STYLE);
+            field.pseudoClassStateChanged(INVALID, true);
             if (revertOnFailure) {
                 updating = true;
-                try { showValue(group, axis); } finally { updating = false; }
+                try {
+                    showValue(group, axis);
+                } finally {
+                    updating = false;
+                }
             }
         }
     }
@@ -137,7 +180,7 @@ final class TransformPanel {
         // Remove float-to-radian conversion noise without imposing a fixed display precision.
         String text = group == 1 ? String.format(Locale.ROOT, "%.7g", displayed) : Float.toString(value);
         fields[group][axis].setText(text);
-        fields[group][axis].setStyle("");
+        fields[group][axis].pseudoClassStateChanged(INVALID, false);
     }
 
     private static Vector3f vectorFor(int group, ModelTransform transform) {

@@ -3,22 +3,17 @@ package com.cgvsu.objreader;
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
-import com.cgvsu.model.Polygon;
 import com.cgvsu.model.ObjSource;
+import com.cgvsu.model.Polygon;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.Reader;
-import java.io.StringReader;
-import java.io.UncheckedIOException;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 
-/** Reads polygonal OBJ geometry; material, grouping and free-form directives are ignored.
+/**
+ * Reads polygonal OBJ geometry; material, grouping and free-form directives are ignored.
  * Attributes may differ between faces, but must be consistent within each face.
  */
 public final class ObjReader {
@@ -39,7 +34,9 @@ public final class ObjReader {
         return readText(Files.readString(absolute, StandardCharsets.UTF_8), absolute.getParent());
     }
 
-    /** Does not close the caller's reader. File I/O errors are not treated as syntax errors. */
+    /**
+     * Does not close the caller's reader. File I/O errors are not treated as syntax errors.
+     */
     public static Model readFrom(Reader source) throws IOException {
         if (source == null) throw new ObjReaderException("Reader must not be null.", 0);
         StringBuilder text = new StringBuilder();
@@ -84,7 +81,7 @@ public final class ObjReader {
             polygons.add(new Polygon(face.vertices(), face.textures(), face.normals()));
         }
         Model model = new Model(result.vertices, result.textureVertices, result.normals, polygons);
-        model.attachObjSource(new ObjSource(text, baseDirectory, result.hasMaterialLibrary));
+        model.attachObjSource(new ObjSource(text, baseDirectory, result.hasMaterialLibrary, List.copyOf(result.preservedOnlyFeatures)));
         return model;
     }
 
@@ -93,8 +90,15 @@ public final class ObjReader {
         List<String> words = new ArrayList<>(Arrays.asList(line.split("\\s+")));
         String token = words.removeFirst();
         switch (token) {
-            case "v" -> result.vertices.add(parseVertex(words, lineNumber));
-            case "vt" -> result.textureVertices.add(parseTextureVertex(words, lineNumber));
+            case "v" -> {
+                result.vertices.add(parseVertex(words, lineNumber));
+                if (words.size() >= 6) result.preservedOnlyFeatures.add("vertex-color");
+                if (words.size() == 4) result.preservedOnlyFeatures.add("vertex-weight");
+            }
+            case "vt" -> {
+                result.textureVertices.add(parseTextureVertex(words, lineNumber));
+                if (words.size() == 3) result.preservedOnlyFeatures.add("texture-coordinate-3d");
+            }
             case "vn" -> result.normals.add(parseNormal(words, lineNumber));
             case "f" -> {
                 ParsedFace face = parseFace(words, lineNumber);
@@ -103,8 +107,11 @@ public final class ObjReader {
                 resolveRelativeIndices(face.normals(), result.normals.size(), "Normal", lineNumber);
                 result.faces.add(face);
             }
-            case "mtllib" -> result.hasMaterialLibrary = true;
-            default -> { /* Geometry-only reader: unsupported directives are not preserved. */ }
+            case "mtllib" -> {
+                result.hasMaterialLibrary = true;
+                result.preservedOnlyFeatures.add(token);
+            }
+            default -> result.preservedOnlyFeatures.add(token);
         }
     }
 
@@ -114,7 +121,8 @@ public final class ObjReader {
             if (index >= 0) continue;
             // parseFaceWord subtracts one; undo that offset when resolving a negative OBJ index.
             index = size + index + 1;
-            if (index < 0 || index >= size) throw new ObjReaderException(kind + " relative index out of range.", lineNumber);
+            if (index < 0 || index >= size)
+                throw new ObjReaderException(kind + " relative index out of range.", lineNumber);
             indices.set(i, index);
         }
     }
@@ -126,11 +134,19 @@ public final class ObjReader {
     }
 
     protected static Vector3f parseVertex(List<String> words, int lineNumber) {
-        checkCount(words, 3, 4, "vertex", lineNumber);
+        // Common vertex-color extension: xyz rgb or xyz rgba. Colors are retained in
+        // the original OBJ text, but are not currently exposed to the renderer.
+        if (words.size() != 3 && words.size() != 4 && words.size() != 6 && words.size() != 7) {
+            checkCount(words, 3, 7, "vertex", lineNumber);
+            throw new ObjReaderException("Unsupported vertex arguments (expected xyz, xyzw, xyzrgb or xyzrgba).", lineNumber);
+        }
         float x = parseFinite(words.get(0), lineNumber);
         float y = parseFinite(words.get(1), lineNumber);
         float z = parseFinite(words.get(2), lineNumber);
         float w = words.size() == 4 ? parseFinite(words.get(3), lineNumber) : 1;
+        if (words.size() >= 6) {
+            for (int i = 3; i < words.size(); i++) parseFinite(words.get(i), lineNumber);
+        }
         if (w == 0) throw new ObjReaderException("Vertex weight must not be zero.", lineNumber);
         x /= w;
         y /= w;
@@ -145,9 +161,8 @@ public final class ObjReader {
         checkCount(words, 1, 3, "texture vertex", lineNumber);
         float u = parseFinite(words.get(0), lineNumber);
         float v = words.size() >= 2 ? parseFinite(words.get(1), lineNumber) : 0;
-        if (words.size() == 3 && parseFinite(words.get(2), lineNumber) != 0) {
-            throw new ObjReaderException("Nonzero third texture coordinate is not supported by this 2D viewer.", lineNumber);
-        }
+        // The renderer uses 2D UVs; the third component stays in the original source.
+        if (words.size() == 3) parseFinite(words.get(2), lineNumber);
         return new Vector2f(u, v);
     }
 
@@ -216,7 +231,9 @@ public final class ObjReader {
         private final List<Vector3f> normals = new ArrayList<>();
         private final List<ParsedFace> faces = new ArrayList<>();
         private boolean hasMaterialLibrary;
+        private final Set<String> preservedOnlyFeatures = new LinkedHashSet<>();
     }
 
-    private record ParsedFace(List<Integer> vertices, List<Integer> textures, List<Integer> normals, int lineNumber) { }
+    private record ParsedFace(List<Integer> vertices, List<Integer> textures, List<Integer> normals, int lineNumber) {
+    }
 }

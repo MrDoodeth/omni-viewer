@@ -5,13 +5,16 @@ import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import org.junit.jupiter.api.Test;
+
 import java.nio.file.Path;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class RenderStateTrackerTest {
     private static final String TRIANGLE = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
 
-    @Test void redrawsOnlyAfterRelevantStateChanges() {
+    @Test
+    void redrawsOnlyAfterRelevantStateChanges() {
         var workspace = new SceneWorkspace();
         var first = workspace.getActiveDocument();
         var tracker = new RenderStateTracker();
@@ -43,7 +46,8 @@ class RenderStateTrackerTest {
         assertTrue(tracker.needsRender(second, 100, 100));
     }
 
-    @Test void failedGeometryChangeDoesNotTriggerRedraw() {
+    @Test
+    void failedGeometryChangeDoesNotTriggerRedraw() {
         var scene = new SceneWorkspace().getActiveDocument();
         scene.installModel(ObjReader.read(TRIANGLE), Path.of("a.obj"), 1);
         var tracker = new RenderStateTracker();

@@ -1,6 +1,7 @@
 package com.cgvsu.render_engine;
 
 import org.junit.jupiter.api.Test;
+
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
 import javax.vecmath.Vector4f;
@@ -19,11 +20,13 @@ class GraphicConveyorTest {
         assertEquals(expected.z, actual.z, EPS);
     }
 
-    @Test void identityPreservesPoint() {
+    @Test
+    void identityPreservesPoint() {
         assertVector(new Vector3f(2, -3, 4), multiplyMatrix4ByVector3(rotateScaleTranslate(), new Vector3f(2, -3, 4)));
     }
 
-    @Test void translationUsesLastColumnAndDoesNotTranslateDirections() {
+    @Test
+    void translationUsesLastColumnAndDoesNotTranslateDirections() {
         Matrix4f matrix = rotateScaleTranslate(ONE, ZERO, new Vector3f(3, 4, 5));
         assertVector(new Vector3f(4, 6, 8), multiplyMatrix4ByVector3(matrix, new Vector3f(1, 2, 3)));
         Vector4f direction = new Vector4f(1, 2, 3, 0);
@@ -31,12 +34,14 @@ class GraphicConveyorTest {
         assertEquals(new Vector4f(1, 2, 3, 0), direction);
     }
 
-    @Test void supportsNonuniformNegativeAndZeroScale() {
+    @Test
+    void supportsNonuniformNegativeAndZeroScale() {
         Matrix4f matrix = rotateScaleTranslate(new Vector3f(2, -3, 0), ZERO, ZERO);
         assertVector(new Vector3f(2, -6, 0), multiplyMatrix4ByVector3(matrix, new Vector3f(1, 2, 3)));
     }
 
-    @Test void rotationsFollowBookMatrices() {
+    @Test
+    void rotationsFollowBookMatrices() {
         float angle = (float) (Math.PI / 2);
         assertVector(new Vector3f(0, 0, -1), multiplyMatrix4ByVector3(
                 rotateScaleTranslate(ONE, new Vector3f(angle, 0, 0), ZERO), new Vector3f(0, 1, 0)));
@@ -46,13 +51,15 @@ class GraphicConveyorTest {
                 rotateScaleTranslate(ONE, new Vector3f(0, 0, angle), ZERO), new Vector3f(1, 0, 0)));
     }
 
-    @Test void scaleThenRotateThenTranslate() {
+    @Test
+    void scaleThenRotateThenTranslate() {
         Matrix4f matrix = rotateScaleTranslate(new Vector3f(2, 3, 4),
                 new Vector3f(0, 0, (float) (Math.PI / 2)), new Vector3f(10, 20, 30));
         assertVector(new Vector3f(16, 18, 42), multiplyMatrix4ByVector3(matrix, new Vector3f(1, 2, 3)));
     }
 
-    @Test void combinedRotationsApplyXThenYThenZ() {
+    @Test
+    void combinedRotationsApplyXThenYThenZ() {
         Vector3f angles = new Vector3f(.3f, -.6f, .8f);
         Vector3f point = new Vector3f(2, -3, 4);
         Vector3f expected = multiplyMatrix4ByVector3(rotateScaleTranslate(ONE, new Vector3f(angles.x, 0, 0), ZERO), point);
@@ -63,7 +70,8 @@ class GraphicConveyorTest {
         assertVector(new Vector3f(.3f, -.6f, .8f), angles);
     }
 
-    @Test void cameraMapsEyeToOriginAndTargetToPositiveZ() {
+    @Test
+    void cameraMapsEyeToOriginAndTargetToPositiveZ() {
         Vector3f eye = new Vector3f(3, 4, 5), target = new Vector3f(-2, 1, 0);
         Matrix4f view = lookAt(eye, target);
         assertVector(ZERO, multiplyMatrix4ByVector3(view, eye));
@@ -73,18 +81,21 @@ class GraphicConveyorTest {
         assertVector(new Vector3f(3, 4, 5), eye);
     }
 
-    @Test void projectionMapsNearAndFarToNdcLimits() {
+    @Test
+    void projectionMapsNearAndFarToNdcLimits() {
         Matrix4f projection = perspective(1, 2, 1, 100);
         assertVector(new Vector3f(0, 0, -1), multiplyMatrix4ByVector3(projection, new Vector3f(0, 0, 1)));
         assertVector(new Vector3f(0, 0, 1), multiplyMatrix4ByVector3(projection, new Vector3f(0, 0, 100)));
     }
 
-    @Test void projectionUsesFullVerticalFovAndWidthOverHeightAspect() {
+    @Test
+    void projectionUsesFullVerticalFovAndWidthOverHeightAspect() {
         Matrix4f projection = perspective((float) (Math.PI / 2), 2, 1, 10);
         assertVector(new Vector3f(1, 1, 1), multiplyMatrix4ByVector3(projection, new Vector3f(20, 10, 10)));
     }
 
-    @Test void combinedPipelineEqualsSeparateStages() {
+    @Test
+    void combinedPipelineEqualsSeparateStages() {
         Matrix4f model = rotateScaleTranslate(new Vector3f(2, 3, 4), new Vector3f(.2f, .3f, .4f), new Vector3f(1, 2, 3));
         Matrix4f view = lookAt(new Vector3f(0, 0, 100), ZERO);
         Matrix4f projection = perspective(1, 1.5f, .1f, 1000);
@@ -96,7 +107,8 @@ class GraphicConveyorTest {
                 multiplyMatrix4ByVector3(model, point))), multiplyMatrix4ByVector3(combined, point));
     }
 
-    @Test void rejectsInvalidParametersAndUndefinedProjection() {
+    @Test
+    void rejectsInvalidParametersAndUndefinedProjection() {
         assertThrows(IllegalArgumentException.class, () -> perspective(0, 1, 1, 10));
         assertThrows(IllegalArgumentException.class, () -> perspective(1, 0, 1, 10));
         assertThrows(IllegalArgumentException.class, () -> perspective(1, 1, 0, 10));
@@ -107,7 +119,8 @@ class GraphicConveyorTest {
         assertThrows(IllegalArgumentException.class, () -> multiplyMatrix4ByVector3(perspective(1, 1, 1, 10), ZERO));
     }
 
-    @Test void rendererSkipsUndefinedAndBehindCameraProjections() {
+    @Test
+    void rendererSkipsUndefinedAndBehindCameraProjections() {
         Matrix4f projection = perspective(1, 1, .1f, 100);
         assertNull(RenderEngine.projectVertex(projection, ZERO, 101, 51));
         assertNull(RenderEngine.projectVertex(projection, new Vector3f(0, 0, -1), 101, 51));
@@ -117,7 +130,8 @@ class GraphicConveyorTest {
         assertEquals(25, center.y, EPS);
     }
 
-    @Test void existingCameraKeepsItsScreenOrientation() {
+    @Test
+    void existingCameraKeepsItsScreenOrientation() {
         Matrix4f pipeline = perspective(1, 2, .01f, 100000);
         pipeline.mul(lookAt(new Vector3f(0, 0, 100), ZERO));
         // The original +Z-positioned camera looks towards -Z: world +X is screen-left.

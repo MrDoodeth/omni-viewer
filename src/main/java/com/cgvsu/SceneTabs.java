@@ -6,11 +6,14 @@ import javafx.beans.value.ChangeListener;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Adapts workspace selection and lifetime to a JavaFX tab bar. */
+/**
+ * Adapts workspace selection and lifetime to a JavaFX tab bar.
+ */
 final class SceneTabs {
     private final TabPane tabPane;
     private final SceneWorkspace workspace;

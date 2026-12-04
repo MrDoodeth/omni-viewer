@@ -1,7 +1,9 @@
 package com.cgvsu.render_engine;
 
 import org.junit.jupiter.api.Test;
+
 import javax.vecmath.Vector3f;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class CameraNavigationTest {
@@ -9,7 +11,8 @@ class CameraNavigationTest {
         return new Camera(new Vector3f(0, 0, 5), new Vector3f(0, 0, 0), 1, 1, .01f, 1000);
     }
 
-    @Test void movementIsRelativeToViewAndMovesEyeAndTargetTogether() {
+    @Test
+    void movementIsRelativeToViewAndMovesEyeAndTargetTogether() {
         Camera camera = camera();
         CameraNavigation.move(camera, 1, 0, 0, 2);
         assertEquals(new Vector3f(0, 0, 3), camera.getPosition());
@@ -21,7 +24,8 @@ class CameraNavigationTest {
         GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
     }
 
-    @Test void diagonalMovementIsNotFasterAndZeroInputDoesNothing() {
+    @Test
+    void diagonalMovementIsNotFasterAndZeroInputDoesNothing() {
         Camera camera = camera();
         CameraNavigation.move(camera, 1, 1, 0, 2);
         Vector3f delta = camera.getPosition();
@@ -32,7 +36,8 @@ class CameraNavigationTest {
         assertEquals(position, camera.getPosition());
     }
 
-    @Test void rotationPreservesEyeAndDistanceAndClampsPitch() {
+    @Test
+    void rotationPreservesEyeAndDistanceAndClampsPitch() {
         Camera camera = camera();
         CameraNavigation.rotate(camera, Math.PI / 2, 0);
         assertEquals(new Vector3f(0, 0, 5), camera.getPosition());
@@ -49,7 +54,8 @@ class CameraNavigationTest {
         assertTrue(camera.getTarget().y < camera.getPosition().y);
     }
 
-    @Test void timeScaledMovementIsEquivalentAcrossFrameRates() {
+    @Test
+    void timeScaledMovementIsEquivalentAcrossFrameRates() {
         Camera once = camera(), repeated = camera();
         CameraNavigation.move(once, 1, 0, 0, 1);
         for (int i = 0; i < 10; i++) CameraNavigation.move(repeated, 1, 0, 0, .1f);
@@ -57,10 +63,12 @@ class CameraNavigationTest {
         assertEquals(once.getTarget().z, repeated.getTarget().z, 1e-5);
     }
 
-    @Test void cameraRejectsInvalidPoseAndDoesNotExposeMutableVectors() {
+    @Test
+    void cameraRejectsInvalidPoseAndDoesNotExposeMutableVectors() {
         Vector3f position = new Vector3f(0, 0, 5), target = new Vector3f();
         Camera camera = new Camera(position, target, 1, 1, .1f, 100);
-        position.z = 0; target.y = 99;
+        position.z = 0;
+        target.y = 99;
         camera.getPosition().z = 0;
         camera.getTarget().x = 99;
         assertEquals(new Vector3f(0, 0, 5), camera.getPosition());

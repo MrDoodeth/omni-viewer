@@ -4,17 +4,13 @@ import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.concurrent.Task;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.TabPane;
+import javafx.scene.control.*;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
-import javafx.stage.Modality;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -22,14 +18,24 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 public class GuiController {
-    @FXML private StackPane viewport;
-    @FXML private Canvas canvas;
-    @FXML private Label emptySceneHint;
-    @FXML private Label shutdownHint;
-    @FXML private TabPane sceneTabs;
-    @FXML private MenuItem loadModelMenuItem;
-    @FXML private MenuItem saveModelMenuItem;
-    @FXML private VBox transformPanel;
+    @FXML
+    private StackPane viewport;
+    @FXML
+    private Canvas canvas;
+    @FXML
+    private Label emptySceneHint;
+    @FXML
+    private Label shutdownHint;
+    @FXML
+    private TabPane sceneTabs;
+    @FXML
+    private MenuItem loadModelMenuItem;
+    @FXML
+    private MenuItem saveModelMenuItem;
+    @FXML
+    private VBox transformPanel;
+    @FXML private VBox geometryToolbar;
+    @FXML private VBox renderFailureOverlay;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
     private SceneTabs tabs;
@@ -37,24 +43,73 @@ public class GuiController {
     private SceneFileOperations fileOperations;
     private CameraInput cameraInput;
     private TransformPanel transforms;
+    private GeometryEditor geometryEditor;
+    private volatile boolean disposed;
+    private final ErrorDialogs errors = new ErrorDialogs(
+            () -> canvas == null || canvas.getScene() == null ? null : canvas.getScene().getWindow(),
+            this::prepareErrorWindow);
 
-    /** Called by the window close handler on the JavaFX thread. */
+    private void prepareErrorWindow() {
+        if (cameraInput != null) cameraInput.reset();
+        if (fileOperations != null) fileOperations.cancelPendingClose();
+        if (shutdownHint != null) {
+            shutdownHint.setVisible(false);
+            shutdownHint.setManaged(false);
+        }
+    }
+
+    /**
+     * Called by the window close handler on the JavaFX thread.
+     */
     boolean requestClose(Runnable onReady) {
+        if (geometryEditor != null && geometryEditor.hasEdits()) {
+            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Discard open geometry edit sessions and close?", ButtonType.OK, ButtonType.CANCEL);
+            confirmation.initOwner(canvas.getScene().getWindow());
+            confirmation.setHeaderText("Geometry editing is still open");
+            UiTheme.apply(confirmation);
+            if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return false;
+            geometryEditor.discardAll();
+            sceneViewport.invalidate();
+            refreshSceneControls();
+        }
         return fileOperations == null || fileOperations.requestClose(onReady);
     }
 
     void dispose() {
-        if (fileOperations != null) fileOperations.dispose();
-        if (sceneViewport != null) sceneViewport.dispose();
-        if (tabs != null) tabs.dispose();
-        if (cameraInput != null) cameraInput.dispose();
+        if (disposed) return;
+        disposed = true;
+        disposeSafely(errors::close);
+        if (geometryEditor != null) disposeSafely(geometryEditor::dispose);
+        if (fileOperations != null) disposeSafely(fileOperations::dispose);
+        if (sceneViewport != null) disposeSafely(sceneViewport::dispose);
+        if (tabs != null) disposeSafely(tabs::dispose);
+        if (cameraInput != null) disposeSafely(cameraInput::dispose);
+    }
+
+    private static void disposeSafely(Runnable cleanup) {
+        try {
+            cleanup.run();
+        } catch (RuntimeException failure) {
+            // Shutdown must still stop the remaining timers and listeners; no new windows are opened.
+            failure.printStackTrace(System.err);
+        }
     }
 
     @FXML
     private void initialize() {
-        sceneViewport = new SceneViewport(canvas, viewport, workspace);
-        transforms = new TransformPanel(transformPanel, sceneViewport::render);
+        sceneViewport = new SceneViewport(canvas, viewport, workspace, this::showRenderError);
+        transforms = new TransformPanel(transformPanel, () -> {
+            sceneViewport.invalidate();
+            sceneViewport.render();
+            updateRenderFailureOverlay();
+        });
         cameraInput = new CameraInput(viewport, workspace);
+        geometryEditor = new GeometryEditor(geometryToolbar, viewport, canvas, workspace, () -> {
+            sceneViewport.invalidate();
+            refreshSceneControls();
+        });
+        sceneViewport.setEditor(geometryEditor);
         tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls);
         sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
             if (oldTab != newTab) cameraInput.reset();
@@ -78,9 +133,44 @@ public class GuiController {
         loadModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing());
         saveModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing() || active.getModel() == null);
         transforms.showScene(active, closing || active.isBusy() || active.isEditing());
+        geometryEditor.refresh(closing);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
+        updateRenderFailureOverlay();
+    }
+
+    private void updateRenderFailureOverlay() {
+        boolean paused = sceneViewport.isPaused();
+        renderFailureOverlay.setVisible(paused);
+        renderFailureOverlay.setManaged(paused);
+    }
+
+    @FXML private void onRetryPreview() {
+        sceneViewport.invalidate();
+        sceneViewport.render();
+        updateRenderFailureOverlay();
+    }
+
+    private void showRenderError(RuntimeException failure) {
+        if (cameraInput != null) cameraInput.reset();
+        if (fileOperations != null) fileOperations.cancelPendingClose();
+        updateRenderFailureOverlay();
+        errors.show(ErrorReport.rendering(workspace.getActiveDocument().getDisplayName(), failure));
+    }
+
+    void showUnexpectedError(Thread thread, Throwable failure) {
+        if (disposed) {
+            failure.printStackTrace(System.err);
+            return;
+        }
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> showUnexpectedError(thread, failure));
+            return;
+        }
+        prepareErrorWindow();
+        errors.show(ErrorReport.unexpected("Scene: " + workspace.getActiveDocument().getDisplayName()
+                + "\nThread: " + thread.getName(), failure));
     }
 
     @FXML
@@ -115,6 +205,7 @@ public class GuiController {
             confirmation.initOwner(canvas.getScene().getWindow());
             confirmation.setTitle("Confirm overwrite");
             confirmation.setHeaderText("The destination already exists");
+            UiTheme.apply(confirmation);
             if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         }
         saveModel(document, destination.toPath());
@@ -132,17 +223,12 @@ public class GuiController {
     }
 
     private static void setInitialDirectory(FileChooser chooser, Path modelPath) {
-        if (modelPath != null && Files.isDirectory(modelPath.getParent())) chooser.setInitialDirectory(modelPath.getParent().toFile());
+        if (modelPath != null && Files.isDirectory(modelPath.getParent()))
+            chooser.setInitialDirectory(modelPath.getParent().toFile());
     }
 
     private void showFileError(String title, SceneDocument document, Path file, Throwable exception) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.initOwner(canvas.getScene().getWindow());
-        alert.initModality(Modality.NONE);
-        alert.setTitle(title);
-        alert.setHeaderText(document.getName() + " — " + file.getFileName());
-        alert.setContentText(exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
-        alert.show(); // Non-modal: a failure in a background scene must not block the active scene.
+        errors.show(ErrorReport.file(title, document.getDisplayName(), file, exception));
     }
 
 }

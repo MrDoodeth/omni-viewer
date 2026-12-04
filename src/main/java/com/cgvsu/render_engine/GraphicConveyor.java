@@ -1,9 +1,15 @@
 package com.cgvsu.render_engine;
-import javax.vecmath.*;
+
+import javax.vecmath.Matrix4f;
+import javax.vecmath.Point2f;
+import javax.vecmath.Vector3f;
+import javax.vecmath.Vector4f;
 
 public class GraphicConveyor {
 
-    /** Column vectors: local -> world is T * Rz * Ry * Rx * S. */
+    /**
+     * Column vectors: local -> world is T * Rz * Ry * Rx * S.
+     */
     public static Matrix4f rotateScaleTranslate() {
         return rotateScaleTranslate(new Vector3f(1, 1, 1), new Vector3f(), new Vector3f());
     }
@@ -67,7 +73,8 @@ public class GraphicConveyor {
         if (normalizedUp.lengthSquared() == 0) throw new IllegalArgumentException("Up must be nonzero.");
         normalizedUp.normalize();
         resultX.cross(normalizedUp, resultZ);
-        if (resultX.lengthSquared() < 1e-12f) throw new IllegalArgumentException("Up must not be parallel to the view direction.");
+        if (resultX.lengthSquared() < 1e-12f)
+            throw new IllegalArgumentException("Up must not be parallel to the view direction.");
         resultY.cross(resultZ, resultX);
 
         resultX.normalize();
@@ -82,7 +89,8 @@ public class GraphicConveyor {
         return new Matrix4f(matrix);
     }
 
-    /** Full vertical FOV in radians, aspect = width / height, forward = +Z, NDC depth [-1, 1].
+    /**
+     * Full vertical FOV in radians, aspect = width / height, forward = +Z, NDC depth [-1, 1].
      * The book uses a half horizontal FOV; this equivalent convention preserves the existing camera API.
      */
     public static Matrix4f perspective(

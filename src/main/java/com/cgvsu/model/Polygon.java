@@ -2,7 +2,9 @@ package com.cgvsu.model;
 
 import java.util.List;
 
-/** A complete polygon with zero-based indices. Bounds against geometry are checked by Model. */
+/**
+ * A complete polygon with zero-based indices. Bounds against geometry are checked by Model.
+ */
 public final class Polygon {
     private List<Integer> vertexIndices;
     private List<Integer> textureVertexIndices;
@@ -16,9 +18,17 @@ public final class Polygon {
         setIndices(vertices, textures, normals);
     }
 
-    public List<Integer> getVertexIndices() { return vertexIndices; }
-    public List<Integer> getTextureVertexIndices() { return textureVertexIndices; }
-    public List<Integer> getNormalIndices() { return normalIndices; }
+    public List<Integer> getVertexIndices() {
+        return vertexIndices;
+    }
+
+    public List<Integer> getTextureVertexIndices() {
+        return textureVertexIndices;
+    }
+
+    public List<Integer> getNormalIndices() {
+        return normalIndices;
+    }
 
     public void setVertexIndices(List<Integer> indices) {
         setIndices(indices, textureVertexIndices, normalIndices);
@@ -32,7 +42,9 @@ public final class Polygon {
         setIndices(vertexIndices, textureVertexIndices, indices);
     }
 
-    /** Validate and replace all attributes together, never exposing an incomplete polygon. */
+    /**
+     * Validate and replace all attributes together, never exposing an incomplete polygon.
+     */
     public void setIndices(List<Integer> vertices, List<Integer> textures, List<Integer> normals) {
         List<Integer> newVertices = copyIndices(vertices, "Vertex");
         List<Integer> newTextures = copyIndices(textures, "Texture");
@@ -52,7 +64,8 @@ public final class Polygon {
     private static List<Integer> copyIndices(List<Integer> indices, String kind) {
         if (indices == null) throw new IllegalArgumentException(kind + " indices must not be null.");
         for (Integer index : indices) {
-            if (index == null || index < 0) throw new IllegalArgumentException(kind + " indices must be nonnegative and non-null.");
+            if (index == null || index < 0)
+                throw new IllegalArgumentException(kind + " indices must be nonnegative and non-null.");
         }
         return List.copyOf(indices);
     }
