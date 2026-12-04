@@ -373,7 +373,8 @@ class ApplicationStartupTest {
                 (MenuItem) loader.getNamespace().get("saveModelMenuItem"));
     }
 
-    @Test void editModePicksOnCanvasDeletesOnlyOnXAndCancelRestoresOriginal() throws Exception {
+    @Test
+    void editModePicksOnCanvasDeletesOnlyOnXAndCancelRestoresOriginal() throws Exception {
         onFx(() -> {
             View view = openView();
             try {
@@ -382,7 +383,8 @@ class ApplicationStartupTest {
                 view.add().fire();
                 view.tabs().getSelectionModel().selectFirst();
                 var root = view.stage().getScene().getRoot();
-                root.applyCss(); root.layout();
+                root.applyCss();
+                root.layout();
                 var viewport = (javafx.scene.layout.StackPane) root.lookup("#viewport");
                 var canvas = (javafx.scene.canvas.Canvas) root.lookup("#canvas");
                 ((Button) root.lookup("#editMode")).fire();
@@ -405,12 +407,15 @@ class ApplicationStartupTest {
                 assertFalse(first.isEditing());
                 assertTrue(first.getModel().isObjSourceCurrent());
                 assertFalse(view.save().isDisable());
-            } finally { closeView(view); }
+            } finally {
+                closeView(view);
+            }
             return null;
         });
     }
 
-    @Test void editSelectionAndDraftStayWithTabAndApplyCommitsAtomically() throws Exception {
+    @Test
+    void editSelectionAndDraftStayWithTabAndApplyCommitsAtomically() throws Exception {
         onFx(() -> {
             View view = openView();
             try {
@@ -420,11 +425,14 @@ class ApplicationStartupTest {
                 SceneDocument second = document(view.tabs().getTabs().getLast());
                 second.installModel(ObjReader.read("v -1 -1 0\nv 1 -1 0\nv 0 1 0\nf 1 2 3"), Path.of("second.obj"), 1);
                 view.tabs().getSelectionModel().selectFirst();
-                var root = view.stage().getScene().getRoot(); root.applyCss(); root.layout();
+                var root = view.stage().getScene().getRoot();
+                root.applyCss();
+                root.layout();
                 var viewport = (javafx.scene.layout.StackPane) root.lookup("#viewport");
                 var canvas = (javafx.scene.canvas.Canvas) root.lookup("#canvas");
                 ((Button) root.lookup("#editMode")).fire();
-                var p0 = projected(first, canvas, 0); var p1 = projected(first, canvas, 1);
+                var p0 = projected(first, canvas, 0);
+                var p1 = projected(first, canvas, 1);
                 clickCanvas(canvas, p0.x(), p0.y(), false);
                 clickCanvas(canvas, p1.x(), p1.y(), true);
                 assertTrue(((javafx.scene.control.Label) root.lookup("#geometryStatus")).getText().contains("2 selected"));
@@ -438,26 +446,33 @@ class ApplicationStartupTest {
                 assertTrue(second.getModel().isObjSourceCurrent()); // No-op Apply doesn't invalidate OBJ provenance.
                 view.tabs().getSelectionModel().selectFirst();
                 assertTrue(((javafx.scene.control.Label) root.lookup("#geometryStatus")).getText().contains("1 selected"));
-                viewport.requestFocus(); press(viewport, KeyCode.X);
+                viewport.requestFocus();
+                press(viewport, KeyCode.X);
                 ((Button) root.lookup("#applyGeometry")).fire();
                 assertFalse(first.isEditing());
                 assertEquals(2, first.getModel().getVertexCount());
                 assertEquals(0, first.getModel().getPolygonCount());
                 assertFalse(first.getModel().isObjSourceCurrent());
                 assertEquals(3, second.getModel().getVertexCount());
-            } finally { closeView(view); }
+            } finally {
+                closeView(view);
+            }
             return null;
         });
     }
 
-    @Test void faceModeAndFocusGuardWorkAndDisposalCancelsDraft() throws Exception {
+    @Test
+    void faceModeAndFocusGuardWorkAndDisposalCancelsDraft() throws Exception {
         onFx(() -> {
             View view = openView();
             SceneDocument first = document(view.tabs().getTabs().getFirst());
             try {
                 first.installModel(ObjReader.read("v -1 -1 0\nv 1 -1 0\nv 0 1 0\nf 1 2 3"), Path.of("edit.obj"), 1);
-                view.add().fire(); view.tabs().getSelectionModel().selectFirst();
-                var root = view.stage().getScene().getRoot(); root.applyCss(); root.layout();
+                view.add().fire();
+                view.tabs().getSelectionModel().selectFirst();
+                var root = view.stage().getScene().getRoot();
+                root.applyCss();
+                root.layout();
                 var viewport = (javafx.scene.layout.StackPane) root.lookup("#viewport");
                 var canvas = (javafx.scene.canvas.Canvas) root.lookup("#canvas");
                 ((Button) root.lookup("#editMode")).fire();
@@ -467,74 +482,94 @@ class ApplicationStartupTest {
                 view.add().requestFocus();
                 press(viewport, KeyCode.X);
                 assertTrue(((javafx.scene.control.Label) root.lookup("#geometryStatus")).getText().contains("3 vertices / 1 faces"));
-                viewport.requestFocus(); press(viewport, KeyCode.X);
+                viewport.requestFocus();
+                press(viewport, KeyCode.X);
                 assertTrue(((javafx.scene.control.Label) root.lookup("#geometryStatus")).getText().contains("3 vertices / 0 faces"));
-            } finally { closeView(view); }
+            } finally {
+                closeView(view);
+            }
             assertFalse(first.isEditing());
             assertTrue(first.getModel().isObjSourceCurrent());
             return null;
         });
     }
 
-    @Test void edgeModeDeletesIncidentFaceButPreservesVerticesAndBlankClickClearsSelection() throws Exception {
+    @Test
+    void edgeModeDeletesIncidentFaceButPreservesVerticesAndBlankClickClearsSelection() throws Exception {
         onFx(() -> {
             View view = openView();
             try {
                 SceneDocument first = document(view.tabs().getTabs().getFirst());
                 first.installModel(ObjReader.read("v -1 -1 0\nv 1 -1 0\nv 0 1 0\nf 1 2 3"), Path.of("edit.obj"), 1);
-                view.add().fire(); view.tabs().getSelectionModel().selectFirst();
-                var root = view.stage().getScene().getRoot(); root.applyCss(); root.layout();
+                view.add().fire();
+                view.tabs().getSelectionModel().selectFirst();
+                var root = view.stage().getScene().getRoot();
+                root.applyCss();
+                root.layout();
                 var viewport = (javafx.scene.layout.StackPane) root.lookup("#viewport");
                 var canvas = (javafx.scene.canvas.Canvas) root.lookup("#canvas");
                 ((Button) root.lookup("#editMode")).fire();
                 ((javafx.scene.control.ToggleButton) root.lookup("#selectEdges")).fire();
-                var a = projected(first, canvas, 0); var b = projected(first, canvas, 1);
+                var a = projected(first, canvas, 0);
+                var b = projected(first, canvas, 1);
                 clickCanvas(canvas, (a.x() + b.x()) / 2, (a.y() + b.y()) / 2, false);
                 var status = (javafx.scene.control.Label) root.lookup("#geometryStatus");
                 assertTrue(status.getText().contains("1 selected"));
                 clickCanvas(canvas, 1, 1, false);
                 assertTrue(status.getText().contains("0 selected"));
                 clickCanvas(canvas, (a.x() + b.x()) / 2, (a.y() + b.y()) / 2, false);
-                viewport.requestFocus(); press(viewport, KeyCode.X);
+                viewport.requestFocus();
+                press(viewport, KeyCode.X);
                 assertTrue(status.getText().contains("3 vertices / 0 faces"));
                 ((Button) root.lookup("#applyGeometry")).fire();
                 assertEquals(3, first.getModel().getVertexCount());
                 assertEquals(0, first.getModel().getPolygonCount());
-            } finally { closeView(view); }
+            } finally {
+                closeView(view);
+            }
             return null;
         });
     }
 
-    @Test void focusedTransformFieldStepsWithWheelAndShiftWithoutChangingOtherAxes() throws Exception {
+    @Test
+    void focusedTransformFieldStepsWithWheelAndShiftWithoutChangingOtherAxes() throws Exception {
         onFx(() -> {
             View view = openView();
             try {
                 SceneDocument first = document(view.tabs().getTabs().getFirst());
                 first.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("wheel.obj"), 1);
-                view.add().fire(); view.tabs().getSelectionModel().selectFirst();
-                var root = view.stage().getScene().getRoot(); root.applyCss(); root.layout();
+                view.add().fire();
+                view.tabs().getSelectionModel().selectFirst();
+                var root = view.stage().getScene().getRoot();
+                root.applyCss();
+                root.layout();
                 var scale = (TextField) root.lookup("#scaleX");
                 var rotation = (TextField) root.lookup("#rotationY");
                 var position = (TextField) root.lookup("#positionZ");
                 scale.requestFocus();
-                wheel(scale, 40, false); wheel(scale, 40, false);
+                wheel(scale, 40, false);
+                wheel(scale, 40, false);
                 assertEquals(1.2f, first.getTransform().getScale().x);
                 wheel(scale, -40, true);
                 assertEquals(.2f, first.getTransform().getScale().x);
                 assertEquals(1, first.getTransform().getScale().y);
                 rotation.requestFocus();
-                wheel(rotation, 40, false); wheel(rotation, 40, true);
+                wheel(rotation, 40, false);
+                wheel(rotation, 40, true);
                 assertEquals(Math.toRadians(11), first.getTransform().getRotation().y, 1e-6);
                 wheel(scale, 40, false); // Hovering an inactive field does not edit it.
                 assertEquals(.2f, first.getTransform().getScale().x);
                 position.requestFocus();
-                wheel(position, 40, false); wheel(position, -40, true);
+                wheel(position, 40, false);
+                wheel(position, -40, true);
                 assertEquals(-.9f, first.getTransform().getTranslation().z);
                 position.setText("invalid");
                 wheel(position, 40, false);
                 assertEquals(-.9f, first.getTransform().getTranslation().z);
                 assertEquals("invalid", position.getText());
-            } finally { closeView(view); }
+            } finally {
+                closeView(view);
+            }
             return null;
         });
     }
@@ -547,7 +582,8 @@ class ApplicationStartupTest {
                 javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
     }
 
-    @Test void malformedObjShowsAnOkDialogAndPreservesTheExistingModel(@TempDir Path directory) throws Exception {
+    @Test
+    void malformedObjShowsAnOkDialogAndPreservesTheExistingModel(@TempDir Path directory) throws Exception {
         Path bad = directory.resolve("bad.obj");
         Files.writeString(bad, "v 0 0 0\nv invalid 0 0\nf 1 1 1\n");
         View view = onFx(ApplicationStartupTest::openView);
@@ -596,7 +632,8 @@ class ApplicationStartupTest {
         }
     }
 
-    @Test void renderFailurePausesOnlyTheFailingSceneUntilExplicitRetry() throws Exception {
+    @Test
+    void renderFailurePausesOnlyTheFailingSceneUntilExplicitRetry() throws Exception {
         onFx(() -> {
             var workspace = new com.cgvsu.scene.SceneWorkspace();
             var first = workspace.getActiveDocument();
@@ -607,44 +644,58 @@ class ApplicationStartupTest {
             var attempts = new java.util.concurrent.atomic.AtomicInteger();
             var viewport = new SceneViewport(canvas, pane, workspace, failure -> failures.incrementAndGet(), () -> {
                 attempts.incrementAndGet();
-                if (workspace.getActiveDocument() == first) throw new IllegalStateException("synthetic drawing failure");
+                if (workspace.getActiveDocument() == first)
+                    throw new IllegalStateException("synthetic drawing failure");
             });
             try {
-                viewport.render(); viewport.render(); viewport.render();
+                viewport.render();
+                viewport.render();
+                viewport.render();
                 assertEquals(1, failures.get());
                 assertEquals(1, attempts.get());
                 assertTrue(viewport.isPaused());
-                workspace.createScene(); viewport.render();
+                workspace.createScene();
+                viewport.render();
                 assertFalse(viewport.isPaused());
                 assertEquals(2, attempts.get());
-                workspace.select(first); viewport.render();
+                workspace.select(first);
+                viewport.render();
                 assertEquals(1, failures.get());
-                viewport.invalidate(); viewport.render();
+                viewport.invalidate();
+                viewport.render();
                 assertEquals(2, failures.get());
-            } finally { viewport.dispose(); }
+            } finally {
+                viewport.dispose();
+            }
             return null;
         });
     }
 
-    @Test void failureBeforeStartingAWorkerReleasesTheSaveLease() throws Exception {
+    @Test
+    void failureBeforeStartingAWorkerReleasesTheSaveLease() throws Exception {
         onFx(() -> {
             var workspace = new com.cgvsu.scene.SceneWorkspace();
             var scene = workspace.getActiveDocument();
             scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("source.obj"), 1);
             var operations = new SceneFileOperations(workspace, () -> 1,
-                    () -> { throw new IllegalStateException("synthetic UI refresh failure"); },
+                    () -> {
+                        throw new IllegalStateException("synthetic UI refresh failure");
+                    },
                     (title, document, file, failure) -> fail("No worker was started"));
             try {
                 assertThrows(IllegalStateException.class, () -> operations.save(scene, Path.of("unused.obj")));
                 assertFalse(scene.isBusy());
                 scene.getModel().setVertex(0, new com.cgvsu.math.Vector3f(2, 0, 0));
                 assertTrue(operations.requestClose(() -> fail("Already idle")));
-            } finally { operations.dispose(); }
+            } finally {
+                operations.dispose();
+            }
             return null;
         });
     }
 
-    @Test void ioFailureAfterTaskCancellationIsReportedAndCancelsPendingClose() throws Exception {
+    @Test
+    void ioFailureAfterTaskCancellationIsReportedAndCancelsPendingClose() throws Exception {
         var workspace = new com.cgvsu.scene.SceneWorkspace();
         var scene = workspace.getActiveDocument();
         scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("source.obj"), 1);
@@ -655,15 +706,18 @@ class ApplicationStartupTest {
         var closed = new AtomicBoolean();
         var problem = new IOException("synthetic late I/O failure");
         var operations = new SceneFileOperations(workspace, () -> 1,
-                () -> { if (!scene.isBusy()) finished.complete(null); },
+                () -> {
+                    if (!scene.isBusy()) finished.complete(null);
+                },
                 (title, document, file, failure) -> reported.complete(failure));
         try {
             var task = onFx(() -> operations.run(scene, true, "save", Path.of("unused.obj"), () -> {
                 entered.countDown();
                 boolean ready = false;
                 while (!ready) {
-                    try { ready = release.await(10, TimeUnit.SECONDS); }
-                    catch (InterruptedException ignored) { /* Model I/O which ignores cancellation. */ }
+                    try {
+                        ready = release.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) { /* Model I/O which ignores cancellation. */ }
                 }
                 throw problem;
             }, result -> fail("Cancelled worker must not publish a result")));
@@ -685,22 +739,30 @@ class ApplicationStartupTest {
             });
         } finally {
             release.countDown();
-            onFx(() -> { operations.dispose(); return null; });
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
         }
     }
 
-    @Test void failureApplyingWorkerResultIsReportedAndReleasesScene() throws Exception {
+    @Test
+    void failureApplyingWorkerResultIsReportedAndReleasesScene() throws Exception {
         var workspace = new com.cgvsu.scene.SceneWorkspace();
         var scene = workspace.getActiveDocument();
         var reported = new CompletableFuture<Throwable>();
         var finished = new CompletableFuture<Void>();
         var problem = new IllegalArgumentException("synthetic result validation failure");
         var operations = new SceneFileOperations(workspace, () -> 1,
-                () -> { if (!scene.isBusy()) finished.complete(null); },
+                () -> {
+                    if (!scene.isBusy()) finished.complete(null);
+                },
                 (title, document, file, failure) -> reported.complete(failure));
         try {
             onFx(() -> operations.run(scene, false, "load", Path.of("unused.obj"), () -> 1,
-                    result -> { throw problem; }));
+                    result -> {
+                        throw problem;
+                    }));
             assertSame(problem, reported.get(10, TimeUnit.SECONDS));
             finished.get(10, TimeUnit.SECONDS);
             onFx(() -> {
@@ -708,13 +770,19 @@ class ApplicationStartupTest {
                 assertNull(scene.getModel());
                 return null;
             });
-        } finally { onFx(() -> { operations.dispose(); return null; }); }
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
     }
 
     private static com.cgvsu.editing.MeshPicker.Screen projected(SceneDocument document, javafx.scene.canvas.Canvas canvas, int index) {
         document.getCamera().setAspectRatio((float) (canvas.getWidth() / canvas.getHeight()));
         var mvp = document.getCamera().getProjectionMatrix();
-        mvp.mul(document.getCamera().getViewMatrix()); mvp.mul(document.getTransform().toMatrix());
+        mvp.mul(document.getCamera().getViewMatrix());
+        mvp.mul(document.getTransform().toMatrix());
         return new com.cgvsu.editing.MeshPicker(document.getModel()).frame(mvp, canvas.getWidth(), canvas.getHeight()).vertex(index);
     }
 

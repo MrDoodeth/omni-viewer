@@ -2,16 +2,24 @@ package com.cgvsu.editing;
 
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
+
 import java.util.*;
 
-/** Topological deletion, independent of picking and JavaFX. */
+/**
+ * Topological deletion, independent of picking and JavaFX.
+ */
 public final class MeshTopology {
-    private MeshTopology() { }
+    private MeshTopology() {
+    }
 
     public record Edge(int a, int b) {
         public Edge {
             if (a < 0 || b < 0) throw new IllegalArgumentException("Negative vertex index.");
-            if (a > b) { int swap = a; a = b; b = swap; }
+            if (a > b) {
+                int swap = a;
+                a = b;
+                b = swap;
+            }
         }
     }
 
@@ -31,7 +39,8 @@ public final class MeshTopology {
         return Collections.unmodifiableSet(result);
     }
 
-    /** Delete vertices and incident faces, or edges and incident faces, or just faces.
+    /**
+     * Delete vertices and incident faces, or edges and incident faces, or just faces.
      * UVs/normals and unused vertices are deliberately not garbage-collected.
      */
     public static void delete(Model model, Set<Integer> vertices, Set<Edge> edges, Set<Integer> faces) {

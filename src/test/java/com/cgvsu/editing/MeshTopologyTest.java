@@ -5,8 +5,10 @@ import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeshTopologyTest {
@@ -18,7 +20,8 @@ class MeshTopologyTest {
                         new Polygon(List.of(0, 2, 3)), new Polygon(List.of(2, 3, 4))));
     }
 
-    @Test void vertexDeletionRemovesIncidentFacesAndRemapsOtherIndicesAndKeepsAttributes() {
+    @Test
+    void vertexDeletionRemovesIncidentFacesAndRemapsOtherIndicesAndKeepsAttributes() {
         Model model = mesh();
         MeshTopology.delete(model, Set.of(3, 4), Set.of(), Set.of());
         assertEquals(3, model.getVertexCount());
@@ -32,7 +35,8 @@ class MeshTopologyTest {
         assertEquals(1, model.getPolygonCount());
     }
 
-    @Test void sharedEdgeDeletionRemovesBothIncidentFacesButNotVertices() {
+    @Test
+    void sharedEdgeDeletionRemovesBothIncidentFacesButNotVertices() {
         Model model = mesh();
         MeshTopology.delete(model, Set.of(), Set.of(new MeshTopology.Edge(2, 0)), Set.of());
         assertEquals(5, model.getVertexCount());
@@ -40,7 +44,8 @@ class MeshTopologyTest {
         assertEquals(List.of(2, 3, 4), model.getPolygon(0).getVertexIndices());
     }
 
-    @Test void faceDeletionPreservesAllVertexAndAttributeLists() {
+    @Test
+    void faceDeletionPreservesAllVertexAndAttributeLists() {
         Model model = mesh();
         MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0, 2));
         assertEquals(5, model.getVertexCount());
@@ -49,7 +54,8 @@ class MeshTopologyTest {
         assertEquals(List.of(0, 2, 3), model.getPolygon(0).getVertexIndices());
     }
 
-    @Test void supportsEmptyResultsAndRejectsBadSelectionTransactionally() {
+    @Test
+    void supportsEmptyResultsAndRejectsBadSelectionTransactionally() {
         Model model = mesh();
         long revision = model.getRevision();
         assertThrows(IndexOutOfBoundsException.class, () -> MeshTopology.delete(model, Set.of(7), Set.of(), Set.of()));
@@ -62,7 +68,8 @@ class MeshTopologyTest {
         assertEquals(0, model.getPolygonCount());
     }
 
-    @Test void edgesAreUndirectedUniqueAndIncludeClosingEdge() {
+    @Test
+    void edgesAreUndirectedUniqueAndIncludeClosingEdge() {
         assertEquals(new MeshTopology.Edge(0, 2), new MeshTopology.Edge(2, 0));
         assertEquals(3, MeshTopology.edges(new Polygon(List.of(0, 1, 2))).size());
         assertEquals(7, MeshTopology.edges(mesh()).size());

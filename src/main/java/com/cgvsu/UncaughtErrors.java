@@ -2,7 +2,9 @@ package com.cgvsu;
 
 import java.util.function.BiConsumer;
 
-/** Last-resort boundary for JavaFX callbacks and otherwise-unhandled worker exceptions. */
+/**
+ * Last-resort boundary for JavaFX callbacks and otherwise-unhandled worker exceptions.
+ */
 final class UncaughtErrors implements AutoCloseable {
     private final Thread uiThread;
     private final Thread.UncaughtExceptionHandler previousUi;
@@ -34,8 +36,10 @@ final class UncaughtErrors implements AutoCloseable {
         uiThread.setUncaughtExceptionHandler(handler);
     }
 
-    @Override public void close() {
-        if (Thread.getDefaultUncaughtExceptionHandler() == handler) Thread.setDefaultUncaughtExceptionHandler(previousDefault);
+    @Override
+    public void close() {
+        if (Thread.getDefaultUncaughtExceptionHandler() == handler)
+            Thread.setDefaultUncaughtExceptionHandler(previousDefault);
         if (uiThread.getUncaughtExceptionHandler() == handler)
             uiThread.setUncaughtExceptionHandler(previousUi instanceof ThreadGroup ? null : previousUi);
     }

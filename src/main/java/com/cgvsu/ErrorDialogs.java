@@ -13,11 +13,16 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.function.Supplier;
 
-/** Non-blocking, themed OK dialogs: one open, a bounded queue, identical pending reports deduplicated. */
+/**
+ * Non-blocking, themed OK dialogs: one open, a bounded queue, identical pending reports deduplicated.
+ */
 final class ErrorDialogs implements AutoCloseable {
     private final Supplier<Window> owner;
     private final Runnable beforeShow;
-    private record Pending(ErrorReport report, Runnable onDismiss) { }
+
+    private record Pending(ErrorReport report, Runnable onDismiss) {
+    }
+
     private final Queue<Pending> pending = new ArrayDeque<>();
     private final Set<String> fingerprints = new HashSet<>();
     private boolean showing;
@@ -29,7 +34,10 @@ final class ErrorDialogs implements AutoCloseable {
         this.beforeShow = beforeShow;
     }
 
-    void show(ErrorReport report) { show(report, () -> {}); }
+    void show(ErrorReport report) {
+        show(report, () -> {
+        });
+    }
 
     void show(ErrorReport report, Runnable onDismiss) {
         // No network reporting or hidden log files: diagnostics also go to the local console.
@@ -49,7 +57,9 @@ final class ErrorDialogs implements AutoCloseable {
             Platform.runLater(this::presentNext);
         } catch (IllegalStateException unavailableToolkit) {
             synchronized (pending) {
-                pending.clear(); fingerprints.clear(); showing = false;
+                pending.clear();
+                fingerprints.clear();
+                showing = false;
             } // Console fallback when JavaFX cannot show a window.
         }
     }
@@ -58,7 +68,10 @@ final class ErrorDialogs implements AutoCloseable {
         Pending next;
         synchronized (pending) {
             next = pending.poll();
-            if (closed || next == null) { showing = false; return; }
+            if (closed || next == null) {
+                showing = false;
+                return;
+            }
         }
         ErrorReport report = next.report();
         try {
@@ -103,7 +116,9 @@ final class ErrorDialogs implements AutoCloseable {
     }
 
     private void dismissed(Pending next) {
-        synchronized (pending) { fingerprints.remove(next.report().details()); }
+        synchronized (pending) {
+            fingerprints.remove(next.report().details());
+        }
         try {
             if (!closed) next.onDismiss().run();
         } catch (RuntimeException dismissFailure) {
@@ -113,9 +128,13 @@ final class ErrorDialogs implements AutoCloseable {
         }
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         closed = true;
-        synchronized (pending) { pending.clear(); fingerprints.clear(); }
+        synchronized (pending) {
+            pending.clear();
+            fingerprints.clear();
+        }
         if (current != null) current.close(); // Owned and disposed on the JavaFX thread.
     }
 }

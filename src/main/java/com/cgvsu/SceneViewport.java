@@ -11,6 +11,7 @@ import javafx.animation.Timeline;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -27,9 +28,13 @@ final class SceneViewport {
     private final Consumer<RuntimeException> onError;
     private final Runnable drawing;
     private final Map<SceneDocument, FailedModel> paused = new HashMap<>();
-    private record FailedModel(Model model, long revision) { }
 
-    void setEditor(GeometryEditor editor) { this.editor = editor; }
+    private record FailedModel(Model model, long revision) {
+    }
+
+    void setEditor(GeometryEditor editor) {
+        this.editor = editor;
+    }
 
     void invalidate() {
         paused.remove(workspace.getActiveDocument());

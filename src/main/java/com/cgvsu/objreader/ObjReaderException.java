@@ -10,6 +10,11 @@ public class ObjReaderException extends RuntimeException {
         reason = errorMessage;
     }
 
-    public int getLineNumber() { return lineNumber; }
-    public String getReason() { return reason; }
+    public int getLineNumber() {
+        return lineNumber;
+    }
+
+    public String getReason() {
+        return reason;
+    }
 }

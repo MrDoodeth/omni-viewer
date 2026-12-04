@@ -18,7 +18,9 @@ import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
-/** Human-readable error information, kept independent of JavaFX. */
+/**
+ * Human-readable error information, kept independent of JavaFX.
+ */
 record ErrorReport(String title, String heading, String message, String details) {
     static ErrorReport file(String title, String scene, Path path, Throwable failure) {
         rethrowFatal(failure);
@@ -92,7 +94,9 @@ record ErrorReport(String title, String heading, String message, String details)
         return failure;
     }
 
-    /** Never promise recovery from a broken VM, class linkage or forced thread termination. */
+    /**
+     * Never promise recovery from a broken VM, class linkage or forced thread termination.
+     */
     @SuppressWarnings("removal") // Legacy ThreadDeath must not be swallowed, even on JDKs that deprecate it.
     static void rethrowFatal(Throwable failure) {
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());

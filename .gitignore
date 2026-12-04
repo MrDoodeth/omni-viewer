@@ -7,3 +7,4 @@
 !/.mvn/wrapper/maven-wrapper.properties
 *.iml
 .DS_Store
+opencode.jsonc

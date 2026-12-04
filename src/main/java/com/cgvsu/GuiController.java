@@ -34,8 +34,10 @@ public class GuiController {
     private MenuItem saveModelMenuItem;
     @FXML
     private VBox transformPanel;
-    @FXML private VBox geometryToolbar;
-    @FXML private VBox renderFailureOverlay;
+    @FXML
+    private VBox geometryToolbar;
+    @FXML
+    private VBox renderFailureOverlay;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
     private SceneTabs tabs;
@@ -146,7 +148,8 @@ public class GuiController {
         renderFailureOverlay.setManaged(paused);
     }
 
-    @FXML private void onRetryPreview() {
+    @FXML
+    private void onRetryPreview() {
         sceneViewport.invalidate();
         sceneViewport.render();
         updateRenderFailureOverlay();

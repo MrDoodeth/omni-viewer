@@ -2,14 +2,19 @@ package com.cgvsu.editing;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+
 import java.util.*;
 
-/** Ear clipping of simple planar polygons for picking only; original faces stay intact.
+/**
+ * Ear clipping of simple planar polygons for picking only; original faces stay intact.
  * Degenerate or non-simple faces which cannot be triangulated are not pickable as surfaces.
  */
 public final class MeshTriangles {
-    public record Triangle(int face, int a, int b, int c) { }
-    private MeshTriangles() { }
+    public record Triangle(int face, int a, int b, int c) {
+    }
+
+    private MeshTriangles() {
+    }
 
     public static List<Triangle> build(Model model) {
         var vertices = model.getVertices();
@@ -52,7 +57,11 @@ public final class MeshTriangles {
                     int a = ring.get((i + ring.size() - 1) % ring.size());
                     int b = ring.get(i), c = ring.get((i + 1) % ring.size());
                     double cross = cross(x[a], y[a], x[b], y[b], x[c], y[c]) * sign;
-                    if (Math.abs(cross) <= epsilon) { ring.remove(i); clipped = true; break; }
+                    if (Math.abs(cross) <= epsilon) {
+                        ring.remove(i);
+                        clipped = true;
+                        break;
+                    }
                     if (cross < 0) continue;
                     boolean occupied = false;
                     for (int p : ring) {
@@ -60,15 +69,21 @@ public final class MeshTriangles {
                         if (cross(x[a], y[a], x[b], y[b], x[p], y[p]) * sign >= -epsilon
                                 && cross(x[b], y[b], x[c], y[c], x[p], y[p]) * sign >= -epsilon
                                 && cross(x[c], y[c], x[a], y[a], x[p], y[p]) * sign >= -epsilon) {
-                            occupied = true; break;
+                            occupied = true;
+                            break;
                         }
                     }
                     if (!occupied) {
                         faceTriangles.add(new Triangle(face, a, b, c));
-                        ring.remove(i); clipped = true; break;
+                        ring.remove(i);
+                        clipped = true;
+                        break;
                     }
                 }
-                if (!clipped) { failed = true; break; }
+                if (!clipped) {
+                    failed = true;
+                    break;
+                }
             }
             if (!failed && ring.size() == 3) {
                 faceTriangles.add(new Triangle(face, ring.get(0), ring.get(1), ring.get(2)));
