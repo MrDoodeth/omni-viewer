@@ -12,9 +12,11 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.BiConsumer;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
+import java.util.function.Function;
 
 /**
  * Coordinates asynchronous file operations; callbacks run on the JavaFX application thread.
@@ -42,32 +44,40 @@ final class SceneFileOperations {
     }
 
     Task<Model> load(SceneDocument scene, Path file) {
-        return run(scene, false, "Cannot load model", file, () -> ObjReader.readFile(file),
-                model -> scene.installModel(model, file, (float) aspectRatio.getAsDouble()));
+        return run(scene, false, "Cannot load model", file, operation -> () -> ObjReader.readFile(file),
+                (operation, model) -> scene.installModel(operation, model, file, (float) aspectRatio.getAsDouble()));
     }
 
     Task<Path> save(SceneDocument scene, Path file) {
-        Model model = scene.getModel();
-        if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
-        return run(scene, true, "Cannot save model", file, () -> {
-            ObjWriter.writeFile(file, model);
-            return file;
-        }, scene::setModelPath);
+        return run(scene, true, "Cannot save model", file,
+                operation -> () -> {
+                    ObjWriter.writeFile(file, operation.getModelToSave());
+                    return file;
+                }, (operation, savedPath) -> scene.setModelPath(operation, savedPath));
     }
 
     <T> Task<T> run(SceneDocument scene, boolean saving, String title, Path file,
-                    Callable<T> operation, Consumer<T> onSuccess) {
+                    Function<SceneDocument.FileOperation, Callable<T>> operationFactory,
+                    BiConsumer<SceneDocument.FileOperation, T> onSuccess) {
         if (disposed || closing || !workspace.contains(scene))
             throw new IllegalStateException("Scene is no longer available for file operations.");
-        if (saving) scene.beginSave();
-        else scene.beginFileOperation();
+        SceneDocument.FileOperation operation = scene.beginFileOperation(saving);
         active.add(scene);
         AtomicReference<Throwable> workerFailure = new AtomicReference<>();
+        Callable<T> operationCall;
+        try {
+            operationCall = operationFactory.apply(operation);
+        } catch (RuntimeException failure) {
+            operation.close();
+            active.remove(scene);
+            stateChanged.run();
+            throw failure;
+        }
         Task<T> task = new Task<>() {
             @Override
             protected T call() throws Exception {
                 try {
-                    return operation.call();
+                    return operationCall.call();
                 } catch (Exception | Error failure) {
                     workerFailure.set(failure);
                     throw failure;
@@ -76,7 +86,7 @@ final class SceneFileOperations {
         };
         task.setOnSucceeded(event -> {
             try {
-                if (!disposed && workspace.contains(scene)) onSuccess.accept(task.getValue());
+                if (!disposed && workspace.contains(scene)) onSuccess.accept(operation, task.getValue());
             } catch (RuntimeException exception) {
                 cancelPendingClose();
                 ErrorReport.rethrowFatal(exception);
@@ -107,7 +117,7 @@ final class SceneFileOperations {
                                 errorHandler.accept(title, scene, file, failure);
                             }
                         } finally {
-                            finish(scene, saving, title, file);
+                            finish(scene, operation, title, file);
                         }
                     });
                 }
@@ -116,7 +126,7 @@ final class SceneFileOperations {
             // No worker was started: don't leave a scene or its save lease locked.
             cancelPendingClose();
             try {
-                release(scene, saving);
+                operation.close();
             } catch (RuntimeException cleanupFailure) {
                 startFailure.addSuppressed(cleanupFailure);
             } finally {
@@ -132,15 +142,16 @@ final class SceneFileOperations {
         return task;
     }
 
-    private static void release(SceneDocument scene, boolean saving) {
-        if (saving) scene.finishSave();
-        else scene.finishFileOperation();
+    <T> Task<T> run(SceneDocument scene, boolean saving, String title, Path file,
+                    Callable<T> operation, Consumer<T> onSuccess) {
+        return run(scene, saving, title, file, ignored -> operation,
+                (ignored, result) -> onSuccess.accept(result));
     }
 
-    private void finish(SceneDocument scene, boolean saving, String title, Path file) {
+    private void finish(SceneDocument scene, SceneDocument.FileOperation operation, String title, Path file) {
         RuntimeException failure = null;
         try {
-            release(scene, saving);
+            operation.close();
         } catch (RuntimeException exception) {
             failure = exception;
         } finally {

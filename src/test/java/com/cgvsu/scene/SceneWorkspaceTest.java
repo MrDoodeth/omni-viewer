@@ -121,12 +121,12 @@ class SceneWorkspaceTest {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         SceneDocument second = workspace.createScene();
-        first.beginFileOperation();
+        var operation = first.beginFileOperation(false);
         assertFalse(second.isBusy());
-        assertThrows(IllegalStateException.class, first::beginFileOperation);
+        assertThrows(IllegalStateException.class, () -> first.beginFileOperation(false));
         assertThrows(IllegalStateException.class, () -> workspace.close(first));
         assertSame(second, workspace.getActiveDocument());
-        first.finishFileOperation();
+        operation.close();
         workspace.close(first);
         assertFalse(workspace.contains(first));
     }
