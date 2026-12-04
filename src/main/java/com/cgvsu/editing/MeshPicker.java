@@ -192,17 +192,30 @@ public final class MeshPicker {
             Point start = unproject(x, y, -1), next = unproject(x, y, 0);
             if (start == null || next == null) return null;
             Point direction = next.minus(start);
-            double nearest = Double.POSITIVE_INFINITY;
-            Hit best = null;
-            for (var triangle : triangles) {
-                double t = intersection(start, direction, triangle);
-                if (t < 0 || t >= nearest) continue;
-                if (!inDepth(project(start.plus(direction.scale(t))))) continue;
-                nearest = t;
-                best = Hit.face(triangle.face());
-            }
-            return best;
+            FaceHit hit = nearestFace(this, surfaces, start, direction, null);
+            return hit == null ? null : Hit.face(hit.face());
         }
+    }
+
+    private record FaceHit(double distance, int face) {
+    }
+
+    private FaceHit nearestFace(Frame frame, Node node, Point origin, Point direction, FaceHit best) {
+        double limit = best == null ? Double.POSITIVE_INFINITY : best.distance();
+        if (node == null || !intersectsBounds(node, origin, direction, limit)) return best;
+        if (node.left != null) {
+            best = nearestFace(frame, node.left, origin, direction, best);
+            return nearestFace(frame, node.right, origin, direction, best);
+        }
+        for (var triangle : node.leaf) {
+            double distance = intersection(origin, direction, triangle);
+            if (distance < 0 || !Double.isFinite(distance)
+                    || !frame.inDepth(frame.project(origin.plus(direction.scale(distance))))) continue;
+            FaceHit candidate = new FaceHit(distance, triangle.face());
+            if (best == null || candidate.distance() < best.distance()
+                    || candidate.distance() == best.distance() && candidate.face() < best.face()) best = candidate;
+        }
+        return best;
     }
 
     private double intersection(Point origin, Point direction, MeshTriangles.Triangle triangle) {

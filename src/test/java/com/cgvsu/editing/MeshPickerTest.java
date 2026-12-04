@@ -41,6 +41,22 @@ class MeshPickerTest {
     }
 
     @Test
+    void facePickingUsesBoundingHierarchyAcrossLargeOverlappingMeshes() {
+        var vertices = new java.util.ArrayList<Vector3f>();
+        var faces = new java.util.ArrayList<Polygon>();
+        for (int face = 0; face < 12; face++) {
+            float z = -.8f + face * .1f;
+            int first = vertices.size();
+            vertices.add(new Vector3f(-.5f, -.5f, z));
+            vertices.add(new Vector3f(.5f, -.5f, z));
+            vertices.add(new Vector3f(0, .5f, z));
+            faces.add(new Polygon(List.of(first, first + 1, first + 2)));
+        }
+        var frame = new MeshPicker(new Model(vertices, List.of(), List.of(), faces)).frame(identity(), 201, 201);
+        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 100, false));
+    }
+
+    @Test
     void hiddenVertexAndEdgeRequireXrayAndNearestFaceWinsWithoutZbuffer() {
         Model model = triangle();
         model.addVertex(new Vector3f(0, 0, .5f));

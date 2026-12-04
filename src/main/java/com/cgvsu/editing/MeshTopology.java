@@ -44,10 +44,10 @@ public final class MeshTopology {
      * UVs/normals and unused vertices are deliberately not garbage-collected.
      */
     public static void delete(Model model, Set<Integer> vertices, Set<Edge> edges, Set<Integer> faces) {
+        if (vertices.isEmpty() && edges.isEmpty() && faces.isEmpty()) return;
         for (int index : vertices) Objects.checkIndex(index, model.getVertexCount());
         for (int index : faces) Objects.checkIndex(index, model.getPolygonCount());
-        if (!edges(model).containsAll(edges)) throw new IllegalArgumentException("Unknown edge.");
-        if (vertices.isEmpty() && edges.isEmpty() && faces.isEmpty()) return;
+        if (!edges.isEmpty() && !edges(model).containsAll(edges)) throw new IllegalArgumentException("Unknown edge.");
         var oldVertices = model.getVertices();
         var remaining = new ArrayList<com.cgvsu.math.Vector3f>();
         int[] mapping = new int[oldVertices.size()];
