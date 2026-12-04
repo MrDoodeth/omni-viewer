@@ -37,6 +37,10 @@ final class SceneViewport {
     }
 
     void invalidate() {
+        renderState.invalidate();
+    }
+
+    void retryPreview() {
         paused.remove(workspace.getActiveDocument());
         renderState.invalidate();
     }

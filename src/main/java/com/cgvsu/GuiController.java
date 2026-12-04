@@ -147,7 +147,7 @@ public class GuiController {
 
     @FXML
     private void onRetryPreview() {
-        sceneViewport.invalidate();
+        sceneViewport.retryPreview();
         sceneViewport.render();
         updateRenderFailureOverlay();
     }

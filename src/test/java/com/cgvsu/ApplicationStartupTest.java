@@ -668,6 +668,9 @@ class ApplicationStartupTest {
                 assertEquals(1, failures.get());
                 viewport.invalidate();
                 viewport.render();
+                assertEquals(1, failures.get());
+                viewport.retryPreview();
+                viewport.render();
                 assertEquals(2, failures.get());
             } finally {
                 viewport.dispose();
