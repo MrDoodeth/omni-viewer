@@ -3,7 +3,6 @@ package com.cgvsu;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
-import javafx.concurrent.Task;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
@@ -186,7 +185,7 @@ public class GuiController {
         if (file != null) loadModel(document, file.toPath());
     }
 
-    Task<Model> loadModel(SceneDocument document, Path file) {
+    SceneFileOperations.OperationTask<Model> loadModel(SceneDocument document, Path file) {
         return fileOperations.load(document, file);
     }
 
@@ -214,7 +213,7 @@ public class GuiController {
         saveModel(document, destination.toPath());
     }
 
-    Task<Path> saveModel(SceneDocument document, Path file) {
+    SceneFileOperations.OperationTask<Path> saveModel(SceneDocument document, Path file) {
         return fileOperations.save(document, file);
     }
 

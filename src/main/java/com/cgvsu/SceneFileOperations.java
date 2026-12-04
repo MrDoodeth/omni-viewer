@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -22,6 +23,24 @@ import java.util.function.Function;
  * Coordinates asynchronous file operations; callbacks run on the JavaFX application thread.
  */
 final class SceneFileOperations {
+    static final class OperationTask<T> extends Task<T> {
+        private final Callable<T> operation;
+        private final CompletableFuture<Void> completion = new CompletableFuture<>();
+
+        private OperationTask(Callable<T> operation) {
+            this.operation = operation;
+        }
+
+        @Override
+        protected T call() throws Exception {
+            return operation.call();
+        }
+
+        CompletableFuture<Void> completion() {
+            return completion;
+        }
+    }
+
     @FunctionalInterface
     interface ErrorHandler {
         void accept(String title, SceneDocument scene, Path path, Throwable error);
@@ -43,12 +62,12 @@ final class SceneFileOperations {
         this.errorHandler = errorHandler;
     }
 
-    Task<Model> load(SceneDocument scene, Path file) {
+    OperationTask<Model> load(SceneDocument scene, Path file) {
         return run(scene, false, "Cannot load model", file, operation -> () -> ObjReader.readFile(file),
                 (operation, model) -> scene.installModel(operation, model, file, (float) aspectRatio.getAsDouble()));
     }
 
-    Task<Path> save(SceneDocument scene, Path file) {
+    OperationTask<Path> save(SceneDocument scene, Path file) {
         return run(scene, true, "Cannot save model", file,
                 operation -> () -> {
                     ObjWriter.writeFile(file, operation.getModelToSave());
@@ -56,14 +75,15 @@ final class SceneFileOperations {
                 }, (operation, savedPath) -> scene.setModelPath(operation, savedPath));
     }
 
-    <T> Task<T> run(SceneDocument scene, boolean saving, String title, Path file,
-                    Function<SceneDocument.FileOperation, Callable<T>> operationFactory,
-                    BiConsumer<SceneDocument.FileOperation, T> onSuccess) {
+    <T> OperationTask<T> run(SceneDocument scene, boolean saving, String title, Path file,
+                             Function<SceneDocument.FileOperation, Callable<T>> operationFactory,
+                             BiConsumer<SceneDocument.FileOperation, T> onSuccess) {
         if (disposed || closing || !workspace.contains(scene))
             throw new IllegalStateException("Scene is no longer available for file operations.");
         SceneDocument.FileOperation operation = scene.beginFileOperation(saving);
         active.add(scene);
         AtomicReference<Throwable> workerFailure = new AtomicReference<>();
+        AtomicReference<Throwable> operationFailure = new AtomicReference<>();
         Callable<T> operationCall;
         try {
             operationCall = operationFactory.apply(operation);
@@ -73,21 +93,19 @@ final class SceneFileOperations {
             stateChanged.run();
             throw failure;
         }
-        Task<T> task = new Task<>() {
-            @Override
-            protected T call() throws Exception {
-                try {
-                    return operationCall.call();
-                } catch (Exception | Error failure) {
-                    workerFailure.set(failure);
-                    throw failure;
-                }
+        OperationTask<T> task = new OperationTask<>(() -> {
+            try {
+                return operationCall.call();
+            } catch (Exception | Error failure) {
+                workerFailure.set(failure);
+                throw failure;
             }
-        };
+        });
         task.setOnSucceeded(event -> {
             try {
                 if (!disposed && workspace.contains(scene)) onSuccess.accept(operation, task.getValue());
             } catch (RuntimeException exception) {
+                operationFailure.set(exception);
                 cancelPendingClose();
                 ErrorReport.rethrowFatal(exception);
                 errorHandler.accept(title, scene, file, exception);
@@ -96,8 +114,11 @@ final class SceneFileOperations {
         task.setOnFailed(event -> {
             if (!disposed) {
                 cancelPendingClose();
+                operationFailure.set(task.getException());
                 ErrorReport.rethrowFatal(task.getException());
                 errorHandler.accept(title, scene, file, task.getException());
+            } else {
+                operationFailure.set(task.getException());
             }
         });
         try {
@@ -112,12 +133,13 @@ final class SceneFileOperations {
                             // Task cancellation suppresses its failure event, not necessarily the actual I/O error.
                             Throwable failure = workerFailure.get();
                             if (!disposed && task.isCancelled() && failure != null && !(failure instanceof InterruptedException)) {
+                                operationFailure.compareAndSet(null, failure);
                                 cancelPendingClose();
                                 ErrorReport.rethrowFatal(failure);
                                 errorHandler.accept(title, scene, file, failure);
                             }
                         } finally {
-                            finish(scene, operation, title, file);
+                            finish(scene, operation, title, file, operationFailure, task);
                         }
                     });
                 }
@@ -142,13 +164,14 @@ final class SceneFileOperations {
         return task;
     }
 
-    <T> Task<T> run(SceneDocument scene, boolean saving, String title, Path file,
-                    Callable<T> operation, Consumer<T> onSuccess) {
+    <T> OperationTask<T> run(SceneDocument scene, boolean saving, String title, Path file,
+                             Callable<T> operation, Consumer<T> onSuccess) {
         return run(scene, saving, title, file, ignored -> operation,
                 (ignored, result) -> onSuccess.accept(result));
     }
 
-    private void finish(SceneDocument scene, SceneDocument.FileOperation operation, String title, Path file) {
+    private void finish(SceneDocument scene, SceneDocument.FileOperation operation, String title, Path file,
+                        AtomicReference<Throwable> operationFailure, OperationTask<?> task) {
         RuntimeException failure = null;
         try {
             operation.close();
@@ -157,20 +180,31 @@ final class SceneFileOperations {
         } finally {
             active.remove(scene);
         }
-        if (disposed) return;
         try {
-            stateChanged.run();
-        } catch (RuntimeException refreshFailure) {
-            if (failure == null) failure = refreshFailure;
-            else if (failure != refreshFailure) failure.addSuppressed(refreshFailure);
-        }
-        if (failure != null) {
-            cancelPendingClose();
-            errorHandler.accept(title, scene, file, failure);
-        } else if (closing && active.isEmpty()) {
-            Runnable close = closeWhenFinished;
-            cancelPendingClose();
-            close.run();
+            if (!disposed) {
+                try {
+                    stateChanged.run();
+                } catch (RuntimeException refreshFailure) {
+                    if (failure == null) failure = refreshFailure;
+                    else if (failure != refreshFailure) failure.addSuppressed(refreshFailure);
+                }
+                if (failure != null) {
+                    cancelPendingClose();
+                    errorHandler.accept(title, scene, file, failure);
+                } else if (closing && active.isEmpty()) {
+                    Runnable close = closeWhenFinished;
+                    cancelPendingClose();
+                    close.run();
+                }
+            }
+        } catch (RuntimeException completionFailure) {
+            if (failure == null) failure = completionFailure;
+            else if (failure != completionFailure) failure.addSuppressed(completionFailure);
+        } finally {
+            if (failure != null) operationFailure.compareAndSet(null, failure);
+            Throwable resultFailure = operationFailure.get();
+            if (resultFailure == null) task.completion.complete(null);
+            else task.completion.completeExceptionally(resultFailure);
         }
     }
 

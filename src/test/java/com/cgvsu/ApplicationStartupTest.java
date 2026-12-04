@@ -270,7 +270,7 @@ class ApplicationStartupTest {
         },
                 (title, doc, file, error) -> closed.completeExceptionally(error));
         try {
-            Task<Void> task = onFx(() -> operations.run(scene, true, "save", Path.of("out.obj"), () -> {
+            SceneFileOperations.OperationTask<Void> task = onFx(() -> operations.run(scene, true, "save", Path.of("out.obj"), () -> {
                 entered.countDown();
                 // Simulate I/O that cannot be interrupted by Task.cancel().
                 boolean done = false;
@@ -295,6 +295,7 @@ class ApplicationStartupTest {
             });
             release.countDown();
             closed.get(10, TimeUnit.SECONDS);
+            task.completion().get(10, TimeUnit.SECONDS);
             onFx(() -> {
                 assertFalse(scene.isBusy());
                 scene.getModel().setVertex(0, new com.cgvsu.math.Vector3f(4, 0, 0));
@@ -311,6 +312,7 @@ class ApplicationStartupTest {
         CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
         CompletableFuture<Throwable> failure = new CompletableFuture<>();
         CompletableFuture<Void> finished = new CompletableFuture<>();
+        CompletableFuture<SceneFileOperations.OperationTask<Object>> operationTask = new CompletableFuture<>();
         AtomicBoolean closed = new AtomicBoolean();
         var workspace = new com.cgvsu.scene.SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
@@ -321,11 +323,12 @@ class ApplicationStartupTest {
                 (title, scene, file, error) -> failure.complete(error));
         try {
             onFx(() -> {
-                operations.run(first, false, "load", Path.of("bad.obj"), () -> {
+                SceneFileOperations.OperationTask<Object> task = operations.run(first, false, "load", Path.of("bad.obj"), () -> {
                     entered.countDown();
                     release.await(10, TimeUnit.SECONDS);
                     throw new IOException("test failure");
                 }, result -> fail("Failure must not install a model"));
+                operationTask.complete(task);
                 return null;
             });
             assertTrue(entered.await(10, TimeUnit.SECONDS));
@@ -338,6 +341,8 @@ class ApplicationStartupTest {
             release.countDown();
             assertInstanceOf(IOException.class, failure.get(10, TimeUnit.SECONDS));
             finished.get(10, TimeUnit.SECONDS);
+            assertThrows(java.util.concurrent.ExecutionException.class,
+                    () -> operationTask.get(10, TimeUnit.SECONDS).completion().get(10, TimeUnit.SECONDS));
             onFx(() -> {
                 assertFalse(closed.get());
                 assertFalse(operations.isClosing());
