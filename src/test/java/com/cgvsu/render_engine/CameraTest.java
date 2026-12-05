@@ -12,9 +12,9 @@ class CameraTest {
     }
 
     @Test void mapsViewportCornersAndCenter() {
-        var topLeft = GraphicConveyor.vertexToPoint(new Vector3f(-1, 1, 0), 101, 51);
-        var bottomRight = GraphicConveyor.vertexToPoint(new Vector3f(1, -1, 0), 101, 51);
-        var center = GraphicConveyor.vertexToPoint(new Vector3f(0, 0, 0), 101, 51);
+        var topLeft = GraphicConveyor.vertexToPoint2(new Vector3f(-1, 1, 0), 101, 51);
+        var bottomRight = GraphicConveyor.vertexToPoint2(new Vector3f(1, -1, 0), 101, 51);
+        var center = GraphicConveyor.vertexToPoint2(new Vector3f(0, 0, 0), 101, 51);
         assertEquals(0, topLeft.x); assertEquals(0, topLeft.y);
         assertEquals(100, bottomRight.x); assertEquals(50, bottomRight.y);
         assertEquals(50, center.x); assertEquals(25, center.y);

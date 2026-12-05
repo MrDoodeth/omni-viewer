@@ -60,7 +60,13 @@ public class GraphicConveyor {
         return new Vector3f(x / w, y / w, z / w);
     }
 
-    public static Point2f vertexToPoint(final Vector3f vertex, final int width, final int height) {
+    public static Point3f vertexToPoint3(final Vector3f vertex, final int width, final int height) {
+        return new Point3f((vertex.x + 1) * (width - 1) / 2.0F, (1 - vertex.y) * (height - 1) / 2.0F, vertex.z);
+    }
+    public static Point2f vertexToPoint2(final Vector3f vertex, final int width, final int height){
         return new Point2f((vertex.x + 1) * (width - 1) / 2.0F, (1 - vertex.y) * (height - 1) / 2.0F);
+    }
+    public static Point2f Point3ToPoint2(final Vector3f point){
+        return new Point2f(point.x, point.y);
     }
 }

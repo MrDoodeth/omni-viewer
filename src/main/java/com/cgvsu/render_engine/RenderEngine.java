@@ -1,58 +1,84 @@
 package com.cgvsu.render_engine;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.model.Polygon;
+import com.cgvsu.model.TriangulatedModel;
+import com.cgvsu.render_engine.raster_tri.Raster;
 import javafx.scene.canvas.GraphicsContext;
 import javax.vecmath.*;
 import com.cgvsu.model.Model;
+import javafx.scene.paint.Color;
+
 import static com.cgvsu.render_engine.GraphicConveyor.*;
 
 public class RenderEngine {
-
+    private static final Raster raster = new Raster();
+    private static final Color BLUE = Color.BLUE;
     public static void render(
             final GraphicsContext graphicsContext,
             final Camera camera,
-            final Model mesh,
+            Model mesh,
             final int width,
             final int height)
     {
+        float[][] z_buffer = new float[width][height];
+        for(int z = 0; z < width; z++){
+            for(int x = 0; x < height; x++){
+                z_buffer[z][x]=10;
+            }
+        }
         Matrix4f modelMatrix = rotateScaleTranslate();
         Matrix4f viewMatrix = camera.getViewMatrix();
         Matrix4f projectionMatrix = camera.getProjectionMatrix();
 
-        Matrix4f modelViewProjectionMatrix = new Matrix4f(modelMatrix);
+        Matrix4f modelViewProjectionMatrix = modelMatrix;
         modelViewProjectionMatrix.mul(viewMatrix);
         modelViewProjectionMatrix.mul(projectionMatrix);
-
         final int nPolygons = mesh.polygons.size();
+
         for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
             final int nVerticesInPolygon = mesh.polygons.get(polygonInd).getVertexIndices().size();
 
-            ArrayList<Point2f> resultPoints = new ArrayList<>();
+            ArrayList<Point3f> resultPoints = new ArrayList<>();
             for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
                 Vector3f vertex = mesh.vertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd));
 
                 javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
-
-                Point2f resultPoint = vertexToPoint(multiplyMatrix4ByVector3(modelViewProjectionMatrix, vertexVecmath), width, height);
+                javax.vecmath.Vector3f vecNew = multiplyMatrix4ByVector3(modelViewProjectionMatrix, vertexVecmath);
+                //System.out.println(vecNew.z);
+                Point3f resultPoint = vertexToPoint3(vecNew, width, height);
                 resultPoints.add(resultPoint);
             }
-
-            for (int vertexInPolygonInd = 1; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                graphicsContext.strokeLine(
-                        resultPoints.get(vertexInPolygonInd - 1).x,
-                        resultPoints.get(vertexInPolygonInd - 1).y,
-                        resultPoints.get(vertexInPolygonInd).x,
-                        resultPoints.get(vertexInPolygonInd).y);
+            if(polyInView(resultPoints)){
+                raster.drawTriangle(graphicsContext.getPixelWriter(), z_buffer, resultPoints.get(0),
+                        resultPoints.get(1), resultPoints.get(2), BLUE, Color.RED,Color.GREEN);
             }
 
-            if (nVerticesInPolygon > 0)
-                graphicsContext.strokeLine(
-                        resultPoints.get(nVerticesInPolygon - 1).x,
-                        resultPoints.get(nVerticesInPolygon - 1).y,
-                        resultPoints.get(0).x,
-                        resultPoints.get(0).y);
+//            for (int vertexInPolygonInd = 1; vertexInPolygonInd < resultPoints.size(); ++vertexInPolygonInd) {
+//                graphicsContext.strokeLine(
+//                        resultPoints.get(vertexInPolygonInd - 1).x,
+//                        resultPoints.get(vertexInPolygonInd - 1).y,
+//                        resultPoints.get(vertexInPolygonInd).x,
+//                        resultPoints.get(vertexInPolygonInd).y);
+//            }
+//
+//            if (nVerticesInPolygon > 0)
+//                graphicsContext.strokeLine(
+//                        resultPoints.get(nVerticesInPolygon - 1).x,
+//                        resultPoints.get(nVerticesInPolygon - 1).y,
+//                        resultPoints.get(0).x,
+//                        resultPoints.get(0).y);
         }
+    }
+    private static boolean polyInView(List<Point3f> point3fs){
+        for(Point3f point3f : point3fs){
+            if(point3f.z<1&&point3f.z>-1){
+                return true;
+            }
+        }
+        return false;
     }
 }

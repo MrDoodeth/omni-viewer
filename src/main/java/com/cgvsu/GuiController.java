@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.File;
 import javax.vecmath.Vector3f;
 
+import com.cgvsu.model.TriangulatedModel;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objreader.ObjReaderException;
@@ -36,7 +37,7 @@ public class GuiController {
     private final Camera camera = new Camera(
             new Vector3f(0, 0, 100),
             new Vector3f(0, 0, 0),
-            1.0F, 1, 0.01F, 100000);
+            1.0F, 1, 1F, 100000);
 
     private Timeline timeline;
 
@@ -81,6 +82,7 @@ public class GuiController {
             Model loaded = ObjReader.read(fileContent);
             frameModel(loaded);
             mesh = loaded;
+            mesh = new TriangulatedModel(mesh);
         } catch (IOException | ObjReaderException exception) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.initOwner(canvas.getScene().getWindow());
