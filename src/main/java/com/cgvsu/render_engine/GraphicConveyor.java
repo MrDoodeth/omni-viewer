@@ -69,4 +69,10 @@ public class GraphicConveyor {
     public static Point2f Point3ToPoint2(final Vector3f point){
         return new Point2f(point.x, point.y);
     }
+    public static Point2f vertex2ToPoint2(final com.cgvsu.math.Vector2f vertex){
+        if(vertex==null){
+            return null;
+        }
+        return new Point2f(vertex.x, vertex.y);
+    }
 }

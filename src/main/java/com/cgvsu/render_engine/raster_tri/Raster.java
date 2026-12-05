@@ -1,5 +1,7 @@
 package com.cgvsu.render_engine.raster_tri;
 
+import com.cgvsu.render_engine.PolyData;
+import com.cgvsu.render_engine.Texture;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -134,7 +136,15 @@ public class Raster {
         pw.setColor(steep ? y : x, steep ? x : y, color);
     }
 
-    public void drawTriangle(PixelWriter pw, float[][] z_buffer, Point3f a1, Point3f b1, Point3f c1, Color col1, Color col2, Color col3) {
+    public void drawTriangle(PixelWriter pw, float[][] z_buffer, PolyData polyData) {
+        Point3f a1 = polyData.getPoints().get(0);
+        Point3f b1 = polyData.getPoints().get(1);
+        Point3f c1 = polyData.getPoints().get(2);
+
+        Color col1 = polyData.getColors().get(0);
+        Color col2 = polyData.getColors().get(1);
+        Color col3 = polyData.getColors().get(2);
+
         Point a = new Point((int)a1.x,(int) a1.y, a1.z, col1);
         Point b = new Point((int)b1.x,(int) b1.y, b1.z, col2);
         Point c = new Point((int)c1.x,(int) c1.y, c1.z, col3);
@@ -151,11 +161,11 @@ public class Raster {
         double t = (double) (b.y() - a.y()) / (c.y() - a.y());
         Point d = new Point((int) Math.round(linearInterpolate(a.x(), c.x(), t)), b.y(), (float) linearInterpolate(a.z(), c.z(), t),
                 colorInterpolate(a.color(), c.color(), t));
-        drawSimpleTriangle(pw, a, b, d, z_buffer);
-        drawSimpleTriangle(pw, b, c, d, z_buffer);
+        drawSimpleTriangle(pw, a, b, d, z_buffer, polyData);
+        drawSimpleTriangle(pw, b, c, d, z_buffer, polyData);
     }
 
-    private void drawSimpleTriangle(PixelWriter pw, Point a, Point b, Point c, float[][] z_buffer) {
+    private void drawSimpleTriangle(PixelWriter pw, Point a, Point b, Point c, float[][] z_buffer, PolyData polyData) {
         double p = 0;
         double t;
         for (int y = a.y() + 1; y <= b.y(); y++) {
@@ -174,9 +184,17 @@ public class Raster {
                     continue;
                 }
                 if(z_buffer[x][y]>z){
-                    pw.setColor(x, y,
-                            colorBaryInterpolate(a.color(), b.color(), c.color(), bc));
-                    z_buffer[x][y]=z;
+                    if(polyData.getPointsTextures()!=null){
+                        Texture texture = polyData.getTexture();
+                        List<Point2f> lst = polyData.getPointsTextures();
+                        Point2f point2f = interpolatePoints2(lst.get(0), lst.get(1), lst.get(2), bc);
+                        int pixel = texture.getPixel((int) point2f.x, (int) point2f.y);
+                        pw.setColor(x,y,Texture.getColor(pixel));
+                    } else {
+                        pw.setColor(x, y,
+                                colorBaryInterpolate(a.color(), b.color(), c.color(), bc));
+                        z_buffer[x][y] = z;
+                    }
                 }
 
 
@@ -185,6 +203,11 @@ public class Raster {
     }
     private float interpolate(BarycentricCoords bc, float a1, float a2, float a3){
         return (float) (bc.alpha()*a1+bc.beta()*a2+bc.gamma()*a3);
+    }
+    private Point2f interpolatePoints2(Point2f a, Point2f b, Point2f c, BarycentricCoords bc){
+        int x = (int) (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
+        int y = (int) (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
+        return new Point2f(x, y);
     }
     private OptionalInt parse(TextField field) {
         try {
