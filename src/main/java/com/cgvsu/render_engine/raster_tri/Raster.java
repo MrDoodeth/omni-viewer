@@ -87,9 +87,9 @@ public class Raster {
         p2 = readPoint(x2field, y2field, colorPicker2, p2);
         p3 = readPoint(x3field, y3field, colorPicker3, p3);
         PixelWriter pw = graphics.getPixelWriter();
-        drawLine(pw, p1, p2);
-        drawLine(pw, p2, p3);
-        drawLine(pw, p3, p1);
+//        drawLine(pw, p1, p2);
+//        drawLine(pw, p2, p3);
+//        drawLine(pw, p3, p1);
         //drawTriangle(pw, p1, p2, p3);
     }
 
@@ -102,7 +102,7 @@ public class Raster {
         );
     }
 
-    private void drawLine(PixelWriter pw, Point start, Point end) {
+    private void drawLine(PixelWriter pw, Point start, Point end, float[][] z_buffer) {
         boolean steep = Math.abs(end.y() - start.y()) > Math.abs(end.x() - start.x());
         if (steep) {
             start = start.transposed();
@@ -117,20 +117,31 @@ public class Raster {
         int dy = end.y() - start.y();
         double grad = (double) dy / dx;
 
-        plot(pw, steep, start.x(), start.y(), start.color());
-        plot(pw, steep, end.x(), end.y(), end.color());
         double intersectY = start.y() + grad;
 
         double alpha = 0;
         double da = 1.0 / dx;
-        for (int x = start.x() + 1; x < end.x(); x++) {
+        for (int x = start.x(); x <= end.x(); x++) {
             alpha += da;
             int y = (int) Math.floor(intersectY);
             double f = intersectY - y;
-            Color color = colorInterpolate(start.color(), end.color(), alpha);
-            plot(pw, steep, x, y, withOpacity(color, 1 - f));
-            plot(pw, steep, x, y + 1, withOpacity(color, f));
+            //Color color = colorInterpolate(start.color(), end.color(), alpha);
+            Color color = Color.BLACK;
+            float z = (float) linearInterpolate(start.z(), end.z(), alpha);
             intersectY += grad;
+            int x1 = x, y1 = y;
+            if(steep){
+                int t = x1; x1 = y1; y1 = t;
+            }
+            if(x>=z_buffer.length||y>=z_buffer[0].length||x<0||y<0||z<-1||z>1){
+                continue;
+            }
+            if(z_buffer[x1][y1]>=z){
+                plot(pw, false, x1, y1, color);
+                plot(pw, false, x1, y1 + 1, color);
+                z_buffer[x1][y1] = z;
+            }
+
         }
     }
 
@@ -190,6 +201,10 @@ public class Raster {
         polyData2.swapPoint(dPoint, dTexture, dNormal, dColor, 0);
         polyData2.swapOrder(0,2);
         polyData2.swapOrder(0,1);
+
+        drawLine(pw, a,b, z_buffer);
+        drawLine(pw, b,c, z_buffer);
+        drawLine(pw, c,a, z_buffer);
 
         drawSimpleTriangle(pw, a, b, d, z_buffer, polyData1, sun);
         drawSimpleTriangle(pw, b, c, d, z_buffer, polyData2, sun);

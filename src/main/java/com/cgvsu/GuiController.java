@@ -102,9 +102,9 @@ public class GuiController {
             mesh = new TriangulatedModel(mesh);
             mesh.normals = calculateVertexNormals(mesh);
 
-            Camera camera1 = camera.placeCameraAtPos(new Vector3f(100, 100, 100)); //purely to prove a point
-            camera = camera1;
-            cameras.add(camera1);
+//            Camera camera1 = camera.placeCameraAtPos(new Vector3f(100, 100, 100)); //purely to prove a point
+//            camera = camera1;
+//            cameras.add(camera1);
 
         } catch (IOException | ObjReaderException exception) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
