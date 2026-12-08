@@ -14,6 +14,8 @@ import javafx.util.Duration;
 import java.nio.file.Files;
 import java.io.IOException;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import javax.vecmath.Vector3f;
 
 import com.cgvsu.model.TriangulatedModel;
@@ -36,12 +38,14 @@ public class GuiController {
 
     private Model mesh;
 
-    private final Camera camera = new Camera(
+    private Camera camera = new Camera(
             new Vector3f(0, 0, 100),
             new Vector3f(0, 0, 0),
             1.0F, 1, 1F, 100000);
 
     private Timeline timeline;
+    private List<TriangulatedModel> meshes = new ArrayList<>();
+    private List<Camera> cameras = new ArrayList<>(List.of(camera));
 
     @FXML
     private void initialize() {
@@ -60,7 +64,18 @@ public class GuiController {
             camera.setAspectRatio((float) (width / height));
 
             if (mesh != null) {
-                RenderEngine.render(canvas.getGraphicsContext2D(), camera, (TriangulatedModel) mesh, (int) width, (int) height);
+                List<TriangulatedModel> meshes = new ArrayList<>(List.of((TriangulatedModel) mesh));
+                for (Camera c : cameras) {
+                    try {
+                        if(c!=camera){
+                            meshes.add(c.getCameraModel());
+                        }
+
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                RenderEngine.render(canvas.getGraphicsContext2D(), camera, meshes, (int) width, (int) height);
             }
         });
 
@@ -86,6 +101,10 @@ public class GuiController {
             mesh = loaded;
             mesh = new TriangulatedModel(mesh);
             mesh.normals = calculateVertexNormals(mesh);
+
+            Camera camera1 = camera.placeCameraAtPos(new Vector3f(100, 100, 100)); //purely to prove a point
+            camera = camera1;
+            cameras.add(camera1);
 
         } catch (IOException | ObjReaderException exception) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -141,5 +160,8 @@ public class GuiController {
     @FXML
     public void handleCameraDown(ActionEvent actionEvent) {
         camera.movePosition(new Vector3f(0, -TRANSLATION, 0));
+    }
+    private void deleteCamera(Camera camera) {
+        cameras.removeIf(c -> c == camera);
     }
 }

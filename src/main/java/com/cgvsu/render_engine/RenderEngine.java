@@ -21,7 +21,7 @@ public class RenderEngine {
     public static void render(
             final GraphicsContext graphicsContext,
             final Camera camera,
-            TriangulatedModel mesh,
+            List<TriangulatedModel> meshes,
             final int width,
             final int height)
     {
@@ -32,44 +32,49 @@ public class RenderEngine {
                 z_buffer[z][x]=10;
             }
         }
-        Matrix4f modelMatrix = rotateScaleTranslate();
-        Matrix4f viewMatrix = camera.getViewMatrix();
-        Matrix4f projectionMatrix = camera.getProjectionMatrix();
+        for(TriangulatedModel mesh : meshes){
 
-        Matrix4f modelViewProjectionMatrix = modelMatrix;
-        modelViewProjectionMatrix.mul(viewMatrix);
-        modelViewProjectionMatrix.mul(projectionMatrix);
-        final int nPolygons = mesh.polygons.size();
+            Matrix4f modelMatrix = rotateScaleTranslate();
+            Matrix4f viewMatrix = camera.getViewMatrix();
+            Matrix4f projectionMatrix = camera.getProjectionMatrix();
 
-        for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
-            final int nVerticesInPolygon = mesh.polygons.get(polygonInd).getVertexIndices().size();
+            Matrix4f modelViewProjectionMatrix = modelMatrix;
+            modelViewProjectionMatrix.mul(viewMatrix);
+            modelViewProjectionMatrix.mul(projectionMatrix);
 
-            ArrayList<Point3f> resultPoints = new ArrayList<>();
-            ArrayList<Point2f> resultPointsTextures = new ArrayList<>();
-            for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                Vector3f vertex = mesh.vertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd));
-                Point2f vertexTexture = null;
-                if (mesh.textureVertices.isEmpty()){
-                    vertexTexture = defTexturePoints.get(vertexInPolygonInd);
-                } else{
-                    vertexTexture = vertex2ToPoint2(mesh.textureVertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd)));
+            final int nPolygons = mesh.polygons.size();
+
+            for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
+                final int nVerticesInPolygon = mesh.polygons.get(polygonInd).getVertexIndices().size();
+
+                ArrayList<Point3f> resultPoints = new ArrayList<>();
+                ArrayList<Point2f> resultPointsTextures = new ArrayList<>();
+                for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
+                    Vector3f vertex = mesh.vertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd));
+                    Point2f vertexTexture = null;
+                    if (mesh.textureVertices.isEmpty()){
+                        vertexTexture = defTexturePoints.get(vertexInPolygonInd);
+                    } else{
+                        vertexTexture = vertex2ToPoint2(mesh.textureVertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd)));
+                    }
+                    resultPointsTextures.add(vertexTexture);
+                    javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
+                    javax.vecmath.Vector3f vecNew = multiplyMatrix4ByVector3(modelViewProjectionMatrix, vertexVecmath);
+                    //System.out.println(vecNew.z);
+                    Point3f resultPoint = vertexToPoint3(vecNew, width, height);
+                    resultPoints.add(resultPoint);
                 }
-                resultPointsTextures.add(vertexTexture);
-                javax.vecmath.Vector3f vertexVecmath = new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z);
-                javax.vecmath.Vector3f vecNew = multiplyMatrix4ByVector3(modelViewProjectionMatrix, vertexVecmath);
-                //System.out.println(vecNew.z);
-                Point3f resultPoint = vertexToPoint3(vecNew, width, height);
-                resultPoints.add(resultPoint);
-            }
 
-            PolyData polyData = new PolyData(resultPoints);
-            polyData.setColors(new ArrayList<>(List.of(BLUE, Color.RED, Color.GREEN)));
-            polyData.setPointsTextures(resultPointsTextures);
-            polyData.setTexture(defTexture);
-            polyData.setNormals(mesh.getNormalsOfPolygon(polygonInd));
-            if(polyInView(resultPoints)){
-                raster.drawTriangle(graphicsContext.getPixelWriter(), z_buffer, polyData, sun);
-            }
+                PolyData polyData = new PolyData(resultPoints);
+                polyData.setColors(new ArrayList<>(List.of(BLUE, Color.RED, Color.GREEN)));
+                polyData.setPointsTextures(resultPointsTextures);
+                polyData.setTexture(defTexture);
+                polyData.setNormals(mesh.getNormalsOfPolygon(polygonInd));
+                if(polyInView(resultPoints)){
+                    raster.drawTriangle(graphicsContext.getPixelWriter(), z_buffer, polyData, sun);
+                }
+        }
+
 
 //            for (int vertexInPolygonInd = 1; vertexInPolygonInd < resultPoints.size(); ++vertexInPolygonInd) {
 //                graphicsContext.strokeLine(

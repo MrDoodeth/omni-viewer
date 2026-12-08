@@ -68,7 +68,7 @@ public class Texture {
     public static int blue (int argb) { return  argb         & 0xFF; }
 
     public static Color getColor(int argb){
-        return Color.rgb( red(argb), green(argb), blue(argb));
+        return Color.rgb(red(argb), green(argb), blue(argb));
     }
 }
 
