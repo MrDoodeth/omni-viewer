@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.model.TriangulatedModel;
 import com.cgvsu.render_engine.raster_tri.Raster;
 import javafx.scene.canvas.GraphicsContext;
 import javax.vecmath.*;
@@ -15,15 +16,16 @@ import static com.cgvsu.render_engine.GraphicConveyor.*;
 public class RenderEngine {
     private static final Raster raster = new Raster();
     private static final Color BLUE = Color.BLUE;
-    private static final List<Point2f> defTexturePoints = List.of(new Point2f(0,0), new Point2f(0,100-1), new Point2f(100-1,0));
-    private static final Texture defTexture = new Texture("/assets/def_texture.png");
+    private static final List<Point2f> defTexturePoints = new ArrayList<>(List.of(new Point2f(0,0), new Point2f(0,100-1), new Point2f(100-1,0)));
+    private static final Texture defTexture = new Texture("/assets/def_texture_1.png");
     public static void render(
             final GraphicsContext graphicsContext,
             final Camera camera,
-            Model mesh,
+            TriangulatedModel mesh,
             final int width,
             final int height)
     {
+        Vector3f sun = new Vector3f(0,10000,10000);
         float[][] z_buffer = new float[width][height];
         for(int z = 0; z < width; z++){
             for(int x = 0; x < height; x++){
@@ -61,11 +63,12 @@ public class RenderEngine {
             }
 
             PolyData polyData = new PolyData(resultPoints);
-            polyData.setColors(List.of(BLUE, Color.RED, Color.GREEN));
+            polyData.setColors(new ArrayList<>(List.of(BLUE, Color.RED, Color.GREEN)));
             polyData.setPointsTextures(resultPointsTextures);
             polyData.setTexture(defTexture);
+            polyData.setNormals(mesh.getNormalsOfPolygon(polygonInd));
             if(polyInView(resultPoints)){
-                raster.drawTriangle(graphicsContext.getPixelWriter(), z_buffer, polyData);
+                raster.drawTriangle(graphicsContext.getPixelWriter(), z_buffer, polyData, sun);
             }
 
 //            for (int vertexInPolygonInd = 1; vertexInPolygonInd < resultPoints.size(); ++vertexInPolygonInd) {

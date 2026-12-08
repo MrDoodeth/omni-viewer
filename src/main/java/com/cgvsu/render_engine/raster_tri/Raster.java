@@ -14,7 +14,8 @@ import javafx.scene.paint.Paint;
 
 import javax.vecmath.Point2f;
 import javax.vecmath.Point3f;
-import java.util.ArrayList;
+import com.cgvsu.math.Vector3f;
+
 import java.util.List;
 import java.util.OptionalInt;
 
@@ -29,6 +30,7 @@ public class Raster {
     public TextField y3field;
     public ColorPicker colorPicker3;
     public Canvas canvas;
+    private float darkCoef;
 
     private Point p1 = new Point(0, 0, 0, Color.RED);
     private Point p2 = new Point(0, 0, 0, Color.LIME);
@@ -136,7 +138,7 @@ public class Raster {
         pw.setColor(steep ? y : x, steep ? x : y, color);
     }
 
-    public void drawTriangle(PixelWriter pw, float[][] z_buffer, PolyData polyData) {
+    public void drawTriangle(PixelWriter pw, float[][] z_buffer, PolyData polyData, Vector3f sun) {
         Point3f a1 = polyData.getPoints().get(0);
         Point3f b1 = polyData.getPoints().get(1);
         Point3f c1 = polyData.getPoints().get(2);
@@ -148,26 +150,57 @@ public class Raster {
         Point a = new Point((int)a1.x,(int) a1.y, a1.z, col1);
         Point b = new Point((int)b1.x,(int) b1.y, b1.z, col2);
         Point c = new Point((int)c1.x,(int) c1.y, c1.z, col3);
+
         if (b.y() < a.y()) {
             Point t = a; a = b; b = t;
+            polyData.swapOrder(0,1);
         }
         if (c.y() < b.y()) {
             Point t = b; b = c; c = t;
+            polyData.swapOrder(1,2);
         }
         if (b.y() < a.y()) {
             Point t = a; a = b; b = t;
+            polyData.swapOrder(0,1);
         }
 
         double t = (double) (b.y() - a.y()) / (c.y() - a.y());
+
+
         Point d = new Point((int) Math.round(linearInterpolate(a.x(), c.x(), t)), b.y(), (float) linearInterpolate(a.z(), c.z(), t),
                 colorInterpolate(a.color(), c.color(), t));
-        drawSimpleTriangle(pw, a, b, d, z_buffer, polyData);
-        drawSimpleTriangle(pw, b, c, d, z_buffer, polyData);
+
+        Point3f dPoint = new Point3f(d.x(), d.y(), d.z());
+
+        Point2f dTexture = new Point2f((float) linearInterpolate(polyData.getPointTexture(0).x, polyData.getPointTexture(2).x, t),
+                (float) linearInterpolate(polyData.getPointTexture(0).y, polyData.getPointTexture(2).y, t));
+
+        Point3f dNormal = new Point3f((float) linearInterpolate(polyData.getNormal(0).x, polyData.getNormal(2).x, t),
+                (float) linearInterpolate(polyData.getNormal(0).y, polyData.getNormal(2).y, t),
+                (float) linearInterpolate(polyData.getNormal(0).z, polyData.getNormal(2).z, t));
+
+
+
+        Color dColor = colorInterpolate(polyData.getColor(0), polyData.getColor(2), t);
+
+        PolyData polyData1 = polyData.copy();
+
+        polyData1.swapPoint(dPoint, dTexture, dNormal, dColor, 2);
+        PolyData polyData2 = polyData.copy();
+        polyData2.swapPoint(dPoint, dTexture, dNormal, dColor, 0);
+        polyData2.swapOrder(0,2);
+        polyData2.swapOrder(0,1);
+
+        drawSimpleTriangle(pw, a, b, d, z_buffer, polyData1, sun);
+        drawSimpleTriangle(pw, b, c, d, z_buffer, polyData2, sun);
+
     }
 
-    private void drawSimpleTriangle(PixelWriter pw, Point a, Point b, Point c, float[][] z_buffer, PolyData polyData) {
+    private void drawSimpleTriangle(PixelWriter pw, Point a, Point b, Point c, float[][] z_buffer, PolyData polyData, Vector3f sun) {
         double p = 0;
         double t;
+        darkCoef = 0.5f;
+
         for (int y = a.y() + 1; y <= b.y(); y++) {
             p += 1.0 / (b.y() - a.y());
             double left = linearInterpolate(a.x(), b.x(), p);
@@ -186,14 +219,33 @@ public class Raster {
                 if(z_buffer[x][y]>z){
                     if(polyData.getPointsTextures()!=null){
                         Texture texture = polyData.getTexture();
-                        List<Point2f> lst = polyData.getPointsTextures();
-                        Point2f point2f = interpolatePoints2(lst.get(0), lst.get(1), lst.get(2), bc);
+
+                        Point2f point2f = interpolatePoints2(polyData.getPointTexture(0), polyData.getPointTexture(1), polyData.getPointTexture(2), bc);
+                        //System.out.println(point2f.x+" "+point2f.y);
                         int pixel = texture.getPixel((int) point2f.x, (int) point2f.y);
-                        pw.setColor(x,y,Texture.getColor(pixel));
+                        Color color = Texture.getColor(pixel);
+
+                        List<Point3f> normals = polyData.getNormals();
+                        Vector3f normal = new Vector3f(interpolatePoints3(normals.get(0), normals.get(1), normals.get(2), bc));
+                        Vector3f ray = new com.cgvsu.math.Vector3f(x,y,z).subtract(sun).normalize();
+                        normal.mul(-1);
+                        float l = normal.dot(ray);
+                        if(l>1){
+                            System.out.println(l);
+                            l = 1;
+                            System.out.println(normal);
+                            System.out.println(ray);
+                        } else if(l<0){
+                            l = 0;
+                        }
+                        color = mulColByNum(color, (1- darkCoef + darkCoef *l));
+
+                        pw.setColor(x,y,color);
+
+                        z_buffer[x][y] = z;
                     } else {
                         pw.setColor(x, y,
                                 colorBaryInterpolate(a.color(), b.color(), c.color(), bc));
-                        z_buffer[x][y] = z;
                     }
                 }
 
@@ -205,10 +257,22 @@ public class Raster {
         return (float) (bc.alpha()*a1+bc.beta()*a2+bc.gamma()*a3);
     }
     private Point2f interpolatePoints2(Point2f a, Point2f b, Point2f c, BarycentricCoords bc){
+//        System.out.println(bc.alpha()+" "+bc.beta()+" "+bc.gamma());
+//        System.out.println(a.x+" "+b.x+" "+c.x);
         int x = (int) (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
         int y = (int) (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
         return new Point2f(x, y);
     }
+    private Point3f interpolatePoints3(Point3f a, Point3f b, Point3f c, BarycentricCoords bc){
+        float x = (float) (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
+        float y = (float) (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
+        float z = (float) (bc.alpha()*a.z+ bc.beta()*b.z+bc.gamma()*c.z);
+        return new Point3f(x, y, z);
+    }
+    private Color mulColByNum(Color color, float num){
+        return Color.rgb((int) (color.getRed()*num*255), (int) (color.getGreen()*num*255), (int) (color.getBlue()*num*255));
+    }
+
     private OptionalInt parse(TextField field) {
         try {
             OptionalInt result = OptionalInt.of(Integer.parseInt((field.getText().trim())));
@@ -229,4 +293,5 @@ public class Raster {
             return OptionalInt.empty();
         }
     }
+
 }

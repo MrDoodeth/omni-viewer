@@ -36,12 +36,13 @@ public class ObjReader {
 			switch (token) {
 				case OBJ_VERTEX_TOKEN -> result.vertices.add(parseVertex(wordsInLine, lineInd));
 				case OBJ_TEXTURE_TOKEN -> result.textureVertices.add(parseTextureVertex(wordsInLine, lineInd));
-				case OBJ_NORMAL_TOKEN -> result.normals.add(parseNormal(wordsInLine, lineInd));
+				//case OBJ_NORMAL_TOKEN -> result.normals.add(parseNormal(wordsInLine, lineInd));
 				case OBJ_FACE_TOKEN -> {
 					Polygon polygon = parseFace(wordsInLine, lineInd);
 					resolveIndices(polygon.getVertexIndices(), result.vertices.size(), lineInd);
 					resolveIndices(polygon.getTextureVertexIndices(), result.textureVertices.size(), lineInd);
-					resolveIndices(polygon.getNormalIndices(), result.normals.size(), lineInd);
+					//resolveIndices(polygon.getNormalIndices(), result.normals.size(), lineInd);
+					polygon.setNormalIndices(polygon.getVertexIndices());
 					result.polygons.add(polygon);
 				}
 				default -> {}

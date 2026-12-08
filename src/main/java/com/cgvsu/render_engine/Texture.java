@@ -11,21 +11,19 @@ public class Texture {
 
     public Texture(String path) {
         Image img = new Image(getClass().getResourceAsStream(path));
-        this.width  = (int) img.getWidth();   // 100
-        this.height = (int) img.getHeight();  // 100
+        this.width  = (int) img.getWidth();
+        this.height = (int) img.getHeight();
         this.pixels = new int[width * height];
 
         PixelReader reader = img.getPixelReader();
-        // Вариант A: построчно через getPixels (быстро)
+
         reader.getPixels(
                 0, 0, width, height,
                 javafx.scene.image.PixelFormat.getIntArgbInstance(),
                 pixels, 0, width);
     }
 
-    /** Билинейная выборка, u,v в [0,1] */
     public int sampleBilinear(double u, double v) {
-        // wrap / clamp — на ваш выбор
         double x = u * (width  - 1);
         double y = v * (height - 1);
 
@@ -68,8 +66,9 @@ public class Texture {
     public static int red  (int argb) { return (argb >>> 16) & 0xFF; }
     public static int green(int argb) { return (argb >>> 8)  & 0xFF; }
     public static int blue (int argb) { return  argb         & 0xFF; }
+
     public static Color getColor(int argb){
-        return Color.rgb(red(argb), green(argb), blue(argb));
+        return Color.rgb( red(argb), green(argb), blue(argb));
     }
 }
 

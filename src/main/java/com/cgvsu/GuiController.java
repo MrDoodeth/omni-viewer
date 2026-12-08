@@ -22,6 +22,8 @@ import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objreader.ObjReaderException;
 import com.cgvsu.render_engine.Camera;
 
+import static com.cgvsu.model.NormalCalc.calculateVertexNormals;
+
 public class GuiController {
 
     private static final float TRANSLATION = 0.5F;
@@ -58,7 +60,7 @@ public class GuiController {
             camera.setAspectRatio((float) (width / height));
 
             if (mesh != null) {
-                RenderEngine.render(canvas.getGraphicsContext2D(), camera, mesh, (int) width, (int) height);
+                RenderEngine.render(canvas.getGraphicsContext2D(), camera, (TriangulatedModel) mesh, (int) width, (int) height);
             }
         });
 
@@ -83,6 +85,8 @@ public class GuiController {
             frameModel(loaded);
             mesh = loaded;
             mesh = new TriangulatedModel(mesh);
+            mesh.normals = calculateVertexNormals(mesh);
+
         } catch (IOException | ObjReaderException exception) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.initOwner(canvas.getScene().getWindow());
