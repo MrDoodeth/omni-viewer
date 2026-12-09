@@ -6,6 +6,7 @@ import com.cgvsu.model.Model;
 import com.cgvsu.render.ViewportFrame;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.ui.state.SceneUiState;
 import javafx.event.EventHandler;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
@@ -32,7 +33,7 @@ final class GeometryEditor {
     private final Map<MeshPicker.Mode, ToggleButton> modeButtons = new EnumMap<>(MeshPicker.Mode.class);
     private final EventHandler<MouseEvent> click = this::clicked;
     private final EventHandler<KeyEvent> key = this::keyPressed;
-    private boolean locked;
+    private SceneUiState uiState;
 
     GeometryEditor(VBox toolbar, StackPane viewport, Canvas canvas, SceneWorkspace workspace, Runnable changed) {
         this.workspace = workspace;
@@ -67,7 +68,7 @@ final class GeometryEditor {
             }));
             button.setOnAction(event -> {
                 MeshEditState edit = active();
-                if (edit == null) return;
+                if (edit == null || uiState == null || !uiState.canEditGeometry()) return;
                 edit.setMode(mode);
                 button.setSelected(true);
                 changed.run();
@@ -81,7 +82,7 @@ final class GeometryEditor {
         status.setWrapText(true);
         start.setOnAction(event -> {
             SceneDocument document = workspace.getActiveDocument();
-            if (locked || document.isBusy() || document.isEditing() || document.getModel() == null) return;
+            if (uiState == null || !uiState.canBeginEditing()) return;
             edits.put(document, new MeshEditState(document));
             changed.run();
             viewport.requestFocus();
@@ -90,7 +91,7 @@ final class GeometryEditor {
         cancel.setOnAction(event -> finish(false));
         xray.setOnAction(event -> {
             MeshEditState edit = active();
-            if (edit != null) {
+            if (edit != null && uiState != null && uiState.canEditGeometry()) {
                 edit.setXray(xray.isSelected());
                 changed.run();
                 viewport.requestFocus();
@@ -114,19 +115,18 @@ final class GeometryEditor {
         return !edits.isEmpty();
     }
 
-    void refresh(boolean locked) {
-        this.locked = locked;
-        var document = workspace.getActiveDocument();
+    void refresh(SceneUiState uiState) {
+        this.uiState = uiState;
         MeshEditState edit = active();
-        start.setDisable(locked || document.isBusy() || document.isEditing() || document.getModel() == null);
+        start.setDisable(!uiState.canBeginEditing());
         for (var entry : modeButtons.entrySet()) {
-            entry.getValue().setDisable(locked || edit == null);
+            entry.getValue().setDisable(!uiState.canEditGeometry() || edit == null);
             entry.getValue().setSelected(edit != null && edit.mode() == entry.getKey());
         }
-        xray.setDisable(locked || edit == null);
+        xray.setDisable(!uiState.canEditGeometry() || edit == null);
         xray.setSelected(edit != null && edit.xray());
-        apply.setDisable(locked || edit == null);
-        cancel.setDisable(locked || edit == null);
+        apply.setDisable(!uiState.canEditGeometry() || edit == null);
+        cancel.setDisable(!uiState.canEditGeometry() || edit == null);
         if (edit == null) status.setText("Edit Mode: select geometry in the viewport");
         else status.setText("LMB select · Shift+LMB toggle · X delete · " + edit.selectionSize() + " selected · "
                 + edit.model().getVertexCount() + " vertices / " + edit.model().getPolygonCount() + " faces");
@@ -134,7 +134,7 @@ final class GeometryEditor {
 
     private void finish(boolean commit) {
         MeshEditState edit = active();
-        if (edit == null || locked) return;
+        if (edit == null || uiState == null || !uiState.canEditGeometry()) return;
         if (commit) edit.apply();
         else edit.close();
         edits.remove(workspace.getActiveDocument());
@@ -150,7 +150,8 @@ final class GeometryEditor {
 
     private void clicked(MouseEvent event) {
         MeshEditState edit = active();
-        if (edit == null || locked || event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()
+        if (edit == null || uiState == null || !uiState.canEditGeometry()
+                || event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()) return;
         Point2D point = canvas.sceneToLocal(event.getSceneX(), event.getSceneY());
         var hit = frame(edit).pick(edit.mode(), point.getX(), point.getY(), edit.xray());
@@ -162,7 +163,8 @@ final class GeometryEditor {
 
     private void keyPressed(KeyEvent event) {
         MeshEditState edit = active();
-        if (edit == null || locked || !viewport.isFocused() || event.getCode() != KeyCode.X
+        if (edit == null || uiState == null || !uiState.canEditGeometry()
+                || !viewport.isFocused() || event.getCode() != KeyCode.X
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShiftDown()) return;
         event.consume();
         if (!edit.deleteSelection()) return;

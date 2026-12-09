@@ -3,6 +3,7 @@ package com.cgvsu;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.ui.state.SceneUiState;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
@@ -126,13 +127,13 @@ public class GuiController {
     private void refreshSceneControls() {
         tabs.refresh();
         SceneDocument active = workspace.getActiveDocument();
-        boolean closing = fileOperations.isClosing();
-        shutdownHint.setVisible(closing);
-        shutdownHint.setManaged(closing);
-        loadModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing());
-        saveModelMenuItem.setDisable(closing || active.isBusy() || active.isEditing() || active.getModel() == null);
-        transforms.showScene(active, closing || active.isBusy() || active.isEditing());
-        geometryEditor.refresh(closing);
+        SceneUiState state = SceneUiState.capture(active, fileOperations.isClosing());
+        shutdownHint.setVisible(state.closing());
+        shutdownHint.setManaged(state.closing());
+        loadModelMenuItem.setDisable(!state.canLoad());
+        saveModelMenuItem.setDisable(!state.canSave());
+        transforms.showScene(active, !state.canTransform());
+        geometryEditor.refresh(state);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
