@@ -1,22 +1,21 @@
 package com.cgvsu.math;
 
-
 import java.util.Arrays;
 import java.util.Objects;
 
+import static com.cgvsu.math.Const.EPS;
+
 public class Vector {
-    private static final float EPS = 1e-7f;
-
     public final int size;
-    private final float[] coords;
+    private final float[] values;
 
-    public Vector(float... coords) {
-        this.coords = coords.clone();
-        this.size = this.coords.length;
+    public Vector(float... values) {
+        this.values = values.clone();
+        this.size = this.values.length;
     }
 
     public float at(int i) {
-        return coords[i];
+        return values[i];
     }
 
     public Vector add(Vector other) {
@@ -72,7 +71,7 @@ public class Vector {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         Vector vector = (Vector) o;
-        return size == vector.size && Objects.deepEquals(coords, vector.coords);
+        return size == vector.size && Objects.deepEquals(values, vector.values);
     }
 
     public boolean approxEquals(Object o) {
@@ -87,6 +86,6 @@ public class Vector {
 
     @Override
     public int hashCode() {
-        return Objects.hash(size, Arrays.hashCode(coords));
+        return Objects.hash(size, Arrays.hashCode(values));
     }
 }
