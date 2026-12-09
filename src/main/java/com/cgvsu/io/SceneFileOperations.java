@@ -5,8 +5,10 @@ import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objwriter.ObjWriter;
 import com.cgvsu.objwriter.ObjWriterException;
+import com.cgvsu.scene.ExportMode;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.scene.TextureData;
 import javafx.concurrent.Task;
 
 import javax.vecmath.Matrix4f;
@@ -43,12 +45,34 @@ public final class SceneFileOperations {
     }
 
     public Task<Path> save(SceneDocument scene, Path file) {
+        return save(scene, file, ExportMode.APPLY_TRANSFORMS);
+    }
+
+    public Task<TextureData> loadTexture(SceneDocument scene, Path file) {
         requireAvailable(scene);
+        Model model = scene.getModel();
+        if (model == null) throw new IllegalStateException("Load a model before attaching a texture.");
+        return run(scene, "Cannot load texture", file, () -> TextureReader.read(file), texture -> {
+            if (scene.getModel() == model) scene.setTexture(texture);
+        });
+    }
+
+    public Task<Path> save(SceneDocument scene, Path file, ExportMode mode) {
+        requireAvailable(scene);
+        java.util.Objects.requireNonNull(mode, "mode");
         if (scene.getModel() == null) throw new IllegalStateException("An empty scene cannot be exported.");
         Model model = scene.getModel();
         long revision = model.getRevision();
-        Matrix4f transform = scene.getTransform().toMatrix();
-        Model snapshot = scene.getTransform().applyTo(model);
+        Matrix4f transform = new Matrix4f();
+        transform.setIdentity();
+        Model snapshot;
+        if (mode == ExportMode.APPLY_TRANSFORMS) {
+            transform = scene.getTransform().toMatrix();
+            snapshot = scene.getTransform().applyTo(model);
+        } else {
+            snapshot = new Model(model.getVertices(), model.getTextureVertices(), model.getNormals(), model.getPolygons());
+        }
+        Matrix4f exportedTransform = transform;
         Path source = scene.getModelPath();
         return run(scene, "Cannot export model", file, () -> {
             if (file.toAbsolutePath().normalize().equals(source))
@@ -56,7 +80,7 @@ public final class SceneFileOperations {
             ObjWriter.writeFile(file, snapshot);
             return file;
         }, saved -> {
-            if (scene.getModel() == model) scene.markExported(revision, transform);
+            if (scene.getModel() == model) scene.markExported(revision, exportedTransform);
         }); // Export does not change the source path or bake the live transform twice.
     }
 

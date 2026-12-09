@@ -171,6 +171,21 @@ public final class TransformPanel {
         fields[group][axis].pseudoClassStateChanged(INVALID, false);
     }
 
+    @FXML
+    private void onResetTransform() {
+        if (document == null || container.isDisabled()) return;
+        document.getTransform().reset();
+        updating = true;
+        try {
+            for (int group = 0; group < fields.length; group++) {
+                for (int axis = 0; axis < fields[group].length; axis++) showValue(group, axis);
+            }
+        } finally {
+            updating = false;
+        }
+        changed.run();
+    }
+
     private static Vector3f vectorFor(int group, ModelTransform transform) {
         return switch (group) {
             case 0 -> transform.getScale();

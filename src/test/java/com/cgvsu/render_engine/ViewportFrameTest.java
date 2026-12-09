@@ -22,6 +22,28 @@ class ViewportFrameTest {
         var copy = frame.modelViewProjection();
         copy.setIdentity();
         assertNotEquals(1, frame.modelViewProjection().m03);
+        var modelCopy = frame.modelMatrix();
+        modelCopy.setIdentity();
+        scene.getTransform().reset();
+        scene.getCamera().translate(new Vector3f(2, 0, 0));
+        assertEquals(2, frame.modelMatrix().m03);
+        assertEquals(new com.cgvsu.math.Vector3f(0, 0, 100), frame.cameraPosition());
+    }
+
+    @Test
+    void capturesDisplaySettingsAndTextureWithoutLiveUiReferences() {
+        var scene = new SceneWorkspace().getActiveDocument();
+        scene.installModel(com.cgvsu.objreader.ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), java.nio.file.Path.of("a.obj"), 1);
+        var settings = new com.cgvsu.scene.RenderSettings(true, false, true, 0xabcdef);
+        scene.setRenderSettings(settings);
+        var texture = new com.cgvsu.scene.TextureData(java.nio.file.Path.of("texture.png"), 1, 1, new int[]{0xffabcdef});
+        scene.setTexture(texture);
+        var frame = ViewportFrame.capture(scene, scene.getModel(), 800, 400);
+        scene.setRenderSettings(com.cgvsu.scene.RenderSettings.DEFAULT);
+        scene.removeTexture();
+        assertEquals(settings, frame.settings());
+        assertSame(texture, frame.texture());
+        assertEquals(0xffabcdef, frame.texture().argb(0, 0));
     }
 
     @Test

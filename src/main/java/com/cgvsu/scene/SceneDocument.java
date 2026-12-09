@@ -6,6 +6,8 @@ import com.cgvsu.render_engine.Camera;
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -14,7 +16,9 @@ import java.util.Objects;
  */
 public final class SceneDocument {
     private final String name;
-    private final Camera camera = new Camera(new Vector3f(0, 0, 100), new Vector3f(), 1, 1, .01f, 100000);
+    private final List<SceneCamera> cameras = new ArrayList<>();
+    private SceneCamera activeCamera;
+    private int nextCameraNumber = 1;
     private final ModelTransform transform = new ModelTransform();
     private Model model;
     private Path modelPath;
@@ -22,9 +26,14 @@ public final class SceneDocument {
     private EditSession editing;
     private long exportedRevision;
     private Matrix4f exportedTransform;
+    private RenderSettings renderSettings = RenderSettings.DEFAULT;
+    private TextureData texture;
 
     SceneDocument(String name) {
         this.name = Objects.requireNonNull(name);
+        activeCamera = new SceneCamera("Camera " + nextCameraNumber++,
+                new Camera(new Vector3f(0, 0, 100), new Vector3f(), 1, 1, .01f, 100000));
+        cameras.add(activeCamera);
     }
 
     public String getName() {
@@ -40,7 +49,69 @@ public final class SceneDocument {
     }
 
     public Camera getCamera() {
-        return camera;
+        return activeCamera.camera();
+    }
+
+    public List<SceneCamera> getCameras() {
+        return List.copyOf(cameras);
+    }
+
+    public SceneCamera getActiveCamera() {
+        return activeCamera;
+    }
+
+    public SceneCamera addCamera() {
+        SceneCamera added = new SceneCamera("Camera " + nextCameraNumber++, getCamera().copy());
+        cameras.add(added);
+        activeCamera = added;
+        return added;
+    }
+
+    public void selectCamera(SceneCamera selected) {
+        if (!cameras.contains(selected)) throw new IllegalArgumentException("Camera does not belong to this scene.");
+        activeCamera = selected;
+    }
+
+    public void removeActiveCamera() {
+        if (cameras.size() == 1) throw new IllegalStateException("A scene must keep at least one camera.");
+        int index = cameras.indexOf(activeCamera);
+        cameras.remove(index);
+        activeCamera = cameras.get(Math.min(index, cameras.size() - 1));
+    }
+
+    public void frameModel(float aspectRatio) {
+        if (model == null) throw new IllegalStateException("No model to frame.");
+        CameraFraming framing = calculateFraming(transform.applyTo(model), aspectRatio);
+        getCamera().setPose(framing.position(), framing.target());
+        getCamera().setAspectRatio(aspectRatio);
+    }
+
+    public RenderSettings getRenderSettings() {
+        return renderSettings;
+    }
+
+    public void setRenderSettings(RenderSettings value) {
+        renderSettings = Objects.requireNonNull(value);
+    }
+
+    public TextureData getTexture() {
+        return texture;
+    }
+
+    public void setTexture(TextureData value) {
+        if (model == null) throw new IllegalStateException("Load a model before attaching a texture.");
+        texture = Objects.requireNonNull(value);
+    }
+
+    public void removeTexture() {
+        texture = null;
+        renderSettings = new RenderSettings(renderSettings.wireframe(), false,
+                renderSettings.lighting(), renderSettings.baseColorRgb());
+    }
+
+    public boolean hasTextureCoordinates() {
+        if (model == null || model.getTextureVertexCount() == 0 || model.getPolygonCount() == 0) return false;
+        return model.getPolygons().stream().allMatch(p -> p.getTextureVertexIndices().size() == p.getVertexIndices().size());
     }
 
     public ModelTransform getTransform() {
@@ -84,10 +155,11 @@ public final class SceneDocument {
         Objects.requireNonNull(loaded, "Model");
         Path absolutePath = Objects.requireNonNull(path, "Path").toAbsolutePath().normalize();
         CameraFraming framing = calculateFraming(loaded, aspectRatio);
-        camera.setPose(framing.position(), framing.target());
+        getCamera().setPose(framing.position(), framing.target());
         model = loaded;
         modelPath = absolutePath;
         transform.reset();
+        removeTexture();
         markExported(model.getRevision(), transform.toMatrix());
     }
 

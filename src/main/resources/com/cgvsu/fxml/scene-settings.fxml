@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.SceneSettingsPanel"
+      fx:id="container" id="sceneSettings" spacing="4" styleClass="scene-settings">
+    <TitledPane text="Rendering" collapsible="true" animated="false">
+        <content>
+            <VBox spacing="8" styleClass="settings-section">
+                <CheckBox fx:id="wireframe" id="renderWireframe" text="Wireframe" onAction="#onRenderSettingsChanged"/>
+                <CheckBox fx:id="texture" id="renderTexture" text="Texture" onAction="#onRenderSettingsChanged"/>
+                <CheckBox fx:id="lighting" id="renderLighting" text="Lighting" onAction="#onRenderSettingsChanged"/>
+                <Label text="Base color"/>
+                <ColorPicker fx:id="baseColor" id="baseColor" accessibleText="Base color" maxWidth="Infinity"
+                             onAction="#onRenderSettingsChanged"/>
+                <Label fx:id="renderHint" id="renderHint" wrapText="true" styleClass="caption"/>
+            </VBox>
+        </content>
+    </TitledPane>
+    <TitledPane text="Texture" collapsible="true" animated="false">
+        <content>
+            <VBox spacing="8" styleClass="settings-section">
+                <Label fx:id="textureName" id="textureName" text="No texture" wrapText="true"/>
+                <HBox spacing="6">
+                    <Button fx:id="loadTexture" id="loadTexture" text="Load…" onAction="#onLoadTexture"/>
+                    <Button fx:id="removeTexture" id="removeTexture" text="Remove" onAction="#onRemoveTexture"/>
+                </HBox>
+                <Label fx:id="textureHint" id="textureHint" wrapText="true" styleClass="caption"/>
+            </VBox>
+        </content>
+    </TitledPane>
+    <TitledPane text="Cameras" collapsible="true" animated="false">
+        <content>
+            <VBox spacing="8" styleClass="settings-section">
+                <ComboBox fx:id="cameras" id="cameraSelector" maxWidth="Infinity" onAction="#onSelectCamera"
+                          accessibleText="Active camera"/>
+                <HBox spacing="6">
+                    <Button fx:id="addCamera" id="addCamera" text="Add" onAction="#onAddCamera"/>
+                    <Button fx:id="deleteCamera" id="deleteCamera" text="Delete" onAction="#onDeleteCamera"/>
+                </HBox>
+                <Button fx:id="frameModel" id="frameModel" text="Frame Model" onAction="#onFrameModel"
+                        maxWidth="Infinity"/>
+            </VBox>
+        </content>
+    </TitledPane>
+</VBox>

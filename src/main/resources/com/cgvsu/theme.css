@@ -86,6 +86,23 @@
   -fx-background-color: -omni-surface;
 }
 
+.settings-section {
+  -fx-padding: 12;
+}
+
+.scene-settings, .titled-pane > .content {
+  -fx-background-color: -omni-surface;
+}
+
+.titled-pane > .title {
+  -fx-background-color: -omni-raised;
+  -fx-padding: 8 10;
+}
+
+.titled-pane > .title > .text {
+  -fx-fill: -omni-text;
+}
+
 .status-bar {
   -fx-background-color: -omni-surface;
   -fx-border-color: -omni-border;

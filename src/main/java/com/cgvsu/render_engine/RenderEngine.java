@@ -13,6 +13,10 @@ import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
 
 public class RenderEngine {
 
+    public static RenderCapabilities capabilities() {
+        return RenderCapabilities.WIREFRAME_ONLY;
+    }
+
     public static void render(
             final GraphicsContext graphicsContext,
             final Camera camera,
@@ -44,6 +48,8 @@ public class RenderEngine {
      */
     public static void render(GraphicsContext graphicsContext, ViewportFrame frame) {
         if (frame.model() == null) return;
+        if (!frame.settings().wireframe() || frame.settings().texture() || frame.settings().lighting())
+            throw new UnsupportedOperationException("This renderer currently supports wireframe only.");
         render(graphicsContext, frame.model(), frame.modelViewProjection(), (int) frame.width(), (int) frame.height());
     }
 

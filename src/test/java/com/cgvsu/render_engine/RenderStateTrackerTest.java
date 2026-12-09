@@ -47,6 +47,28 @@ class RenderStateTrackerTest {
     }
 
     @Test
+    void settingsTextureActiveCameraAndProjectionInvalidateFrame() {
+        var scene = new SceneWorkspace().getActiveDocument();
+        scene.installModel(ObjReader.read(TRIANGLE), Path.of("a.obj"), 1);
+        var tracker = new RenderStateTracker();
+        tracker.markRendered(scene, 500, 400);
+        scene.addCamera(); // Same pose, different active camera.
+        assertTrue(tracker.needsRender(scene, 500, 400));
+        tracker.markRendered(scene, 500, 400);
+        scene.getCamera().setAspectRatio(2);
+        assertTrue(tracker.needsRender(scene, 500, 400));
+        tracker.markRendered(scene, 500, 400);
+        scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(true, false, false, 0xabcdef));
+        assertTrue(tracker.needsRender(scene, 500, 400));
+        tracker.markRendered(scene, 500, 400);
+        scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("texture.png"), 1, 1, new int[]{0xffabcdef}));
+        assertTrue(tracker.needsRender(scene, 500, 400));
+        tracker.markRendered(scene, 500, 400);
+        scene.removeTexture();
+        assertTrue(tracker.needsRender(scene, 500, 400));
+    }
+
+    @Test
     void failedGeometryChangeDoesNotTriggerRedraw() {
         var scene = new SceneWorkspace().getActiveDocument();
         scene.installModel(ObjReader.read(TRIANGLE), Path.of("a.obj"), 1);

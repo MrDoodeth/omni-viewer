@@ -27,6 +27,9 @@
                         <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="S"/>
                     </accelerator>
                 </MenuItem>
+                <SeparatorMenuItem/>
+                <MenuItem fx:id="loadTextureMenuItem" disable="true" mnemonicParsing="false"
+                          text="Load Texture…" onAction="#onLoadTextureMenuItemClick"/>
             </Menu>
         </MenuBar>
     </top>
@@ -50,7 +53,14 @@
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="220" minWidth="180"
                     styleClass="transform-scroll">
             <content>
-                <fx:include fx:id="transformPanel" source="transform-panel.fxml"/>
+                <VBox spacing="4" minWidth="0">
+                    <TitledPane text="Transform" animated="false">
+                        <content>
+                            <fx:include fx:id="transformPanel" source="transform-panel.fxml"/>
+                        </content>
+                    </TitledPane>
+                    <fx:include fx:id="sceneSettings" source="scene-settings.fxml"/>
+                </VBox>
             </content>
         </ScrollPane>
     </right>

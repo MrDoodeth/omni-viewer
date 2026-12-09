@@ -1,7 +1,10 @@
 package com.cgvsu.render_engine;
 
 import com.cgvsu.model.Model;
+import com.cgvsu.scene.RenderSettings;
+import com.cgvsu.scene.SceneCamera;
 import com.cgvsu.scene.SceneDocument;
+import com.cgvsu.scene.TextureData;
 
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
@@ -33,11 +36,13 @@ public final class RenderStateTracker {
         Vector3f target = scene.getCamera().getTarget();
         return new State(scene, model, model == null ? -1 : model.getRevision(), width, height,
                 position.x, position.y, position.z, target.x, target.y, target.z,
-                new Matrix4f(scene.getTransform().toMatrix()));
+                new Matrix4f(scene.getTransform().toMatrix()), scene.getActiveCamera(),
+                scene.getCamera().getProjectionMatrix(), scene.getRenderSettings(), scene.getTexture());
     }
 
     private record State(SceneDocument scene, Model model, long revision, double width, double height,
                          float eyeX, float eyeY, float eyeZ, float targetX, float targetY, float targetZ,
-                         Matrix4f transform) {
+                         Matrix4f transform, SceneCamera activeCamera, Matrix4f projection,
+                         RenderSettings settings, TextureData texture) {
     }
 }

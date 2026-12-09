@@ -8,7 +8,6 @@
     <padding>
         <Insets top="12" right="12" bottom="12" left="12"/>
     </padding>
-    <Label text="Transform" styleClass="panel-heading"/>
     <Label text="Scale" styleClass="group-heading"/>
     <GridPane hgap="6" vgap="6">
         <columnConstraints>
@@ -93,4 +92,5 @@
             </tooltip>
         </TextField>
     </GridPane>
+    <Button id="resetTransform" text="Reset Transform" onAction="#onResetTransform" maxWidth="Infinity"/>
 </VBox>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.VBox?>
+<DialogPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.ExportOptionsDialog"
+            headerText="Export Model" prefWidth="400">
+    <buttonTypes>
+        <ButtonType fx:constant="OK"/>
+        <ButtonType fx:constant="CANCEL"/>
+    </buttonTypes>
+    <content>
+        <VBox spacing="12" styleClass="settings-section">
+            <CheckBox fx:id="applyTransforms" id="applyExportTransforms" selected="true"
+                      text="Apply model transformations"/>
+            <Label wrapText="true"
+                   text="When unchecked, exports the current committed geometry in local coordinates. Geometry edits are kept; Scale, Rotation and Position are not applied."/>
+            <Label wrapText="true"
+                   text="OBJ does not save cameras, display settings or the loaded texture image. Export always creates a new file."/>
+        </VBox>
+    </content>
+</DialogPane>

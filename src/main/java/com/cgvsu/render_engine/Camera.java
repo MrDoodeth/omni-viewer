@@ -87,6 +87,10 @@ public class Camera {
         return GraphicConveyor.perspective(fov, aspectRatio, nearPlane, farPlane);
     }
 
+    public Camera copy() {
+        return new Camera(position, target, fov, aspectRatio, nearPlane, farPlane);
+    }
+
     private Vector3f position;
     private Vector3f target;
     private float fov;

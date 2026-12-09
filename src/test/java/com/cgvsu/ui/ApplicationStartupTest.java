@@ -93,6 +93,249 @@ class ApplicationStartupTest {
         view.stage.close();
     }
 
+    @Test
+    void sceneSettingsExposeOnlyImplementedRenderFeaturesAndResetTransforms() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                assertTrue(view.<Button>node("loadTexture").isDisabled());
+                assertTrue(view.<Button>node("deleteCamera").isDisabled());
+                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                assertFalse(view.<Button>node("loadTexture").isDisabled());
+                assertTrue(view.<CheckBox>node("renderWireframe").isSelected());
+                for (String id : new String[]{"renderWireframe", "renderTexture", "renderLighting", "baseColor"}) {
+                    assertTrue(view.<javafx.scene.Node>node(id).isDisabled(), id);
+                }
+                assertTrue(view.<Label>node("renderHint").getText().contains("await the rasterizer"));
+                TextField scale = view.node("scaleX");
+                scale.setText("2");
+                scale.fireEvent(new ActionEvent());
+                assertTrue(view.active().hasUnsavedChanges());
+                view.<Button>node("resetTransform").fire();
+                assertEquals(1, view.active().getTransform().getScale().x);
+                assertEquals(1, Float.parseFloat(scale.getText()));
+                assertFalse(view.active().hasUnsavedChanges());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void cameraPanelCreatesSwitchesDeletesAndKeepsCamerasLocalToTabs() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                var scene = view.active();
+                var first = scene.getActiveCamera();
+                view.<Button>node("addCamera").fire();
+                var second = scene.getActiveCamera();
+                assertEquals(2, scene.getCameras().size());
+                assertEquals(first.camera().getPosition(), second.camera().getPosition());
+                second.camera().translate(new javax.vecmath.Vector3f(2, 0, 0));
+                ComboBox<com.cgvsu.scene.SceneCamera> selector = view.node("cameraSelector");
+                selector.getSelectionModel().select(first);
+                assertSame(first, scene.getActiveCamera());
+                assertNotEquals(first.camera().getPosition(), second.camera().getPosition());
+                view.add.fire();
+                assertEquals(1, selector.getItems().size());
+                assertTrue(view.<Button>node("deleteCamera").isDisabled());
+                view.tabs.getSelectionModel().selectFirst();
+                assertEquals(2, selector.getItems().size());
+                assertSame(first, selector.getValue());
+                view.<Button>node("deleteCamera").fire();
+                assertSame(second, scene.getActiveCamera());
+                assertTrue(view.<Button>node("deleteCamera").isDisabled());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void preparedSettingsPanelBindsIndependentOptionsWhenRendererAdvertisesSupport() throws Exception {
+        onFx(() -> {
+            FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/scene-settings.fxml"));
+            loader.load();
+            SceneSettingsPanel panel = loader.getController();
+            var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
+            scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nf 1/1 2/1 3/1"), Path.of("uv.obj"), 1);
+            scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("a.png"), 1, 1, new int[]{0xffabcdef}));
+            int[] changes = {0};
+            panel.attach(() -> changes[0]++, () -> {
+            }, () -> {
+            }, () -> 1);
+            panel.showScene(scene, new com.cgvsu.render_engine.RenderCapabilities(true, true, true));
+            var wireframe = (CheckBox) loader.getNamespace().get("wireframe");
+            var texture = (CheckBox) loader.getNamespace().get("texture");
+            var lighting = (CheckBox) loader.getNamespace().get("lighting");
+            assertFalse(texture.isDisabled());
+            texture.fire();
+            lighting.fire();
+            wireframe.fire();
+            assertEquals(new com.cgvsu.scene.RenderSettings(false, true, true,
+                    com.cgvsu.scene.RenderSettings.DEFAULT.baseColorRgb()), scene.getRenderSettings());
+            assertEquals(3, changes[0]);
+            var color = (ColorPicker) loader.getNamespace().get("baseColor");
+            color.setValue(javafx.scene.paint.Color.web("#123456"));
+            color.fireEvent(new ActionEvent());
+            assertEquals(0x123456, scene.getRenderSettings().baseColorRgb());
+            assertEquals(4, changes[0]);
+            scene.removeTexture();
+            panel.showScene(scene, new com.cgvsu.render_engine.RenderCapabilities(true, true, true));
+            assertTrue(texture.isDisabled());
+            assertFalse(texture.isSelected());
+            var other = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
+            panel.showScene(other, com.cgvsu.render_engine.RenderCapabilities.WIREFRAME_ONLY);
+            assertTrue(wireframe.isSelected());
+            assertFalse(texture.isSelected());
+            assertFalse(lighting.isSelected());
+            assertEquals(4, changes[0]); // Rebinding must not write into either scene.
+            return null;
+        });
+    }
+
+    @Test
+    void exportOptionsDialogDefaultsToTransformsAllowsLocalCoordinatesAndCancel() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                for (int action = 0; action < 3; action++) {
+                    int selectedAction = action;
+                    var answered = new CompletableFuture<Void>();
+                    Platform.runLater(() -> {
+                        try {
+                            var window = javafx.stage.Window.getWindows().stream()
+                                    .filter(w -> w instanceof Stage stage && stage.getOwner() == view.stage).findFirst().orElseThrow();
+                            var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
+                            var apply = (CheckBox) pane.lookup("#applyExportTransforms");
+                            assertTrue(apply.isSelected());
+                            if (selectedAction == 1) apply.setSelected(false);
+                            ((Button) pane.lookupButton(selectedAction == 2 ? ButtonType.CANCEL : ButtonType.OK)).fire();
+                            answered.complete(null);
+                        } catch (Throwable failure) {
+                            for (var window : java.util.List.copyOf(javafx.stage.Window.getWindows())) {
+                                if (window instanceof Stage stage && stage.getOwner() == view.stage) stage.hide();
+                            }
+                            answered.completeExceptionally(failure);
+                        }
+                    });
+                    var result = ExportOptionsDialog.show(view.stage);
+                    assertTrue(answered.isDone());
+                    answered.join();
+                    if (action == 2) assertTrue(result.isEmpty());
+                    else assertEquals(action == 0 ? com.cgvsu.scene.ExportMode.APPLY_TRANSFORMS
+                            : com.cgvsu.scene.ExportMode.LOCAL_COORDINATES, result.orElseThrow());
+                }
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void localExportKeepsCommittedGeometryButDoesNotMarkTransformsSaved(@TempDir Path directory) throws Exception {
+        View view = onFx(ApplicationStartupTest::openView);
+        Path output = directory.resolve("local.obj");
+        try {
+            onFx(() -> {
+                var scene = view.active();
+                scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
+                scene.getModel().setVertex(2, new com.cgvsu.math.Vector3f(0, 3, 0));
+                scene.getTransform().setTranslation(new javax.vecmath.Vector3f(10, 0, 0));
+                return observe(view.controller.saveModel(scene, output, com.cgvsu.scene.ExportMode.LOCAL_COORDINATES));
+            }).get(20, TimeUnit.SECONDS);
+            var exported = ObjReader.readFile(output);
+            assertEquals(-1, exported.getVertex(0).x);
+            assertEquals(3, exported.getVertex(2).y);
+            onFx(() -> {
+                assertTrue(view.active().hasUnsavedChanges());
+                assertEquals(10, view.active().getTransform().getTranslation().x);
+                view.active().getTransform().reset();
+                assertFalse(view.active().hasUnsavedChanges());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                closeView(view);
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void textureLoadStaysWithOriginatingTabAndCanBeRemoved(@TempDir Path directory) throws Exception {
+        Path image = directory.resolve("texture.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB),
+                "png", image.toFile());
+        View view = onFx(ApplicationStartupTest::openView);
+        try {
+            var original = view.active();
+            onFx(() -> {
+                original.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
+                var task = view.controller.loadTexture(original, image);
+                var done = observe(task);
+                view.add.fire();
+                return done;
+            }).get(20, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertNull(view.active().getTexture());
+                assertNotNull(original.getTexture());
+                assertFalse(original.hasUnsavedChanges());
+                view.tabs.getSelectionModel().selectFirst();
+                assertTrue(view.<Label>node("textureName").getText().contains("texture.png"));
+                assertTrue(view.<Label>node("textureHint").getText().contains("requires UV"));
+                assertTrue(view.<CheckBox>node("renderTexture").isDisabled());
+                view.<Button>node("removeTexture").fire();
+                assertNull(original.getTexture());
+                assertEquals("No texture", view.<Label>node("textureName").getText());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                closeView(view);
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void failedTextureLoadKeepsPreviousImageAndUnsavedState(@TempDir Path directory) throws Exception {
+        var workspace = new com.cgvsu.scene.SceneWorkspace();
+        var scene = workspace.getActiveDocument();
+        var previous = new com.cgvsu.scene.TextureData(directory.resolve("previous.png"), 1, 1, new int[]{0xffabcdef});
+        var reported = new CompletableFuture<Throwable>();
+        var operations = new SceneFileOperations(workspace, () -> 1, () -> {
+        },
+                (title, document, file, failure) -> reported.complete(failure));
+        try {
+            var failed = onFx(() -> {
+                scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
+                scene.getTransform().setTranslation(new javax.vecmath.Vector3f(1, 0, 0));
+                scene.setTexture(previous);
+                return observe(operations.loadTexture(scene, directory.resolve("missing.png")));
+            });
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
+            assertInstanceOf(java.io.IOException.class, reported.get(20, TimeUnit.SECONDS));
+            onFx(() -> {
+                assertSame(previous, scene.getTexture());
+                assertFalse(scene.isBusy());
+                assertTrue(scene.hasUnsavedChanges());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
+    }
+
     private static CompletableFuture<DialogPane> answerUnsavedDialog(View view, ButtonType answer) {
         CompletableFuture<DialogPane> response = new CompletableFuture<>();
         Platform.runLater(() -> {
