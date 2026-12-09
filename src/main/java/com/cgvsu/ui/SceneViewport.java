@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
 import com.cgvsu.render.ViewportFrame;
 import com.cgvsu.render_engine.RenderEngine;

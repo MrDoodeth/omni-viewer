@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.error;
 
 import org.junit.jupiter.api.Test;
 

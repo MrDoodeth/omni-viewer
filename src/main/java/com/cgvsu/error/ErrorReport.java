@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.error;
 
 import com.cgvsu.objreader.ObjReaderException;
 import com.cgvsu.objwriter.ObjWriterException;
@@ -22,8 +22,8 @@ import java.util.concurrent.ExecutionException;
 /**
  * Human-readable error information, kept independent of JavaFX.
  */
-record ErrorReport(String title, String heading, String message, String details) {
-    static ErrorReport file(String title, String scene, Path path, Throwable failure) {
+public record ErrorReport(String title, String heading, String message, String details) {
+    public static ErrorReport file(String title, String scene, Path path, Throwable failure) {
         rethrowFatal(failure);
         Throwable cause = unwrap(failure);
         String context = "Scene: " + scene + "\nFile: " + path.toAbsolutePath().normalize();
@@ -59,21 +59,21 @@ record ErrorReport(String title, String heading, String message, String details)
         return create(title, heading, context + "\n\n" + explanation, failure);
     }
 
-    static ErrorReport unexpected(String context, Throwable failure) {
+    public static ErrorReport unexpected(String context, Throwable failure) {
         rethrowFatal(failure);
         return create("Omni Viewer — Error", "An unexpected error occurred",
                 context + "\n\nThe last action could not be completed. Review the scene before continuing.\n"
                         + "If the problem repeats, restart Omni Viewer and share the technical details.", failure);
     }
 
-    static ErrorReport rendering(String scene, Throwable failure) {
+    public static ErrorReport rendering(String scene, Throwable failure) {
         rethrowFatal(failure);
         return create("Omni Viewer — Preview error", "Cannot draw this frame",
                 "Scene: " + scene + "\n\nAn error occurred while drawing this scene.\n"
                         + "Reload the model to try again. Other scenes remain available.", failure);
     }
 
-    static ErrorReport startup(Throwable failure) {
+    public static ErrorReport startup(Throwable failure) {
         rethrowFatal(failure);
         return create("Omni Viewer — Startup error", "Cannot start Omni Viewer",
                 "The application could not be initialized. Close this window and try restarting.\n"
@@ -102,7 +102,7 @@ record ErrorReport(String title, String heading, String message, String details)
      * Never promise recovery from a broken VM, class linkage or forced thread termination.
      */
     @SuppressWarnings("removal") // Legacy ThreadDeath must not be swallowed, even on JDKs that deprecate it.
-    static void rethrowFatal(Throwable failure) {
+    public static void rethrowFatal(Throwable failure) {
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         while (failure != null && visited.add(failure)) {
             if (failure instanceof VirtualMachineError fatal) throw fatal;

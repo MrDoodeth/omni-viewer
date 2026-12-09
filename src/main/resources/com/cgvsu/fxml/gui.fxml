@@ -5,7 +5,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.*?>
-<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.GuiController" stylesheets="@../theme.css">
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.GuiController" stylesheets="@../theme.css">
     <top>
         <MenuBar>
             <Menu mnemonicParsing="false" text="File">

@@ -1,5 +1,9 @@
-package com.cgvsu;
+package com.cgvsu.app;
 
+import com.cgvsu.error.ErrorDialogs;
+import com.cgvsu.error.ErrorReport;
+import com.cgvsu.error.UncaughtErrors;
+import com.cgvsu.ui.GuiController;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -26,7 +30,7 @@ public class Simple3DViewer extends Application {
         });
         FXMLLoader loader = new FXMLLoader();
         try {
-            loader.setLocation(Objects.requireNonNull(getClass().getResource("fxml/gui.fxml")));
+            loader.setLocation(Objects.requireNonNull(getClass().getResource("/com/cgvsu/fxml/gui.fxml")));
             Parent viewport = loader.load();
             controller = loader.getController();
 
@@ -35,7 +39,7 @@ public class Simple3DViewer extends Application {
             stage.setMinHeight(480);
 
             stage.setTitle("Omni Viewer");
-            stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("icon.png"))));
+            stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("/com/cgvsu/icon.png"))));
             stage.setScene(scene);
             stage.setOnCloseRequest(event -> {
                 try {

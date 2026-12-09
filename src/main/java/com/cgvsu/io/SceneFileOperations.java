@@ -1,5 +1,6 @@
-package com.cgvsu;
+package com.cgvsu.io;
 
+import com.cgvsu.error.ErrorReport;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objwriter.ObjWriter;
@@ -16,9 +17,9 @@ import java.util.function.DoubleSupplier;
 /**
  * Background import/export of detached data, with callbacks for the originating tab.
  */
-final class SceneFileOperations {
+public final class SceneFileOperations {
     @FunctionalInterface
-    interface ErrorHandler {
+    public interface ErrorHandler {
         void accept(String title, SceneDocument scene, Path path, Throwable error);
     }
 
@@ -28,19 +29,19 @@ final class SceneFileOperations {
     private final ErrorHandler errorHandler;
     private boolean disposed;
 
-    SceneFileOperations(SceneWorkspace workspace, DoubleSupplier aspectRatio, Runnable stateChanged, ErrorHandler errorHandler) {
+    public SceneFileOperations(SceneWorkspace workspace, DoubleSupplier aspectRatio, Runnable stateChanged, ErrorHandler errorHandler) {
         this.workspace = workspace;
         this.aspectRatio = aspectRatio;
         this.stateChanged = stateChanged;
         this.errorHandler = errorHandler;
     }
 
-    Task<Model> load(SceneDocument scene, Path file) {
+    public Task<Model> load(SceneDocument scene, Path file) {
         return run(scene, "Cannot load model", file, () -> ObjReader.readFile(file),
                 model -> scene.installModel(model, file, (float) aspectRatio.getAsDouble()));
     }
 
-    Task<Path> save(SceneDocument scene, Path file) {
+    public Task<Path> save(SceneDocument scene, Path file) {
         requireAvailable(scene);
         if (scene.getModel() == null) throw new IllegalStateException("An empty scene cannot be exported.");
         Model snapshot = scene.getTransform().applyTo(scene.getModel());
@@ -100,7 +101,7 @@ final class SceneFileOperations {
         return task;
     }
 
-    void dispose() {
+    public void dispose() {
         disposed = true; // Closing never waits for a worker; no callback may update a closed window.
     }
 }

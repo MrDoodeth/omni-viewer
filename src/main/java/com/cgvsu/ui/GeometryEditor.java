@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
 import com.cgvsu.editing.MeshPicker;
 import com.cgvsu.editor.MeshEditState;

@@ -1,5 +1,8 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
+import com.cgvsu.error.ErrorDialogs;
+import com.cgvsu.error.ErrorReport;
+import com.cgvsu.io.SceneFileOperations;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
@@ -54,7 +57,7 @@ public class GuiController {
     /**
      * Called by the window close handler on the JavaFX thread.
      */
-    boolean requestClose() {
+    public boolean requestClose() {
         if (geometryEditor != null && geometryEditor.hasEdits()) {
             Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                     "Discard open geometry edit sessions and close?", ButtonType.OK, ButtonType.CANCEL);
@@ -69,7 +72,7 @@ public class GuiController {
         return true;
     }
 
-    void dispose() {
+    public void dispose() {
         if (disposed) return;
         disposed = true;
         disposeSafely(errors::close);
@@ -134,7 +137,7 @@ public class GuiController {
         errors.show(ErrorReport.rendering(workspace.getActiveDocument().getDisplayName(), failure));
     }
 
-    void showUnexpectedError(Thread thread, Throwable failure) {
+    public void showUnexpectedError(Thread thread, Throwable failure) {
         if (disposed) {
             failure.printStackTrace(System.err);
             return;

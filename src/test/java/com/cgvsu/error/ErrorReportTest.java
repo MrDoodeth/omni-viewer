@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.error;
 
 import com.cgvsu.objreader.ObjReaderException;
 import com.cgvsu.objwriter.ObjWriterException;

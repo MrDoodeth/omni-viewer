@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
 import javafx.scene.control.Dialog;
 import javafx.scene.paint.Color;
@@ -8,7 +8,7 @@ import java.util.Objects;
 /**
  * Canvas colors mirror the icon palette in theme.css; native window chrome stays OS-managed.
  */
-final class UiTheme {
+public final class UiTheme {
     static final Color WIREFRAME = Color.web("#7697e8");
     static final Color VERTEX = Color.web("#25d9f5");
     static final Color SELECTION = Color.web("#d4a0ff");
@@ -18,10 +18,10 @@ final class UiTheme {
     }
 
     static String stylesheet() {
-        return Objects.requireNonNull(UiTheme.class.getResource("theme.css")).toExternalForm();
+        return Objects.requireNonNull(UiTheme.class.getResource("/com/cgvsu/theme.css")).toExternalForm();
     }
 
-    static void apply(Dialog<?> dialog) {
+    public static void apply(Dialog<?> dialog) {
         var stylesheets = dialog.getDialogPane().getStylesheets();
         if (!stylesheets.contains(stylesheet())) stylesheets.add(stylesheet());
     }

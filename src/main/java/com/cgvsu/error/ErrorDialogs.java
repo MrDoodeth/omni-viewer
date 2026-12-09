@@ -1,5 +1,6 @@
-package com.cgvsu;
+package com.cgvsu.error;
 
+import com.cgvsu.ui.UiTheme;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -14,21 +15,21 @@ import java.util.function.Supplier;
 /**
  * Displays each error directly in a non-modal OK dialog.
  */
-final class ErrorDialogs implements AutoCloseable {
+public final class ErrorDialogs implements AutoCloseable {
     private final Supplier<Window> owner;
     private final List<Alert> dialogs = new ArrayList<>();
     private volatile boolean closed;
 
-    ErrorDialogs(Supplier<Window> owner) {
+    public ErrorDialogs(Supplier<Window> owner) {
         this.owner = owner;
     }
 
-    void show(ErrorReport report) {
+    public void show(ErrorReport report) {
         show(report, () -> {
         });
     }
 
-    void show(ErrorReport report, Runnable onDismiss) {
+    public void show(ErrorReport report, Runnable onDismiss) {
         if (closed) return;
         if (!Platform.isFxApplicationThread()) {
             Platform.runLater(() -> show(report, onDismiss));

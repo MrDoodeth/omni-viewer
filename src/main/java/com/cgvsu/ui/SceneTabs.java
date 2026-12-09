@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;

@@ -1,5 +1,9 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
+import com.cgvsu.app.Simple3DViewer;
+import com.cgvsu.error.ErrorDialogs;
+import com.cgvsu.error.ErrorReport;
+import com.cgvsu.io.SceneFileOperations;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.scene.SceneDocument;
 import javafx.application.Platform;
@@ -72,7 +76,7 @@ class ApplicationStartupTest {
     }
 
     private static View openView() throws Exception {
-        FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("fxml/gui.fxml"));
+        FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/gui.fxml"));
         BorderPane root = loader.load();
         Stage stage = new Stage();
         stage.setScene(new Scene(root, 1000, 700));

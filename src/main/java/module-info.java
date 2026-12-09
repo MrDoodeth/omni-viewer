@@ -6,4 +6,5 @@ open module com.cgvsu {
 
 
     exports com.cgvsu;
+    exports com.cgvsu.app;
 }

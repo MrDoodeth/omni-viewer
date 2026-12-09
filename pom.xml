@@ -38,7 +38,7 @@
             <plugin>
                 <groupId>org.openjfx</groupId><artifactId>javafx-maven-plugin</artifactId><version>0.0.8</version>
                 <configuration>
-                    <mainClass>com.cgvsu/com.cgvsu.Simple3DViewer</mainClass>
+                    <mainClass>com.cgvsu/com.cgvsu.app.Simple3DViewer</mainClass>
                     <options><option>--enable-native-access=javafx.graphics</option></options>
                 </configuration>
             </plugin>

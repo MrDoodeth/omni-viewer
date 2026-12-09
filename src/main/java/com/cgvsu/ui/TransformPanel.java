@@ -1,4 +1,4 @@
-package com.cgvsu;
+package com.cgvsu.ui;
 
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.ModelTransform;
