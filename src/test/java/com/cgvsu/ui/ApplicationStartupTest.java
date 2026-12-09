@@ -163,6 +163,9 @@ class ApplicationStartupTest {
                 assertEquals(0, corners.getTopRightHorizontalRadius());
                 assertEquals(5, corners.getBottomLeftHorizontalRadius());
                 assertEquals(5, corners.getBottomRightHorizontalRadius());
+                var stroke = tab.getBorder().getStrokes().getFirst();
+                assertEquals(2, stroke.getWidths().getTop());
+                assertEquals(0, stroke.getWidths().getBottom());
                 // The header's local bottom edge is the visible top edge for Side.BOTTOM.
                 assertTrue(tab.localToScene(0, 0).getY() > tab.localToScene(0, tab.getHeight()).getY());
             } finally {
