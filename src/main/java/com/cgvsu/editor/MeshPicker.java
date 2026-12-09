@@ -1,4 +1,4 @@
-package com.cgvsu.editing;
+package com.cgvsu.editor;
 
 import com.cgvsu.model.Model;
 

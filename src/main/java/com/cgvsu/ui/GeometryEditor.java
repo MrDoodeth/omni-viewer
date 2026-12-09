@@ -1,7 +1,7 @@
 package com.cgvsu.ui;
 
-import com.cgvsu.editing.MeshPicker;
 import com.cgvsu.editor.MeshEditState;
+import com.cgvsu.editor.MeshPicker;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.ViewportFrame;
 import com.cgvsu.scene.SceneDocument;

@@ -1,7 +1,5 @@
 package com.cgvsu.editor;
 
-import com.cgvsu.editing.MeshPicker;
-import com.cgvsu.editing.MeshTopology;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 

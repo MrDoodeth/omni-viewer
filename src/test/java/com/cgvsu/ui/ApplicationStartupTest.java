@@ -408,7 +408,7 @@ class ApplicationStartupTest {
                 view.<Button>node("editMode").fire();
                 Canvas canvas = view.node("canvas");
                 var frame = com.cgvsu.render_engine.ViewportFrame.capture(first, first.getModel(), canvas.getWidth(), canvas.getHeight());
-                var picker = new com.cgvsu.editing.MeshPicker(first.getModel()).frame(
+                var picker = new com.cgvsu.editor.MeshPicker(first.getModel()).frame(
                         frame.modelViewProjection(), frame.width(), frame.height());
                 var a = picker.vertex(0);
                 var b = picker.vertex(1);

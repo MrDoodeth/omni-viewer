@@ -1,6 +1,5 @@
 package com.cgvsu.editor;
 
-import com.cgvsu.editing.MeshPicker;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;

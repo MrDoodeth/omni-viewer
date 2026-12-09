@@ -1,6 +1,6 @@
 package com.cgvsu.objwriter;
 
-import com.cgvsu.editing.MeshTopology;
+import com.cgvsu.editor.MeshTopology;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.scene.ModelTransform;
 import org.junit.jupiter.api.Test;

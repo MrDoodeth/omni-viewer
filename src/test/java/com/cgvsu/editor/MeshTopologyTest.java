@@ -1,4 +1,4 @@
-package com.cgvsu.editing;
+package com.cgvsu.editor;
 
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class MeshTopologyTest {
     private Model mesh() {

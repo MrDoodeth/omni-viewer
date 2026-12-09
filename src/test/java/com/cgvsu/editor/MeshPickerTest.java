@@ -1,4 +1,4 @@
-package com.cgvsu.editing;
+package com.cgvsu.editor;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
