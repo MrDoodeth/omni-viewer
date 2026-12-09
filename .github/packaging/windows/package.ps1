@@ -50,7 +50,9 @@ for ($attempt = 1; $attempt -le 5; $attempt++) {
     if ($attempt -lt 5) { Start-Sleep -Seconds ([Math]::Min(5 * $attempt, 20)) }
 }
 if (-not $downloaded) { throw 'Could not download a valid NSIS 3.13 archive after 5 attempts.' }
-Expand-Archive $archive -DestinationPath $work
+# Avoid Expand-Archive module/.NET overload mismatches under Windows PowerShell 5.1.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $work)
 $exe = Join-Path $work 'OmniViewer-windows-x64.exe'
 & (Join-Path $work 'nsis-3.13\makensis.exe') "/DAPP_IMAGE=$imageDir\OmniViewer" "/DOUTPUT=$exe" "/DICON=$ico" '.github/packaging/windows/portable.nsi'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
