@@ -24,7 +24,7 @@ class MeshPickerTest {
     }
 
     @Test
-    void hitPayloadMustMatchItsSelectionMode() {
+    void hitPayloadMustMatchSelectionMode() {
         assertThrows(IllegalArgumentException.class, () -> new MeshPicker.Hit(MeshPicker.Mode.VERTICES, -1, null));
         assertThrows(IllegalArgumentException.class,
                 () -> new MeshPicker.Hit(MeshPicker.Mode.FACES, 0, new MeshTopology.Edge(0, 1)));
@@ -33,40 +33,26 @@ class MeshPickerTest {
     }
 
     @Test
-    void picksNearestProjectedVertexWithPixelToleranceAndStableTieBreak() {
+    void picksVerticesWithEightPixelToleranceAndRejectsOutsideViewport() {
         var frame = new MeshPicker(triangle()).frame(identity(), 201, 201);
-        assertEquals(MeshPicker.Hit.vertex(0), frame.pick(MeshPicker.Mode.VERTICES, 54, 153, false));
-        assertNull(frame.pick(MeshPicker.Mode.VERTICES, 60, 160, true));
-        assertNull(frame.pick(MeshPicker.Mode.VERTICES, -1, 50, true));
+        assertEquals(MeshPicker.Hit.vertex(0), frame.pick(MeshPicker.Mode.VERTICES, 54, 153));
+        assertNull(frame.pick(MeshPicker.Mode.VERTICES, 60, 160));
+        assertNull(frame.pick(MeshPicker.Mode.VERTICES, -1, 50));
+        assertNull(frame.pick(MeshPicker.Mode.VERTICES, Double.NaN, 50));
     }
 
     @Test
-    void picksEdgesIncludingClosingEdgeAndFaceInterior() {
+    void picksClosingEdgeAndFaceInteriorWithoutTriangleGeometry() {
         var frame = new MeshPicker(triangle()).frame(identity(), 201, 201);
-        assertEquals(MeshPicker.Hit.edge(new MeshTopology.Edge(0, 1)), frame.pick(MeshPicker.Mode.EDGES, 100, 152, false));
-        assertEquals(MeshPicker.Hit.edge(new MeshTopology.Edge(2, 0)), frame.pick(MeshPicker.Mode.EDGES, 75, 100, false));
-        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 100, false));
-        assertNull(frame.pick(MeshPicker.Mode.FACES, 10, 10, false));
+        assertEquals(MeshPicker.Hit.edge(new MeshTopology.Edge(0, 1)), frame.pick(MeshPicker.Mode.EDGES, 100, 152));
+        assertEquals(MeshPicker.Hit.edge(new MeshTopology.Edge(2, 0)), frame.pick(MeshPicker.Mode.EDGES, 75, 100));
+        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 100));
+        assertEquals(3, frame.face(0).size());
+        assertNull(frame.pick(MeshPicker.Mode.FACES, 10, 10));
     }
 
     @Test
-    void facePickingUsesBoundingHierarchyAcrossLargeOverlappingMeshes() {
-        var vertices = new java.util.ArrayList<Vector3f>();
-        var faces = new java.util.ArrayList<Polygon>();
-        for (int face = 0; face < 12; face++) {
-            float z = -.8f + face * .1f;
-            int first = vertices.size();
-            vertices.add(new Vector3f(-.5f, -.5f, z));
-            vertices.add(new Vector3f(.5f, -.5f, z));
-            vertices.add(new Vector3f(0, .5f, z));
-            faces.add(new Polygon(List.of(first, first + 1, first + 2)));
-        }
-        var frame = new MeshPicker(new Model(vertices, List.of(), List.of(), faces)).frame(identity(), 201, 201);
-        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 100, false));
-    }
-
-    @Test
-    void hiddenVertexAndEdgeRequireXrayAndNearestFaceWinsWithoutZbuffer() {
+    void hiddenVerticesAndEdgesCannotBeSelectedAndNearestFaceWins() {
         Model model = triangle();
         model.addVertex(new Vector3f(0, 0, .5f));
         model.addVertex(new Vector3f(.1f, 0, .5f));
@@ -74,15 +60,36 @@ class MeshPickerTest {
         model.addPolygon(new Polygon(List.of(3, 4, 5)));
         var frame = new MeshPicker(model).frame(identity(), 201, 201);
         assertFalse(frame.visibleVertex(3));
-        assertNull(frame.pick(MeshPicker.Mode.VERTICES, 100, 100, false));
-        assertEquals(MeshPicker.Hit.vertex(3), frame.pick(MeshPicker.Mode.VERTICES, 100, 100, true));
-        assertNull(frame.pick(MeshPicker.Mode.EDGES, 105, 100, false));
-        assertNotNull(frame.pick(MeshPicker.Mode.EDGES, 105, 100, true));
-        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 102, 98, false));
+        assertNull(frame.pick(MeshPicker.Mode.VERTICES, 100, 100));
+        assertNull(frame.pick(MeshPicker.Mode.EDGES, 105, 100));
+        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 102, 98));
     }
 
     @Test
-    void projectionUsesModelTransformAndPerspective() {
+    void concavePolygonContainmentAndOverlayPreserveWholeOutlineInEitherWinding() {
+        var vertices = List.of(new Vector3f(-.8f, -.8f, 0), new Vector3f(.8f, -.8f, 0),
+                new Vector3f(.8f, .8f, 0), new Vector3f(0, 0, 0), new Vector3f(-.8f, .8f, 0));
+        for (var ring : List.of(List.of(0, 1, 2, 3, 4), List.of(4, 3, 2, 1, 0))) {
+            Model model = new Model(vertices, List.of(), List.of(), List.of(new Polygon(ring)));
+            var frame = new MeshPicker(model).frame(identity(), 201, 201);
+            assertNull(frame.pick(MeshPicker.Mode.FACES, 100, 40));
+            assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 150));
+            assertEquals(5, frame.face(0).size());
+            assertEquals(ring, model.getPolygon(0).getVertexIndices());
+        }
+    }
+
+    @Test
+    void collinearLeadingCornersStillDefineASelectablePolygon() {
+        Model model = new Model(List.of(new Vector3f(-.5f, -.5f, 0), new Vector3f(0, -.5f, 0),
+                new Vector3f(.5f, -.5f, 0), new Vector3f(.5f, .5f, 0), new Vector3f(-.5f, .5f, 0)),
+                List.of(), List.of(), List.of(new Polygon(List.of(0, 1, 2, 3, 4))));
+        assertEquals(MeshPicker.Hit.face(0), new MeshPicker(model).frame(identity(), 201, 201)
+                .pick(MeshPicker.Mode.FACES, 100, 100));
+    }
+
+    @Test
+    void projectionUsesTransformsAndPerspective() {
         Matrix4f mvp = GraphicConveyor.perspective(1, 1, .1f, 100);
         Matrix4f translation = identity();
         translation.m23 = 3;
@@ -90,89 +97,43 @@ class MeshPickerTest {
         mvp.mul(translation);
         var frame = new MeshPicker(triangle()).frame(mvp, 801, 801);
         var p = frame.vertex(0);
-        assertNotNull(p);
-        assertEquals(MeshPicker.Hit.vertex(0), frame.pick(MeshPicker.Mode.VERTICES, p.x(), p.y(), false));
-        assertNotNull(frame.pick(MeshPicker.Mode.FACES, frame.vertex(2).x(), 400, false));
+        assertEquals(MeshPicker.Hit.vertex(0), frame.pick(MeshPicker.Mode.VERTICES, p.x(), p.y()));
+        assertNotNull(frame.pick(MeshPicker.Mode.FACES, frame.vertex(2).x(), 400));
     }
 
     @Test
-    void concaveFaceDoesNotSelectEmptyNotchInEitherWinding() {
-        var vertices = List.of(new Vector3f(-.8f, -.8f, 0), new Vector3f(.8f, -.8f, 0),
-                new Vector3f(.8f, .8f, 0), new Vector3f(0, 0, 0), new Vector3f(-.8f, .8f, 0));
-        for (var ring : List.of(List.of(0, 1, 2, 3, 4), List.of(4, 3, 2, 1, 0))) {
-            Model model = new Model(vertices, List.of(), List.of(), List.of(new Polygon(ring)));
-            var picker = new MeshPicker(model);
-            // Collinear vertices introduced by clipping can be omitted without changing the surface.
-            assertTrue(picker.triangles().size() >= 2);
-            var frame = picker.frame(identity(), 201, 201);
-            assertNull(frame.pick(MeshPicker.Mode.FACES, 100, 40, false));
-            assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 150, false));
-            assertEquals(5, model.getPolygon(0).getVertexIndices().size());
-        }
-    }
-
-    @Test
-    void singularTransformAndDegenerateFacesDoNotThrowAndDepthIsClipped() {
-        Matrix4f zero = new Matrix4f();
+    void collapsedOrClippedFacesAreNotSelectableAndDoNotThrow() {
         var picker = new MeshPicker(triangle());
-        assertNull(picker.frame(zero, 201, 201).pick(MeshPicker.Mode.FACES, 100, 100, false));
+        assertNull(picker.frame(new Matrix4f(), 201, 201).pick(MeshPicker.Mode.FACES, 100, 100));
         Matrix4f outside = identity();
         outside.m23 = 2;
-        assertNull(picker.frame(outside, 201, 201).pick(MeshPicker.Mode.VERTICES, 50, 150, true));
+        assertNull(picker.frame(outside, 201, 201).pick(MeshPicker.Mode.VERTICES, 50, 150));
         Model degenerate = new Model(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0), new Vector3f(2, 0, 0)),
                 List.of(), List.of(), List.of(new Polygon(List.of(0, 1, 2))));
-        assertTrue(MeshTriangles.build(degenerate).isEmpty());
+        assertNull(new MeshPicker(degenerate).frame(identity(), 201, 201).pick(MeshPicker.Mode.FACES, 100, 100));
+        Matrix4f behind = GraphicConveyor.perspective(1, 1, .1f, 100);
+        Matrix4f shift = identity();
+        shift.m23 = -3;
+        behind.mul(shift);
+        assertNull(picker.frame(behind, 201, 201).pick(MeshPicker.Mode.VERTICES, 50, 150));
     }
 
     @Test
-    void boundingHierarchyFindsOccludersAcrossMultipleLeaves() {
-        Model model = triangle();
-        // Many separated faces force hierarchy subdivision; a central front face still occludes the back point.
-        for (int i = 0; i < 30; i++) {
-            int first = model.getVertexCount();
-            float x = 2 + i;
-            model.addVertex(new Vector3f(x, 0, 0));
-            model.addVertex(new Vector3f(x + .5f, 0, 0));
-            model.addVertex(new Vector3f(x, .5f, 0));
-            model.addPolygon(new Polygon(List.of(first, first + 1, first + 2)));
-        }
-        int hidden = model.getVertexCount();
-        model.addVertex(new Vector3f(0, 0, .5f));
-        var frame = new MeshPicker(model).frame(identity(), 201, 201);
-        assertFalse(frame.visibleVertex(hidden));
-        assertTrue(frame.visibleVertex(0));
-        assertNull(frame.pick(MeshPicker.Mode.VERTICES, 100, 100, false));
-        assertEquals(MeshPicker.Hit.vertex(hidden), frame.pick(MeshPicker.Mode.VERTICES, 100, 100, true));
-    }
-
-    @Test
-    void nearestDepthBreaksCoincidentVertexTieAndBehindCameraCannotBePicked() {
+    void overlappingProjectedVerticesPreferNearestDepth() {
         Model model = triangle();
         model.addVertex(new Vector3f(-.5f, -.5f, -.5f));
         var frame = new MeshPicker(model).frame(identity(), 201, 201);
-        assertEquals(MeshPicker.Hit.vertex(3), frame.pick(MeshPicker.Mode.VERTICES, 50, 150, true));
-        Matrix4f behind = GraphicConveyor.perspective(1, 1, .1f, 100);
-        Matrix4f translation = identity();
-        translation.m23 = -3;
-        behind.mul(translation);
-        assertNull(new MeshPicker(model).frame(behind, 201, 201).pick(MeshPicker.Mode.VERTICES, 50, 150, true));
+        assertEquals(MeshPicker.Hit.vertex(3), frame.pick(MeshPicker.Mode.VERTICES, 50, 150));
     }
 
     @Test
-    void exampleModelsBuildPickingGeometryWithoutChangingTheirPolygons() throws Exception {
-        for (String name : List.of("Teapot.obj", "Torus.obj")) {
-            var path = java.nio.file.Path.of(java.util.Objects.requireNonNull(
-                    getClass().getResource("/examples/" + name)).toURI());
-            Model model = com.cgvsu.objreader.ObjReader.readFile(path);
-            long revision = model.getRevision();
-            var picker = new MeshPicker(model);
-            assertFalse(picker.triangles().isEmpty());
-            assertFalse(picker.edges().isEmpty());
-            assertEquals(revision, model.getRevision());
-            for (var triangle : picker.triangles()) {
-                var ring = model.getPolygon(triangle.face()).getVertexIndices();
-                assertTrue(ring.containsAll(List.of(triangle.a(), triangle.b(), triangle.c())));
-            }
-        }
+    void depthIsComparedAtClickInsteadOfUsingAveragePolygonDepth() {
+        Model model = new Model(List.of(new Vector3f(-.5f, -.5f, -.4f), new Vector3f(.5f, -.5f, .4f),
+                new Vector3f(0, .5f, 0), new Vector3f(-.5f, -.5f, 0), new Vector3f(.5f, -.5f, 0),
+                new Vector3f(0, .5f, 0)), List.of(), List.of(),
+                List.of(new Polygon(List.of(0, 1, 2)), new Polygon(List.of(3, 4, 5))));
+        var frame = new MeshPicker(model).frame(identity(), 201, 201);
+        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 75, 125));
+        assertEquals(MeshPicker.Hit.face(1), frame.pick(MeshPicker.Mode.FACES, 125, 125));
     }
 }

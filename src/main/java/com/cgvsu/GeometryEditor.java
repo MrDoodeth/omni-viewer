@@ -12,10 +12,17 @@ import javafx.geometry.Point2D;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.*;
-import javafx.scene.input.*;
-import javafx.scene.layout.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
-import java.util.*;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Viewport tools and detached edit sessions, retained independently for each tab.
@@ -27,7 +34,6 @@ final class GeometryEditor {
     private final Runnable changed;
     private final Map<SceneDocument, MeshEditState> edits = new HashMap<>();
     private final Button start = new Button("Edit Mode"), apply = new Button("Apply"), cancel = new Button("Cancel");
-    private final CheckBox xray = new CheckBox("X-Ray");
     private final Label status = new Label();
     private final ToggleGroup modes = new ToggleGroup();
     private final Map<MeshPicker.Mode, ToggleButton> modeButtons = new EnumMap<>(MeshPicker.Mode.class);
@@ -48,7 +54,6 @@ final class GeometryEditor {
         start.setId("editMode");
         apply.setId("applyGeometry");
         cancel.setId("cancelGeometry");
-        xray.setId("geometryXRay");
         status.setId("geometryStatus");
         FlowPane tools = new FlowPane(6, 4);
         tools.getChildren().add(start);
@@ -77,7 +82,7 @@ final class GeometryEditor {
             modeButtons.put(mode, button);
             tools.getChildren().add(button);
         }
-        tools.getChildren().addAll(xray, apply, cancel);
+        tools.getChildren().addAll(apply, cancel);
         toolbar.getChildren().addAll(tools, status);
         status.setWrapText(true);
         start.setOnAction(event -> {
@@ -89,15 +94,6 @@ final class GeometryEditor {
         });
         apply.setOnAction(event -> finish(true));
         cancel.setOnAction(event -> finish(false));
-        xray.setOnAction(event -> {
-            MeshEditState edit = active();
-            if (edit != null && uiState != null && uiState.canEditGeometry()) {
-                edit.setXray(xray.isSelected());
-                changed.run();
-                viewport.requestFocus();
-            }
-        });
-        xray.setTooltip(new Tooltip("Allow picking hidden vertices and edges. Faces always choose the nearest surface."));
         viewport.addEventHandler(MouseEvent.MOUSE_CLICKED, click);
         viewport.addEventHandler(KeyEvent.KEY_PRESSED, key);
     }
@@ -123,8 +119,6 @@ final class GeometryEditor {
             entry.getValue().setDisable(!uiState.canEditGeometry() || edit == null);
             entry.getValue().setSelected(edit != null && edit.mode() == entry.getKey());
         }
-        xray.setDisable(!uiState.canEditGeometry() || edit == null);
-        xray.setSelected(edit != null && edit.xray());
         apply.setDisable(!uiState.canEditGeometry() || edit == null);
         cancel.setDisable(!uiState.canEditGeometry() || edit == null);
         if (edit == null) status.setText("Edit Mode: select geometry in the viewport");
@@ -154,7 +148,7 @@ final class GeometryEditor {
                 || event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()) return;
         Point2D point = canvas.sceneToLocal(event.getSceneX(), event.getSceneY());
-        var hit = frame(edit).pick(edit.mode(), point.getX(), point.getY(), edit.xray());
+        var hit = frame(edit).pick(edit.mode(), point.getX(), point.getY());
         edit.select(hit, event.isShiftDown());
         changed.run();
         viewport.requestFocus();
@@ -180,13 +174,13 @@ final class GeometryEditor {
         graphics.save();
         try {
             graphics.setFill(UiTheme.FACE_SELECTION);
-            for (var triangle : picker.triangles()) {
-                if (!selectedHits.contains(MeshPicker.Hit.face(triangle.face()))) continue;
-                var a = frame.vertex(triangle.a());
-                var b = frame.vertex(triangle.b());
-                var c = frame.vertex(triangle.c());
-                if (!frame.inDepth(a) || !frame.inDepth(b) || !frame.inDepth(c)) continue;
-                graphics.fillPolygon(new double[]{a.x(), b.x(), c.x()}, new double[]{a.y(), b.y(), c.y()}, 3);
+            graphics.setFillRule(javafx.scene.shape.FillRule.EVEN_ODD);
+            for (var hit : selectedHits) {
+                if (hit.mode() != MeshPicker.Mode.FACES) continue;
+                var points = frame.face(hit.index());
+                if (points.isEmpty()) continue;
+                graphics.fillPolygon(points.stream().mapToDouble(MeshPicker.Screen::x).toArray(),
+                        points.stream().mapToDouble(MeshPicker.Screen::y).toArray(), points.size());
             }
             graphics.setStroke(UiTheme.SELECTION);
             graphics.setLineWidth(3);
@@ -199,7 +193,7 @@ final class GeometryEditor {
             if (edit.mode() == MeshPicker.Mode.VERTICES) {
                 for (int i = 0; i < picker.vertexCount(); i++) {
                     var point = frame.vertex(i);
-                    if (!frame.inDepth(point) || (!edit.xray() && !frame.visibleVertex(i))) continue;
+                    if (!frame.visibleVertex(i)) continue;
                     boolean selected = selectedHits.contains(MeshPicker.Hit.vertex(i));
                     graphics.setFill(selected ? UiTheme.SELECTION : UiTheme.VERTEX);
                     double radius = selected ? 4 : 2.5;

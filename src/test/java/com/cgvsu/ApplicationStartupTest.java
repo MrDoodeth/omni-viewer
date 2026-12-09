@@ -104,6 +104,8 @@ class ApplicationStartupTest {
             try {
                 app.start(stage);
                 assertTrue(stage.isShowing());
+                assertNull(stage.getScene().getRoot().lookup("#geometryXRay"));
+                assertNull(stage.getScene().getRoot().lookup("#renderFailureOverlay"));
                 var menus = (MenuBar) ((BorderPane) stage.getScene().getRoot()).getTop();
                 var export = menus.getMenus().getFirst().getItems().get(2);
                 assertEquals("Export Model As…", export.getText());

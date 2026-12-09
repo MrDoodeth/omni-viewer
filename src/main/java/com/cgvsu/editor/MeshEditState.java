@@ -17,7 +17,6 @@ public final class MeshEditState implements AutoCloseable {
     private final SceneDocument.EditSession session;
     private final Set<MeshPicker.Hit> selected = new LinkedHashSet<>();
     private MeshPicker.Mode mode = MeshPicker.Mode.VERTICES;
-    private boolean xray;
     private boolean dirty;
     private long pickerRevision = -1;
     private MeshPicker picker;
@@ -37,14 +36,6 @@ public final class MeshEditState implements AutoCloseable {
     public void setMode(MeshPicker.Mode mode) {
         this.mode = java.util.Objects.requireNonNull(mode);
         selected.clear();
-    }
-
-    public boolean xray() {
-        return xray;
-    }
-
-    public void setXray(boolean xray) {
-        this.xray = xray;
     }
 
     public Set<MeshPicker.Hit> selected() {

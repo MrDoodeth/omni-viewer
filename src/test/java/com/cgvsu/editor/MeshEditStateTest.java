@@ -34,8 +34,6 @@ class MeshEditStateTest {
             assertTrue(edit.selected().isEmpty());
             edit.select(null, false);
             assertTrue(edit.selected().isEmpty());
-            edit.setXray(true);
-            assertTrue(edit.xray());
         }
         assertFalse(scene.isEditing());
     }
