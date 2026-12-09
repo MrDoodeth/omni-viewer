@@ -156,13 +156,14 @@ class ObjWriterTest {
     }
 
     @Test
-    void writesAndReplacesUtf8FileWithCyrillicPath(@TempDir Path directory) throws IOException {
+    void writesNewUtf8FileAndNeverReplacesIt(@TempDir Path directory) throws IOException {
         Path file = directory.resolve("моя модель.obj");
         Model model = ObjReader.read(COMPLETE_OBJ);
         ObjWriter.writeFile(file, model);
         assertModelEquals(model, ObjReader.readFile(file));
-        ObjWriter.writeFile(file, ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"));
-        assertEquals(1, ObjReader.readFile(file).getPolygonCount());
+        assertThrows(java.nio.file.FileAlreadyExistsException.class,
+                () -> ObjWriter.writeFile(file, ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3")));
+        assertEquals(4, ObjReader.readFile(file).getPolygonCount());
         try (var files = Files.list(directory)) {
             assertEquals(List.of(file), files.toList());
         }

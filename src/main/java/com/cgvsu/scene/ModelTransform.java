@@ -1,9 +1,16 @@
 package com.cgvsu.scene;
 
+import com.cgvsu.model.Model;
+import com.cgvsu.model.Polygon;
 import com.cgvsu.render_engine.GraphicConveyor;
 
+import javax.vecmath.Matrix3f;
 import javax.vecmath.Matrix4f;
+import javax.vecmath.SingularMatrixException;
 import javax.vecmath.Vector3f;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Per-document local-to-world transform. Angles are radians; M = T * Rz * Ry * Rx * S.
@@ -39,6 +46,55 @@ public final class ModelTransform {
 
     public Matrix4f toMatrix() {
         return GraphicConveyor.rotateScaleTranslate(scale, rotation, translation);
+    }
+
+    /**
+     * Detached export geometry: transforms are baked in, the displayed model is not changed.
+     */
+    public Model applyTo(Model model) {
+        Matrix4f matrix = toMatrix();
+        var vertices = model.getVertices();
+        for (var vertex : vertices) {
+            Vector3f transformed = GraphicConveyor.multiplyMatrix4ByVector3(matrix,
+                    new Vector3f(vertex.x, vertex.y, vertex.z));
+            vertex.x = transformed.x;
+            vertex.y = transformed.y;
+            vertex.z = transformed.z;
+        }
+        Matrix3f linear = new Matrix3f();
+        matrix.getRotationScale(linear);
+        boolean mirrored = linear.determinant() < 0;
+        var normals = model.getNormals();
+        try {
+            linear.invert();
+            linear.transpose();
+            for (var normal : normals) {
+                Vector3f transformed = new Vector3f(normal.x, normal.y, normal.z);
+                linear.transform(transformed);
+                double length = Math.sqrt((double) transformed.x * transformed.x
+                        + (double) transformed.y * transformed.y + (double) transformed.z * transformed.z);
+                if (!Double.isFinite(length)) throw new IllegalArgumentException("Transformed normal is not finite.");
+                normal.x = length == 0 ? 0 : (float) (transformed.x / length);
+                normal.y = length == 0 ? 0 : (float) (transformed.y / length);
+                normal.z = length == 0 ? 0 : (float) (transformed.z / length);
+            }
+        } catch (SingularMatrixException collapsed) {
+            normals = List.of(); // A zero scale has no inverse normal transform.
+        }
+        List<Polygon> polygons = new ArrayList<>();
+        for (var polygon : model.getPolygons()) {
+            polygons.add(new Polygon(ordered(polygon.getVertexIndices(), mirrored),
+                    ordered(polygon.getTextureVertexIndices(), mirrored),
+                    normals.isEmpty() ? List.of() : ordered(polygon.getNormalIndices(), mirrored)));
+        }
+        return new Model(vertices, model.getTextureVertices(), normals, polygons);
+    }
+
+    private static List<Integer> ordered(List<Integer> indices, boolean reverse) {
+        if (!reverse) return indices;
+        List<Integer> result = new ArrayList<>(indices);
+        Collections.reverse(result);
+        return result;
     }
 
     public void reset() {

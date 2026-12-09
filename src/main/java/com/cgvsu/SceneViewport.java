@@ -1,10 +1,8 @@
 package com.cgvsu;
 
+import com.cgvsu.render.ViewportFrame;
 import com.cgvsu.render_engine.RenderEngine;
 import com.cgvsu.render_engine.RenderStateTracker;
-import com.cgvsu.model.Model;
-import com.cgvsu.render.ViewportFrame;
-import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -13,8 +11,6 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -28,10 +24,6 @@ final class SceneViewport {
     private GeometryEditor editor;
     private final Consumer<RuntimeException> onError;
     private final Runnable drawing;
-    private final Map<SceneDocument, FailedModel> paused = new HashMap<>();
-
-    private record FailedModel(Model model, long revision) {
-    }
 
     void setEditor(GeometryEditor editor) {
         this.editor = editor;
@@ -39,17 +31,6 @@ final class SceneViewport {
 
     void invalidate() {
         renderState.invalidate();
-    }
-
-    void retryPreview() {
-        paused.remove(workspace.getActiveDocument());
-        renderState.invalidate();
-    }
-
-    boolean isPaused() {
-        Model model = workspace.getActiveDocument().getModel();
-        FailedModel failed = paused.get(workspace.getActiveDocument());
-        return failed != null && failed.model == model && failed.revision == (model == null ? -1 : model.getRevision());
     }
 
     SceneViewport(Canvas canvas, StackPane viewport, SceneWorkspace workspace, Consumer<RuntimeException> onError) {
@@ -69,14 +50,11 @@ final class SceneViewport {
     }
 
     void render() {
-        paused.keySet().removeIf(document -> !workspace.contains(document));
-        if (isPaused()) return;
         try {
             drawing.run();
         } catch (RuntimeException exception) {
-            Model model = workspace.getActiveDocument().getModel();
-            paused.put(workspace.getActiveDocument(), new FailedModel(model, model == null ? -1 : model.getRevision()));
-            renderState.invalidate();
+            // Do not repeatedly redraw the same failed frame on every timer tick.
+            renderState.markRendered(workspace.getActiveDocument(), canvas.getWidth(), canvas.getHeight());
             onError.accept(exception);
         }
     }
@@ -106,7 +84,6 @@ final class SceneViewport {
 
     void dispose() {
         timeline.stop();
-        paused.clear();
         canvas.widthProperty().unbind();
         canvas.heightProperty().unbind();
     }

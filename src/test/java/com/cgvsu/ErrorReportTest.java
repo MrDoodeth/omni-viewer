@@ -46,7 +46,7 @@ class ErrorReportTest {
 
     @Test
     void renderAndStartupErrorsExplainRecoveryWithoutPromisingFullRecovery() {
-        assertTrue(ErrorReport.rendering("Scene 1", new RuntimeException()).message().contains("Retry preview"));
+        assertTrue(ErrorReport.rendering("Scene 1", new RuntimeException()).message().contains("Reload"));
         assertTrue(ErrorReport.startup(new RuntimeException()).message().contains("restarting"));
     }
 

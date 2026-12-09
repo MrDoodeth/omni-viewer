@@ -5,6 +5,7 @@ import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import com.cgvsu.ui.state.SceneUiState;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
@@ -25,8 +26,6 @@ public class GuiController {
     @FXML
     private Label emptySceneHint;
     @FXML
-    private Label shutdownHint;
-    @FXML
     private TabPane sceneTabs;
     @FXML
     private MenuItem loadModelMenuItem;
@@ -36,8 +35,6 @@ public class GuiController {
     private VBox transformPanel;
     @FXML
     private VBox geometryToolbar;
-    @FXML
-    private VBox renderFailureOverlay;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
     private SceneTabs tabs;
@@ -52,16 +49,12 @@ public class GuiController {
 
     private void prepareErrorResponse() {
         if (cameraInput != null) cameraInput.reset();
-        if (fileOperations != null && fileOperations.isClosing()) {
-            fileOperations.cancelPendingClose();
-            if (tabs != null) refreshSceneControls();
-        }
     }
 
     /**
      * Called by the window close handler on the JavaFX thread.
      */
-    boolean requestClose(Runnable onReady) {
+    boolean requestClose() {
         if (geometryEditor != null && geometryEditor.hasEdits()) {
             Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                     "Discard open geometry edit sessions and close?", ButtonType.OK, ButtonType.CANCEL);
@@ -73,7 +66,7 @@ public class GuiController {
             sceneViewport.invalidate();
             refreshSceneControls();
         }
-        return fileOperations == null || fileOperations.requestClose(onReady);
+        return true;
     }
 
     void dispose() {
@@ -102,7 +95,6 @@ public class GuiController {
         transforms = new TransformPanel(transformPanel, () -> {
             sceneViewport.invalidate();
             sceneViewport.render();
-            updateRenderFailureOverlay();
         });
         cameraInput = new CameraInput(viewport, workspace);
         geometryEditor = new GeometryEditor(geometryToolbar, viewport, canvas, workspace, () -> {
@@ -127,9 +119,7 @@ public class GuiController {
     private void refreshSceneControls() {
         tabs.refresh();
         SceneDocument active = workspace.getActiveDocument();
-        SceneUiState state = SceneUiState.capture(active, fileOperations.isClosing());
-        shutdownHint.setVisible(state.closing());
-        shutdownHint.setManaged(state.closing());
+        SceneUiState state = SceneUiState.capture(active);
         loadModelMenuItem.setDisable(!state.canLoad());
         saveModelMenuItem.setDisable(!state.canSave());
         transforms.showScene(active, !state.canTransform());
@@ -137,25 +127,10 @@ public class GuiController {
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
-        updateRenderFailureOverlay();
-    }
-
-    private void updateRenderFailureOverlay() {
-        boolean paused = sceneViewport.isPaused();
-        renderFailureOverlay.setVisible(paused);
-        renderFailureOverlay.setManaged(paused);
-    }
-
-    @FXML
-    private void onRetryPreview() {
-        sceneViewport.retryPreview();
-        sceneViewport.render();
-        updateRenderFailureOverlay();
     }
 
     private void showRenderError(RuntimeException failure) {
         prepareErrorResponse();
-        updateRenderFailureOverlay();
         errors.show(ErrorReport.rendering(workspace.getActiveDocument().getDisplayName(), failure));
     }
 
@@ -183,7 +158,7 @@ public class GuiController {
         if (file != null) loadModel(document, file.toPath());
     }
 
-    SceneFileOperations.OperationTask<Model> loadModel(SceneDocument document, Path file) {
+    Task<Model> loadModel(SceneDocument document, Path file) {
         return fileOperations.load(document, file);
     }
 
@@ -191,27 +166,19 @@ public class GuiController {
     private void onSaveModelMenuItemClick() {
         SceneDocument document = workspace.getActiveDocument();
         if (document.isBusy() || document.isEditing() || document.getModel() == null) return;
-        FileChooser chooser = modelFileChooser("Save " + document.getName() + " As (geometry only)");
+        FileChooser chooser = modelFileChooser("Export " + document.getName() + " to a new OBJ (transforms applied)");
         Path modelPath = document.getModelPath();
-        chooser.setInitialFileName(modelPath == null ? "model.obj" : modelPath.getFileName().toString());
+        String sourceName = modelPath == null ? "model.obj" : modelPath.getFileName().toString();
+        chooser.setInitialFileName(sourceName.replaceFirst("(?i)\\.obj$", "") + "-export.obj");
         setInitialDirectory(chooser, modelPath);
         File selected = chooser.showSaveDialog(canvas.getScene().getWindow());
         if (selected == null) return;
         File destination = selected.getName().toLowerCase(Locale.ROOT).endsWith(".obj")
                 ? selected : new File(selected.getPath() + ".obj");
-        if (!destination.equals(selected) && Files.exists(destination.toPath())) {
-            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Replace " + destination.getName() + "?", ButtonType.OK, ButtonType.CANCEL);
-            confirmation.initOwner(canvas.getScene().getWindow());
-            confirmation.setTitle("Confirm overwrite");
-            confirmation.setHeaderText("The destination already exists");
-            UiTheme.apply(confirmation);
-            if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
-        }
         saveModel(document, destination.toPath());
     }
 
-    SceneFileOperations.OperationTask<Path> saveModel(SceneDocument document, Path file) {
+    Task<Path> saveModel(SceneDocument document, Path file) {
         return fileOperations.save(document, file);
     }
 

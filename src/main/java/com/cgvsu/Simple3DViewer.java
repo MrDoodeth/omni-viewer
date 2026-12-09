@@ -39,10 +39,7 @@ public class Simple3DViewer extends Application {
             stage.setScene(scene);
             stage.setOnCloseRequest(event -> {
                 try {
-                    if (controller.requestClose(() -> {
-                        controller.dispose();
-                        stage.hide();
-                    })) controller.dispose();
+                    if (controller.requestClose()) controller.dispose();
                     else event.consume();
                 } catch (RuntimeException failure) {
                     event.consume(); // A failed close check must not accidentally discard the document.

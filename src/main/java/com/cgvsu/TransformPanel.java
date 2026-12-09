@@ -3,8 +3,8 @@ package com.cgvsu;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.ModelTransform;
 import com.cgvsu.scene.SceneDocument;
-import javafx.geometry.Insets;
 import javafx.css.PseudoClass;
+import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
@@ -44,7 +44,7 @@ final class TransformPanel {
         addGroup("Scale", 0, "Scale factor");
         addGroup("Rotation (°)", 1, "Rotation in degrees");
         addGroup("Position", 2, "Translation in scene coordinates");
-        Label note = new Label("OBJ export uses local geometry; transforms are not applied.");
+        Label note = new Label("OBJ export applies these transforms to the edited geometry in a new file.");
         note.setWrapText(true);
         note.getStyleClass().add("caption");
         container.getChildren().add(note);

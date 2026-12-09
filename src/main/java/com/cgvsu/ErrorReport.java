@@ -10,6 +10,7 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.CharacterCodingException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -32,6 +33,9 @@ record ErrorReport(String title, String heading, String message, String details)
             heading = "Invalid OBJ file";
             explanation = (obj.getLineNumber() > 0 ? "Line " + obj.getLineNumber() + ": " : "")
                     + shortText(obj.getReason()) + "\n\nCheck the OBJ file and try again.";
+        } else if (cause instanceof FileAlreadyExistsException) {
+            heading = "Choose a new file name";
+            explanation = "Export creates a new OBJ file. Existing files are never overwritten.\nChoose a different name or folder.";
         } else if (cause instanceof NoSuchFileException) {
             heading = "File or folder not found";
             explanation = "The file may have been moved, or the selected folder no longer exists.\nChoose an existing path and try again.";
@@ -64,9 +68,9 @@ record ErrorReport(String title, String heading, String message, String details)
 
     static ErrorReport rendering(String scene, Throwable failure) {
         rethrowFatal(failure);
-        return create("Omni Viewer — Preview error", "Preview paused",
-                "Scene: " + scene + "\n\nAn error occurred while drawing this scene. Automatic redraw has been paused.\n"
-                        + "Use Retry preview or reload the model. Other scenes remain available.", failure);
+        return create("Omni Viewer — Preview error", "Cannot draw this frame",
+                "Scene: " + scene + "\n\nAn error occurred while drawing this scene.\n"
+                        + "Reload the model to try again. Other scenes remain available.", failure);
     }
 
     static ErrorReport startup(Throwable failure) {

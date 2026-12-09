@@ -7,14 +7,14 @@ import java.util.Objects;
 /**
  * Immutable action-availability snapshot for the active scene and workspace lifecycle.
  */
-public record SceneUiState(boolean closing, boolean busy, boolean editing, boolean hasModel) {
-    public static SceneUiState capture(SceneDocument scene, boolean closing) {
+public record SceneUiState(boolean busy, boolean editing, boolean hasModel) {
+    public static SceneUiState capture(SceneDocument scene) {
         Objects.requireNonNull(scene, "scene");
-        return new SceneUiState(closing, scene.isBusy(), scene.isEditing(), scene.getModel() != null);
+        return new SceneUiState(scene.isBusy(), scene.isEditing(), scene.getModel() != null);
     }
 
     public boolean canLoad() {
-        return !closing && !busy && !editing;
+        return !busy && !editing;
     }
 
     public boolean canSave() {
@@ -30,6 +30,6 @@ public record SceneUiState(boolean closing, boolean busy, boolean editing, boole
     }
 
     public boolean canEditGeometry() {
-        return !closing && editing;
+        return editing;
     }
 }

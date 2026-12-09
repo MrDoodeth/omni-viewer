@@ -3,22 +3,19 @@ package com.cgvsu.objwriter;
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
-import com.cgvsu.model.ObjSource;
 import com.cgvsu.model.Polygon;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Adapted from Task3/cg-task3. Unchanged imported OBJ text is preserved; generated
- * models use geometry-only export. See README for the restrictions after editing.
+ * Exports the current in-memory polygon geometry to a new OBJ file.
  */
 public final class ObjWriter {
     private static final char LINE_SEPARATOR = '\n';
@@ -28,17 +25,9 @@ public final class ObjWriter {
     }
 
     /**
-     * Preserves unchanged source text; otherwise serializes generated geometry without rounding.
+     * Serializes geometry without rounding.
      */
     public static String write(Model model) {
-        if (model == null) throw new ObjWriterException("Model must not be null.");
-        ObjSource source = model.getObjSource();
-        if (source != null) {
-            if (!model.isObjSourceCurrent()) {
-                throw new ObjWriterException("The imported OBJ was modified. Its original records cannot yet be safely reconciled with edited geometry.");
-            }
-            return source.text();
-        }
         return serialize(model, null);
     }
 
@@ -52,30 +41,13 @@ public final class ObjWriter {
     }
 
     /**
-     * Validate first; stream to a sibling temporary file before replacing the destination.
+     * Writes a new file, never overwriting an existing file or the imported source.
      */
     public static void writeFile(Path path, Model model) throws IOException {
-        validateSource(model);
-        Path destination = path.toAbsolutePath().normalize();
-        ObjSource source = model.getObjSource();
-        if (source != null && source.hasMaterialLibrary()
-                && (source.baseDirectory() == null || !source.baseDirectory().equals(destination.getParent()))) {
-            throw new ObjWriterException("Cannot safely save an OBJ with material libraries to a different directory; relative resource paths are not rewritten yet.");
-        }
-        Path temporary = Files.createTempFile(destination.getParent(), ".omni-viewer-", ".obj.tmp");
-        try {
-            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                ObjSource original = model.getObjSource();
-                if (original != null) writer.write(original.text());
-                else writeGeometry(writer, model, null);
-            }
-            try {
-                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
+        if (model == null) throw new ObjWriterException("Model must not be null.");
+        try (BufferedWriter writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            writeGeometry(writer, model, null);
         }
     }
 
@@ -88,13 +60,6 @@ public final class ObjWriter {
             throw new java.io.UncheckedIOException(impossible);
         }
         return result.toString();
-    }
-
-    private static void validateSource(Model model) {
-        if (model == null) throw new ObjWriterException("Model must not be null.");
-        if (model.getObjSource() != null && !model.isObjSourceCurrent()) {
-            throw new ObjWriterException("The imported OBJ was modified. Its original records cannot yet be safely reconciled with edited geometry.");
-        }
     }
 
     private static void writeGeometry(Appendable result, Model model, Integer precision) throws IOException {

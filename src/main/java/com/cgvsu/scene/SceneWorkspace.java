@@ -40,13 +40,13 @@ public final class SceneWorkspace {
     }
 
     /**
-     * The final scene and scenes with active work cannot be closed.
+     * The final scene and scenes with open edit sessions cannot be closed.
      */
     public void close(SceneDocument document) {
         int index = documents.indexOf(document);
         if (index < 0) throw new IllegalArgumentException("Scene does not belong to this workspace.");
-        if (document.isBusy() || document.isEditing())
-            throw new IllegalStateException("Finish the scene's file operation or edit before closing it.");
+        if (document.isEditing())
+            throw new IllegalStateException("Finish editing before closing the scene.");
         if (documents.size() == 1) throw new IllegalStateException("The last scene cannot be closed.");
         documents.remove(index);
         if (activeDocument == document) {

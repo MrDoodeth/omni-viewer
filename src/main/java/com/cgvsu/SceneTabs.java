@@ -44,7 +44,7 @@ final class SceneTabs {
         tab.setUserData(document);
         tab.setOnCloseRequest(event -> {
             event.consume();
-            if (workspace.getDocuments().size() > 1 && !document.isBusy() && !document.isEditing()) {
+            if (workspace.getDocuments().size() > 1 && !document.isEditing()) {
                 workspace.close(document);
                 changed.run();
             }
@@ -60,7 +60,7 @@ final class SceneTabs {
             List<Tab> orderedTabs = documents.stream().map(document -> {
                 Tab tab = tabs.computeIfAbsent(document, this::createTab);
                 tab.setText(document.getDisplayName() + (document.isBusy() ? " …" : ""));
-                tab.setClosable(documents.size() > 1 && !document.isBusy() && !document.isEditing());
+                tab.setClosable(documents.size() > 1 && !document.isEditing());
                 tab.setTooltip(new Tooltip(document.getModelPath() == null ? "Empty scene" : document.getModelPath().toString()));
                 return tab;
             }).toList();

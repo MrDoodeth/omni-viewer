@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SceneUiStateTest {
     private SceneDocument sceneWithModel() {
@@ -23,35 +24,34 @@ class SceneUiStateTest {
     @Test
     void actionAvailabilityIsDerivedFromOneSceneSnapshot() {
         SceneDocument empty = new SceneWorkspace().getActiveDocument();
-        SceneUiState emptyState = SceneUiState.capture(empty, false);
+        SceneUiState emptyState = SceneUiState.capture(empty);
         assertTrue(emptyState.canLoad());
         assertFalse(emptyState.canSave());
         assertFalse(emptyState.canTransform());
         assertFalse(emptyState.canBeginEditing());
 
         SceneDocument scene = sceneWithModel();
-        SceneUiState ready = SceneUiState.capture(scene, false);
+        SceneUiState ready = SceneUiState.capture(scene);
         assertTrue(ready.canLoad());
         assertTrue(ready.canSave());
         assertTrue(ready.canTransform());
         assertTrue(ready.canBeginEditing());
 
-        var operation = scene.beginFileOperation(true);
+        scene.setBusy(true);
         try {
-            SceneUiState busy = SceneUiState.capture(scene, false);
+            SceneUiState busy = SceneUiState.capture(scene);
             assertFalse(busy.canLoad());
             assertFalse(busy.canSave());
             assertFalse(busy.canTransform());
         } finally {
-            operation.close();
+            scene.setBusy(false);
         }
 
         try (var edit = scene.beginEditing()) {
-            SceneUiState editing = SceneUiState.capture(scene, false);
+            SceneUiState editing = SceneUiState.capture(scene);
             assertFalse(editing.canLoad());
             assertFalse(editing.canSave());
             assertTrue(editing.canEditGeometry());
-            assertFalse(SceneUiState.capture(scene, true).canEditGeometry());
         }
     }
 }

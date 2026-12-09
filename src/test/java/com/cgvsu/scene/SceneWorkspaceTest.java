@@ -117,16 +117,13 @@ class SceneWorkspaceTest {
     }
 
     @Test
-    void fileOperationsAreIndependentAndBusyScenesCannotBeClosed() {
+    void busyStateIsIndependentAndDoesNotPreventClosingATab() {
         SceneWorkspace workspace = new SceneWorkspace();
         SceneDocument first = workspace.getActiveDocument();
         SceneDocument second = workspace.createScene();
-        var operation = first.beginFileOperation(false);
+        first.setBusy(true);
         assertFalse(second.isBusy());
-        assertThrows(IllegalStateException.class, () -> first.beginFileOperation(false));
-        assertThrows(IllegalStateException.class, () -> workspace.close(first));
         assertSame(second, workspace.getActiveDocument());
-        operation.close();
         workspace.close(first);
         assertFalse(workspace.contains(first));
     }
@@ -141,9 +138,8 @@ class SceneWorkspaceTest {
     }
 
     @Test
-    void rejectsSavingPathForAnEmptySceneAndInvalidFraming() {
+    void rejectsInvalidFraming() {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
-        assertThrows(IllegalStateException.class, () -> scene.setModelPath(Path.of("empty.obj")));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(triangle(), Path.of("bad.obj"), 0));
         Model large = triangle();
         large.setVertex(0, new com.cgvsu.math.Vector3f(Float.MAX_VALUE, 0, 0));

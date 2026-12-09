@@ -169,7 +169,6 @@ class MeshPickerTest {
             assertFalse(picker.triangles().isEmpty());
             assertFalse(picker.edges().isEmpty());
             assertEquals(revision, model.getRevision());
-            assertTrue(model.isObjSourceCurrent());
             for (var triangle : picker.triangles()) {
                 var ring = model.getPolygon(triangle.face()).getVertexIndices();
                 assertTrue(ring.containsAll(List.of(triangle.a(), triangle.b(), triangle.c())));

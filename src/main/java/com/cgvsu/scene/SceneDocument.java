@@ -17,7 +17,7 @@ public final class SceneDocument {
     private final ModelTransform transform = new ModelTransform();
     private Model model;
     private Path modelPath;
-    private FileOperation fileOperation;
+    private boolean busy;
     private EditSession editing;
 
     SceneDocument(String name) {
@@ -45,7 +45,11 @@ public final class SceneDocument {
     }
 
     public boolean isBusy() {
-        return fileOperation != null;
+        return busy;
+    }
+
+    public void setBusy(boolean busy) {
+        this.busy = busy;
     }
 
     public boolean isEditing() {
@@ -60,16 +64,6 @@ public final class SceneDocument {
      * Installs loaded geometry only after framing succeeds, leaving old state intact on failure.
      */
     public void installModel(Model loaded, Path path, float aspectRatio) {
-        if (fileOperation != null) throw new IllegalStateException("A file operation must own model replacement.");
-        installModelContents(loaded, path, aspectRatio);
-    }
-
-    public void installModel(FileOperation operation, Model loaded, Path path, float aspectRatio) {
-        requireOperation(operation, FileOperation.Kind.LOAD);
-        installModelContents(loaded, path, aspectRatio);
-    }
-
-    private void installModelContents(Model loaded, Path path, float aspectRatio) {
         if (isEditing()) throw new IllegalStateException("Finish editing before loading a model.");
         Objects.requireNonNull(loaded, "Model");
         Path absolutePath = Objects.requireNonNull(path, "Path").toAbsolutePath().normalize();
@@ -80,92 +74,23 @@ public final class SceneDocument {
         transform.reset();
     }
 
-    public void setModelPath(FileOperation operation, Path path) {
-        requireOperation(operation, FileOperation.Kind.SAVE);
-        if (operation.model != model) throw new IllegalStateException("The saved model is no longer installed.");
-        if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
-        modelPath = Objects.requireNonNull(path).toAbsolutePath().normalize();
-    }
-
-    public void setModelPath(Path path) {
-        if (fileOperation != null) throw new IllegalStateException("A file operation must own the model path update.");
-        if (model == null) throw new IllegalStateException("An empty scene cannot be saved.");
-        modelPath = Objects.requireNonNull(path).toAbsolutePath().normalize();
-    }
-
-    public FileOperation beginFileOperation(boolean saving) {
-        if (fileOperation != null || isEditing())
-            throw new IllegalStateException("Scene is already editing or performing a file operation.");
-        if (saving && model == null) throw new IllegalStateException("An empty scene cannot be saved.");
-        Model operationModel = model;
-        Model.ReadLease lease = saving ? operationModel.acquireReadLease() : null;
-        FileOperation operation = new FileOperation(saving ? FileOperation.Kind.SAVE : FileOperation.Kind.LOAD,
-                operationModel, lease);
-        fileOperation = operation;
-        return operation;
-    }
-
-    private void requireOperation(FileOperation operation, FileOperation.Kind kind) {
-        if (operation == null || operation != fileOperation || operation.closed || operation.kind != kind)
-            throw new IllegalStateException("Invalid or inactive file operation.");
-    }
-
-    /** Owns the scene lock and, for saves, the exact model lease until the worker has returned. */
-    public final class FileOperation implements AutoCloseable {
-        private enum Kind { LOAD, SAVE }
-
-        private final Kind kind;
-        private final Model model;
-        private final Model.ReadLease lease;
-        private boolean closed;
-
-        private FileOperation(Kind kind, Model model, Model.ReadLease lease) {
-            this.kind = kind;
-            this.model = model;
-            this.lease = lease;
-        }
-
-        public Model getModelToSave() {
-            requireOperation(this, Kind.SAVE);
-            return model;
-        }
-
-        @Override
-        public void close() {
-            requireOperation(this, kind);
-            if (lease != null) lease.close();
-            closed = true;
-            fileOperation = null;
-        }
-    }
-
     /**
      * Edit a detached draft; commit applies all validated geometry atomically.
      */
     public EditSession beginEditing() {
         if (model == null) throw new IllegalStateException("An empty scene cannot be edited.");
-        if (fileOperation != null || isEditing())
+        if (busy || isEditing())
             throw new IllegalStateException("Scene is already editing or performing a file operation.");
-        Model.ReadLease lease = model.acquireReadLease();
-        try {
-            Model draft = new Model(model.getVertices(), model.getTextureVertices(), model.getNormals(), model.getPolygons());
-            editing = new EditSession(model, lease, draft);
-            return editing;
-        } catch (RuntimeException exception) {
-            lease.close();
-            throw exception;
-        }
+        Model draft = new Model(model.getVertices(), model.getTextureVertices(), model.getNormals(), model.getPolygons());
+        editing = new EditSession(draft);
+        return editing;
     }
 
     public final class EditSession implements AutoCloseable {
-        private final Model original;
-        private final Model.ReadLease lease;
         private final Model draft;
         private boolean closed;
 
-        private EditSession(Model original, Model.ReadLease lease, Model draft) {
-            this.original = original;
-            this.lease = lease;
+        private EditSession(Model draft) {
             this.draft = draft;
         }
 
@@ -176,12 +101,7 @@ public final class SceneDocument {
 
         public void commit() {
             requireOpen();
-            // The live model stays locked until the complete replacement has been prepared.
-            var vertices = draft.getVertices();
-            var textures = draft.getTextureVertices();
-            var normals = draft.getNormals();
-            var polygons = draft.getPolygons();
-            original.replaceUnderLease(lease, vertices, textures, normals, polygons);
+            model.setGeometry(draft.getVertices(), draft.getTextureVertices(), draft.getNormals(), draft.getPolygons());
             close();
         }
 
@@ -196,7 +116,6 @@ public final class SceneDocument {
         public void close() {
             if (closed) return;
             closed = true;
-            lease.close();
             if (editing == this) editing = null;
         }
     }

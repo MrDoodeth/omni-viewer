@@ -22,7 +22,7 @@
                     </accelerator>
                 </MenuItem>
                 <MenuItem fx:id="saveModelMenuItem" disable="true" mnemonicParsing="false"
-                          onAction="#onSaveModelMenuItemClick" text="Save Model As…">
+                          onAction="#onSaveModelMenuItemClick" text="Export Model As…">
                     <accelerator>
                         <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="S"/>
                     </accelerator>
@@ -41,11 +41,6 @@
                     <Label fx:id="emptySceneHint" text="Empty scene — load an OBJ model to begin"
                            mouseTransparent="true"
                            styleClass="empty-scene-hint"/>
-                    <VBox fx:id="renderFailureOverlay" alignment="CENTER" spacing="10" visible="false" managed="false"
-                          maxWidth="340" maxHeight="120" styleClass="preview-error">
-                        <Label text="Preview paused after an error" wrapText="true"/>
-                        <Button text="Retry preview" onAction="#onRetryPreview"/>
-                    </VBox>
                 </StackPane>
             </center>
         </BorderPane>
@@ -68,8 +63,6 @@
                     styleClass="new-scene-button"/>
             <TabPane fx:id="sceneTabs" side="BOTTOM" tabClosingPolicy="ALL_TABS" tabMinWidth="100"
                      minHeight="36" prefHeight="36" maxHeight="36" HBox.hgrow="ALWAYS"/>
-            <Label fx:id="shutdownHint" text="Finishing file operations before closing…" visible="false"
-                   managed="false" styleClass="shutdown-hint"/>
             <Label text="Click viewport · WASD move · Q/E down/up · RMB look · wheel move · Shift fast"
                    styleClass="caption"/>
         </HBox>

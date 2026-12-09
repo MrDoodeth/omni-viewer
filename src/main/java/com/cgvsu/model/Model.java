@@ -16,10 +16,6 @@ public final class Model {
     private List<Vector3f> normals = new ArrayList<>();
     private List<Polygon> polygons = new ArrayList<>();
     private long revision;
-    private boolean readOnly;
-    private ReadLease activeLease;
-    private ObjSource objSource;
-    private long objSourceRevision;
 
     private record Geometry(List<Vector3f> vertices, List<Vector2f> textures, List<Vector3f> normals,
                             List<Polygon> polygons) {
@@ -50,24 +46,6 @@ public final class Model {
 
     public long getRevision() {
         return revision;
-    }
-
-    /**
-     * Reader-only provenance: source text remains valid only until the geometry changes.
-     */
-    public synchronized void attachObjSource(ObjSource source) {
-        requireWritable();
-        if (objSource != null) throw new IllegalStateException("OBJ source is already attached.");
-        objSource = java.util.Objects.requireNonNull(source, "source");
-        objSourceRevision = revision;
-    }
-
-    public synchronized ObjSource getObjSource() {
-        return objSource;
-    }
-
-    public synchronized boolean isObjSourceCurrent() {
-        return objSource != null && revision == objSourceRevision;
     }
 
     /**
@@ -109,132 +87,77 @@ public final class Model {
      * Transactional geometry replacement, also suitable for reindexing/deletion and bulk edits.
      * Failure leaves all old data and the revision unchanged. Empty geometry is valid.
      */
-    public synchronized void setGeometry(List<Vector3f> vertices, List<Vector2f> textures,
-                                         List<Vector3f> normals, List<Polygon> polygons) {
-        requireWritable();
+    public void setGeometry(List<Vector3f> vertices, List<Vector2f> textures,
+                            List<Vector3f> normals, List<Polygon> polygons) {
         replaceGeometry(prepareGeometry(vertices, textures, normals, polygons));
         revision++;
     }
 
-    public synchronized void setVertices(List<Vector3f> values) {
-        requireWritable();
+    public void setVertices(List<Vector3f> values) {
         List<Vector3f> replacement = copyVector3List(values);
         validatePolygons(polygons, replacement.size(), textureVertices.size(), normals.size());
         vertices = replacement;
         revision++;
     }
 
-    public synchronized void setTextureVertices(List<Vector2f> values) {
-        requireWritable();
+    public void setTextureVertices(List<Vector2f> values) {
         List<Vector2f> replacement = copyVector2List(values);
         validatePolygons(polygons, vertices.size(), replacement.size(), normals.size());
         textureVertices = replacement;
         revision++;
     }
 
-    public synchronized void setNormals(List<Vector3f> values) {
-        requireWritable();
+    public void setNormals(List<Vector3f> values) {
         List<Vector3f> replacement = copyVector3List(values);
         validatePolygons(polygons, vertices.size(), textureVertices.size(), replacement.size());
         normals = replacement;
         revision++;
     }
 
-    public synchronized void setPolygons(List<Polygon> values) {
-        requireWritable();
+    public void setPolygons(List<Polygon> values) {
         List<Polygon> replacement = copyPolygons(values, vertices.size(), textureVertices.size(), normals.size());
         polygons = replacement;
         revision++;
     }
 
-    public synchronized void setVertex(int index, Vector3f value) {
-        requireWritable();
+    public void setVertex(int index, Vector3f value) {
         vertices.set(index, copyVector3(value));
         revision++;
     }
 
-    public synchronized void setTextureVertex(int index, Vector2f value) {
-        requireWritable();
+    public void setTextureVertex(int index, Vector2f value) {
         textureVertices.set(index, copyVector2(value));
         revision++;
     }
 
-    public synchronized void setNormal(int index, Vector3f value) {
-        requireWritable();
+    public void setNormal(int index, Vector3f value) {
         normals.set(index, copyVector3(value));
         revision++;
     }
 
-    public synchronized void setPolygon(int index, Polygon value) {
-        requireWritable();
+    public void setPolygon(int index, Polygon value) {
         Polygon replacement = copyPolygon(value, vertices.size(), textureVertices.size(), normals.size());
         polygons.set(index, replacement);
         revision++;
     }
 
-    public synchronized void addVertex(Vector3f value) {
-        requireWritable();
+    public void addVertex(Vector3f value) {
         vertices.add(copyVector3(value));
         revision++;
     }
 
-    public synchronized void addTextureVertex(Vector2f value) {
-        requireWritable();
+    public void addTextureVertex(Vector2f value) {
         textureVertices.add(copyVector2(value));
         revision++;
     }
 
-    public synchronized void addNormal(Vector3f value) {
-        requireWritable();
+    public void addNormal(Vector3f value) {
         normals.add(copyVector3(value));
         revision++;
     }
 
-    public synchronized void addPolygon(Polygon value) {
-        requireWritable();
+    public void addPolygon(Polygon value) {
         polygons.add(copyPolygon(value, vertices.size(), textureVertices.size(), normals.size()));
-        revision++;
-    }
-
-    /**
-     * Exclusive read lease; only its owner can release it. Mutations are rejected until close.
-     */
-    public synchronized ReadLease acquireReadLease() {
-        if (readOnly) throw new IllegalStateException("Model is already in use.");
-        readOnly = true;
-        activeLease = new ReadLease();
-        return activeLease;
-    }
-
-    public final class ReadLease implements AutoCloseable {
-        private boolean closed;
-
-        private ReadLease() {
-        }
-
-        @Override
-        public void close() {
-            synchronized (Model.this) {
-                if (closed) return;
-                closed = true;
-                readOnly = false;
-                activeLease = null;
-            }
-        }
-    }
-
-    private void requireWritable() {
-        if (readOnly) throw new IllegalStateException("Model is locked by a file operation or edit session.");
-    }
-
-    /**
-     * Transactional edit commit, allowed only to the holder of the current exclusive lease.
-     */
-    public synchronized void replaceUnderLease(ReadLease lease, List<Vector3f> vertices, List<Vector2f> textures,
-                                               List<Vector3f> normals, List<Polygon> polygons) {
-        if (lease == null || lease != activeLease || lease.closed)
-            throw new IllegalStateException("Invalid model lease.");
-        replaceGeometry(prepareGeometry(vertices, textures, normals, polygons));
         revision++;
     }
 
