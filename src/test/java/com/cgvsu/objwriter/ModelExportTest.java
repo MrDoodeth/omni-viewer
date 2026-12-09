@@ -93,6 +93,34 @@ class ModelExportTest {
     }
 
     @Test
+    void transformedSnapshotKeepsVectorCoordinatesConsistentAndIndependent() {
+        var model = ObjReader.read(SOURCE);
+        long revision = model.getRevision();
+        var transform = new ModelTransform();
+        transform.setScale(new Vector3f(2, 3, 4));
+        transform.setTranslation(new Vector3f(10, 20, 30));
+
+        var exported = transform.applyTo(model);
+        var vertex = exported.getVertex(1);
+        assertEquals(12, vertex.x);
+        assertEquals(vertex.x, vertex.at(0));
+        assertEquals(vertex.y, vertex.at(1));
+        assertEquals(vertex.z, vertex.at(2));
+        assertEquals(new com.cgvsu.math.Vector3f(24, 40, 60), vertex.multiply(2));
+        var normal = exported.getNormal(0);
+        assertEquals(new com.cgvsu.math.Vector3f(0, 0, 1), normal);
+        assertEquals(normal.z, normal.at(2));
+        assertEquals(revision, model.getRevision());
+
+        model.setVertex(1, new com.cgvsu.math.Vector3f(99, 0, 0));
+        model.setNormal(0, new com.cgvsu.math.Vector3f(1, 0, 0));
+        assertEquals(vertex, exported.getVertex(1));
+        assertEquals(normal, exported.getNormal(0));
+        exported.setVertex(0, new com.cgvsu.math.Vector3f(-99, 0, 0));
+        assertEquals(new com.cgvsu.math.Vector3f(0, 0, 0), model.getVertex(0));
+    }
+
+    @Test
     void normalRotatesWithModelButIsNotTranslated() {
         var transform = new ModelTransform();
         transform.setRotation(new Vector3f((float) (Math.PI / 2), 0, 0));

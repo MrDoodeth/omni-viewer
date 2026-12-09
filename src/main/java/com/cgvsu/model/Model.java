@@ -49,7 +49,7 @@ public final class Model {
     }
 
     /**
-     * Unmodifiable detached snapshots, including copies of the mutable vectors and polygons.
+     * Unmodifiable detached snapshots, including copies of vectors and mutable polygons.
      */
     public List<Vector3f> getVertices() {
         return List.copyOf(copyVector3List(vertices));

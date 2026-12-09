@@ -148,9 +148,12 @@ class ObjWriterTest {
     @Test
     void editsToDetachedDataCannotCorruptExport() {
         Model model = ObjReader.read(COMPLETE_OBJ);
-        model.getVertex(0).x = Float.NaN;
-        model.getNormals().getFirst().z = Float.POSITIVE_INFINITY;
-        model.getTextureVertex(0).x = Float.NaN;
+        assertThrows(UnsupportedOperationException.class,
+                () -> model.getVertices().set(0, new Vector3f(Float.NaN, 0, 0)));
+        assertThrows(UnsupportedOperationException.class,
+                () -> model.getNormals().set(0, new Vector3f(0, 0, Float.POSITIVE_INFINITY)));
+        assertThrows(UnsupportedOperationException.class,
+                () -> model.getTextureVertices().set(0, new Vector2f(Float.NaN, 0)));
         model.getPolygon(0).setVertexIndices(List.of(0, 1, 999));
         assertEquals(COMPLETE_OBJ, ObjWriter.write(model, PRECISION));
     }

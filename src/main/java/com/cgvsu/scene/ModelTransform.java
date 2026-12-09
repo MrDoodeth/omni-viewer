@@ -53,30 +53,29 @@ public final class ModelTransform {
      */
     public Model applyTo(Model model) {
         Matrix4f matrix = toMatrix();
-        var vertices = model.getVertices();
-        for (var vertex : vertices) {
+        List<com.cgvsu.math.Vector3f> vertices = new ArrayList<>(model.getVertexCount());
+        for (var vertex : model.getVertices()) {
             Vector3f transformed = GraphicConveyor.multiplyMatrix4ByVector3(matrix,
                     new Vector3f(vertex.x, vertex.y, vertex.z));
-            vertex.x = transformed.x;
-            vertex.y = transformed.y;
-            vertex.z = transformed.z;
+            vertices.add(new com.cgvsu.math.Vector3f(transformed.x, transformed.y, transformed.z));
         }
         Matrix3f linear = new Matrix3f();
         matrix.getRotationScale(linear);
         boolean mirrored = linear.determinant() < 0;
-        var normals = model.getNormals();
+        List<com.cgvsu.math.Vector3f> normals = new ArrayList<>(model.getNormalCount());
         try {
             linear.invert();
             linear.transpose();
-            for (var normal : normals) {
+            for (var normal : model.getNormals()) {
                 Vector3f transformed = new Vector3f(normal.x, normal.y, normal.z);
                 linear.transform(transformed);
                 double length = Math.sqrt((double) transformed.x * transformed.x
                         + (double) transformed.y * transformed.y + (double) transformed.z * transformed.z);
                 if (!Double.isFinite(length)) throw new IllegalArgumentException("Transformed normal is not finite.");
-                normal.x = length == 0 ? 0 : (float) (transformed.x / length);
-                normal.y = length == 0 ? 0 : (float) (transformed.y / length);
-                normal.z = length == 0 ? 0 : (float) (transformed.z / length);
+                normals.add(new com.cgvsu.math.Vector3f(
+                        length == 0 ? 0 : (float) (transformed.x / length),
+                        length == 0 ? 0 : (float) (transformed.y / length),
+                        length == 0 ? 0 : (float) (transformed.z / length)));
             }
         } catch (SingularMatrixException collapsed) {
             normals = List.of(); // A zero scale has no inverse normal transform.

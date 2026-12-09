@@ -39,10 +39,10 @@ class ModelTest {
         Polygon polygon = new Polygon(List.of(0, 1, 2), List.of(0, 0, 0), List.of(0, 0, 0));
         var polygons = new ArrayList<>(List.of(polygon));
         Model model = new Model(vertices, textures, normals, polygons);
-        vertices.getFirst().x = Float.NaN;
+        vertices.set(0, new Vector3f(Float.NaN, 0, 0));
         vertices.clear();
-        textures.getFirst().x = 99;
-        normals.getFirst().z = 99;
+        textures.set(0, new Vector2f(99, 0));
+        normals.set(0, new Vector3f(0, 0, 99));
         polygon.setVertexIndices(List.of(9, 8, 7));
         polygons.clear();
         assertEquals(3, model.getVertexCount());
@@ -60,12 +60,16 @@ class ModelTest {
         assertThrows(UnsupportedOperationException.class, () -> model.getTextureVertices().clear());
         assertThrows(UnsupportedOperationException.class, () -> model.getNormals().clear());
         assertThrows(UnsupportedOperationException.class, () -> model.getPolygons().clear());
-        model.getVertices().getFirst().x = Float.NaN;
-        model.getVertex(0).y = 99;
-        model.getTextureVertices().getFirst().x = 99;
-        model.getTextureVertex(0).y = 99;
-        model.getNormals().getFirst().z = 99;
-        model.getNormal(0).x = 99;
+        assertThrows(UnsupportedOperationException.class,
+                () -> model.getVertices().set(0, new Vector3f(99, 0, 0)));
+        assertThrows(UnsupportedOperationException.class,
+                () -> model.getTextureVertices().set(0, new Vector2f(99, 0)));
+        assertThrows(UnsupportedOperationException.class,
+                () -> model.getNormals().set(0, new Vector3f(0, 0, 99)));
+        // Vector operations return new values rather than changing the model's coordinates.
+        assertEquals(new Vector3f(0, 99, 0), model.getVertex(0).add(new Vector3f(0, 99, 0)));
+        assertEquals(new Vector2f(0, 99), model.getTextureVertex(0).add(new Vector2f(0, 99)));
+        assertEquals(new Vector3f(99, 0, 1), model.getNormal(0).add(new Vector3f(99, 0, 0)));
         model.getPolygons().getFirst().setVertexIndices(List.of(9, 8, 7));
         model.getPolygon(0).setNormalIndices(List.of());
         assertEquals(0, model.getVertex(0).x);
@@ -181,9 +185,9 @@ class ModelTest {
         model.setTextureVertex(0, uv);
         model.setNormal(0, normal);
         model.setPolygon(0, polygon);
-        vertex.x = 99;
-        uv.x = 99;
-        normal.x = 99;
+        assertEquals(new Vector3f(4, 6, 8), vertex.multiply(2));
+        assertEquals(new Vector2f(4, -2), uv.multiply(2));
+        assertEquals(new Vector3f(2, 0, 0), normal.multiply(2));
         polygon.setVertexIndices(List.of(9, 8, 7));
         assertEquals(2, model.getVertex(0).x);
         assertEquals(2, model.getTextureVertex(0).x);
@@ -203,9 +207,9 @@ class ModelTest {
         model.addNormal(normal);
         Polygon face = new Polygon(List.of(0, 0, 0), List.of(0, 0, 0), List.of(0, 0, 0));
         model.addPolygon(face);
-        vertex.x = 99;
-        texture.x = 99;
-        normal.z = 99;
+        assertEquals(new Vector3f(99, 0, 0), vertex.add(new Vector3f(99, 0, 0)));
+        assertEquals(new Vector2f(99, 0), texture.add(new Vector2f(99, 0)));
+        assertEquals(new Vector3f(0, 0, 99), normal.multiply(99));
         face.setVertexIndices(List.of(9, 9, 9));
         assertEquals(0, model.getVertex(0).x);
         assertEquals(0, model.getTextureVertex(0).x);
@@ -221,10 +225,10 @@ class ModelTest {
         model.setTextureVertices(textures);
         model.setNormals(normals);
         model.setPolygons(faces);
-        replacement.getFirst().x = 99;
+        replacement.set(0, new Vector3f(99, 0, 0));
         replacement.clear();
-        textures.getFirst().x = 99;
-        normals.getFirst().x = 99;
+        textures.set(0, new Vector2f(99, 3));
+        normals.set(0, new Vector3f(99, 0, 0));
         replacementFace.setVertexIndices(List.of(9, 9, 9));
         faces.clear();
         assertEquals(3, model.getVertexCount());
