@@ -2,9 +2,9 @@ package com.cgvsu.render_engine;
 
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Vector3f;
-import javax.vecmath.Vector4f;
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
+import com.cgvsu.math.Vector4f;
 
 import static com.cgvsu.render_engine.GraphicConveyor.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class GraphicConveyorTest {
     private static final float EPS = 1e-5f;
     private static final Vector3f ONE = new Vector3f(1, 1, 1);
-    private static final Vector3f ZERO = new Vector3f();
+    private static final Vector3f ZERO = Vector3f.zero();
 
     private static void assertVector(Vector3f expected, Vector3f actual) {
         assertEquals(expected.x, actual.x, EPS);
@@ -29,8 +29,7 @@ class GraphicConveyorTest {
     void translationUsesLastColumnAndDoesNotTranslateDirections() {
         Matrix4f matrix = rotateScaleTranslate(ONE, ZERO, new Vector3f(3, 4, 5));
         assertVector(new Vector3f(4, 6, 8), multiplyMatrix4ByVector3(matrix, new Vector3f(1, 2, 3)));
-        Vector4f direction = new Vector4f(1, 2, 3, 0);
-        matrix.transform(direction);
+        Vector4f direction = new Vector4f(matrix.multiply(new Vector4f(1, 2, 3, 0)));
         assertEquals(new Vector4f(1, 2, 3, 0), direction);
     }
 
@@ -75,8 +74,7 @@ class GraphicConveyorTest {
         Vector3f eye = new Vector3f(3, 4, 5), target = new Vector3f(-2, 1, 0);
         Matrix4f view = lookAt(eye, target);
         assertVector(ZERO, multiplyMatrix4ByVector3(view, eye));
-        Vector3f difference = new Vector3f();
-        difference.sub(target, eye);
+        Vector3f difference = target.subtract(eye);
         assertVector(new Vector3f(0, 0, difference.length()), multiplyMatrix4ByVector3(view, target));
         assertVector(new Vector3f(3, 4, 5), eye);
     }
@@ -99,9 +97,7 @@ class GraphicConveyorTest {
         Matrix4f model = rotateScaleTranslate(new Vector3f(2, 3, 4), new Vector3f(.2f, .3f, .4f), new Vector3f(1, 2, 3));
         Matrix4f view = lookAt(new Vector3f(0, 0, 100), ZERO);
         Matrix4f projection = perspective(1, 1.5f, .1f, 1000);
-        Matrix4f combined = new Matrix4f(projection);
-        combined.mul(view);
-        combined.mul(model);
+        Matrix4f combined = new Matrix4f(projection).multiply(view).multiply(model);
         Vector3f point = new Vector3f(2, -1, 3);
         assertVector(multiplyMatrix4ByVector3(projection, multiplyMatrix4ByVector3(view,
                 multiplyMatrix4ByVector3(model, point))), multiplyMatrix4ByVector3(combined, point));
@@ -132,8 +128,8 @@ class GraphicConveyorTest {
 
     @Test
     void existingCameraKeepsItsScreenOrientation() {
-        Matrix4f pipeline = perspective(1, 2, .01f, 100000);
-        pipeline.mul(lookAt(new Vector3f(0, 0, 100), ZERO));
+        Matrix4f pipeline = perspective(1, 2, .01f, 100000)
+                .multiply(lookAt(new Vector3f(0, 0, 100), ZERO));
         // The original +Z-positioned camera looks towards -Z: world +X is screen-left.
         var origin = RenderEngine.projectVertex(pipeline, ZERO, 1001, 501);
         var right = RenderEngine.projectVertex(pipeline, new Vector3f(10, 0, 0), 1001, 501);

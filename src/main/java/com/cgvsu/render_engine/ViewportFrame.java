@@ -3,7 +3,7 @@ package com.cgvsu.render_engine;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 
-import javax.vecmath.Matrix4f;
+import com.cgvsu.math.Matrix4f;
 import java.util.Objects;
 
 /**
@@ -17,7 +17,7 @@ public final class ViewportFrame {
 
     private ViewportFrame(Model model, Matrix4f modelViewProjection, double width, double height) {
         this.model = model;
-        this.modelViewProjection = new Matrix4f(modelViewProjection);
+        this.modelViewProjection = modelViewProjection;
         this.width = width;
         this.height = height;
     }
@@ -28,8 +28,8 @@ public final class ViewportFrame {
             throw new IllegalArgumentException("Viewport dimensions must be finite and non-negative.");
         if (width > 0 && height > 0) document.getCamera().setAspectRatio((float) (width / height));
         Matrix4f mvp = document.getCamera().getProjectionMatrix();
-        mvp.mul(document.getCamera().getViewMatrix());
-        mvp.mul(document.getTransform().toMatrix());
+        mvp = mvp.multiply(document.getCamera().getViewMatrix());
+        mvp = mvp.multiply(document.getTransform().toMatrix());
         return new ViewportFrame(model, mvp, width, height);
     }
 
@@ -37,7 +37,7 @@ public final class ViewportFrame {
         return model;
     }
 
-    public Matrix4f modelViewProjection() {
+    public com.cgvsu.math.Matrix4f modelViewProjection() {
         return new Matrix4f(modelViewProjection);
     }
 

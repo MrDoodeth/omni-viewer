@@ -3,7 +3,7 @@ package com.cgvsu.editor;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 
-import javax.vecmath.Matrix4f;
+import com.cgvsu.math.Matrix4f;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;

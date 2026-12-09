@@ -3,8 +3,8 @@ package com.cgvsu.scene;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.Camera;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public final class SceneDocument {
     private final String name;
-    private final Camera camera = new Camera(new Vector3f(0, 0, 100), new Vector3f(), 1, 1, .01f, 100000);
+    private final Camera camera = new Camera(new Vector3f(0, 0, 100), Vector3f.zero(), 1, 1, .01f, 100000);
     private final ModelTransform transform = new ModelTransform();
     private Model model;
     private Path modelPath;
@@ -159,8 +159,7 @@ public final class SceneDocument {
         double distance = Math.max(.1, size * 1.8 / Math.min(1, Math.max(aspectRatio, .1)));
         Vector3f target = new Vector3f((float) x, (float) y, (float) z);
         Vector3f position = new Vector3f((float) x, (float) y, (float) (z + distance));
-        Vector3f direction = new Vector3f();
-        direction.sub(target, position);
+        Vector3f direction = target.subtract(position);
         if (!Float.isFinite(position.z) || !Float.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
             throw new IllegalArgumentException("Model coordinates are too large for the current camera precision.");
         }

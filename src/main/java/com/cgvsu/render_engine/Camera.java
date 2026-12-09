@@ -1,7 +1,7 @@
 package com.cgvsu.render_engine;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 
 public class Camera {
 
@@ -35,22 +35,22 @@ public class Camera {
     }
 
     public Vector3f getPosition() {
-        return new Vector3f(position);
+        return position;
     }
 
     public Vector3f getTarget() {
-        return new Vector3f(target);
+        return target;
     }
 
     public void movePosition(final Vector3f translation) {
-        Vector3f result = new Vector3f(position);
-        result.add(translation);
+        Vector3f result = new Vector3f(position)
+                .add(translation);
         setPose(result, target);
     }
 
     public void moveTarget(final Vector3f translation) {
-        Vector3f result = new Vector3f(target);
-        result.add(translation);
+        Vector3f result = new Vector3f(target)
+                .add(translation);
         setPose(position, result);
     }
 
@@ -61,8 +61,7 @@ public class Camera {
         if (position == null || target == null || !Float.isFinite(position.x) || !Float.isFinite(position.y)
                 || !Float.isFinite(position.z) || !Float.isFinite(target.x) || !Float.isFinite(target.y)
                 || !Float.isFinite(target.z)) throw new IllegalArgumentException("Camera coordinates must be finite.");
-        Vector3f direction = new Vector3f();
-        direction.sub(target, position);
+        Vector3f direction = target.subtract(position);
         if (!Float.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
             throw new IllegalArgumentException("Camera direction must have finite nonzero length.");
         }
@@ -72,10 +71,8 @@ public class Camera {
     }
 
     public void translate(Vector3f translation) {
-        Vector3f nextPosition = new Vector3f(position);
-        Vector3f nextTarget = new Vector3f(target);
-        nextPosition.add(translation);
-        nextTarget.add(translation);
+        Vector3f nextPosition = new Vector3f(position).add(translation);
+        Vector3f nextTarget = new Vector3f(target).add(translation);
         setPose(nextPosition, nextTarget);
     }
 
@@ -89,8 +86,8 @@ public class Camera {
 
     private Vector3f position;
     private Vector3f target;
-    private float fov;
+    private final float fov;
     private float aspectRatio;
-    private float nearPlane;
-    private float farPlane;
+    private final float nearPlane;
+    private final float farPlane;
 }

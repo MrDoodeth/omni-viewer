@@ -2,7 +2,7 @@ package com.cgvsu.render_engine;
 
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

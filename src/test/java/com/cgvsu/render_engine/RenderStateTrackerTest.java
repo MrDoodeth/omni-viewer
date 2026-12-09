@@ -23,13 +23,13 @@ class RenderStateTrackerTest {
         assertFalse(tracker.needsRender(first, 100, 100));
         assertTrue(tracker.needsRender(first, 100.5, 100));
         assertTrue(tracker.needsRender(first, 100, 101));
-        first.getCamera().movePosition(new javax.vecmath.Vector3f(1, 0, 0));
+        first.getCamera().movePosition(new Vector3f(1, 0, 0));
         assertTrue(tracker.needsRender(first, 100, 100));
         tracker.markRendered(first, 100, 100);
-        first.getCamera().moveTarget(new javax.vecmath.Vector3f(0, 1, 0));
+        first.getCamera().moveTarget(new Vector3f(0, 1, 0));
         assertTrue(tracker.needsRender(first, 100, 100));
         tracker.markRendered(first, 100, 100);
-        first.getTransform().setTranslation(new javax.vecmath.Vector3f(0, 0, 2));
+        first.getTransform().setTranslation(new Vector3f(0, 0, 2));
         assertTrue(tracker.needsRender(first, 100, 100));
         tracker.markRendered(first, 100, 100);
         first.installModel(ObjReader.read(TRIANGLE), Path.of("a.obj"), 1);

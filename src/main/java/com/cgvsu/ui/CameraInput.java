@@ -1,5 +1,6 @@
 package com.cgvsu.ui;
 
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.render_engine.CameraNavigation;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.animation.AnimationTimer;
@@ -10,7 +11,6 @@ import javafx.scene.input.*;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Window;
 
-import javax.vecmath.Vector3f;
 import java.util.EnumSet;
 
 /**
@@ -110,9 +110,8 @@ final class CameraInput {
 
     private double movementSpeed() {
         var camera = workspace.getActiveDocument().getCamera();
-        Vector3f direction = camera.getTarget();
-        direction.sub(camera.getPosition());
-        return Math.max(.1, Math.min(10000, direction.length() * .6));
+        Vector3f direction = camera.getTarget().subtract(camera.getPosition());
+        return Math.clamp(direction.length() * .6, .1, 10000);
     }
 
     private void mousePressed(MouseEvent event) {

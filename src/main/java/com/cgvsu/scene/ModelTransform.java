@@ -4,10 +4,9 @@ import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
 import com.cgvsu.render_engine.GraphicConveyor;
 
-import javax.vecmath.Matrix3f;
-import javax.vecmath.Matrix4f;
-import javax.vecmath.SingularMatrixException;
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Matrix3f;
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -17,19 +16,19 @@ import java.util.List;
  */
 public final class ModelTransform {
     private Vector3f scale = new Vector3f(1, 1, 1);
-    private Vector3f rotation = new Vector3f();
-    private Vector3f translation = new Vector3f();
+    private Vector3f rotation = Vector3f.zero();
+    private Vector3f translation = Vector3f.zero();
 
     public Vector3f getScale() {
-        return new Vector3f(scale);
+        return scale;
     }
 
     public Vector3f getRotation() {
-        return new Vector3f(rotation);
+        return rotation;
     }
 
     public Vector3f getTranslation() {
-        return new Vector3f(translation);
+        return translation;
     }
 
     public void setScale(Vector3f value) {
@@ -59,16 +58,17 @@ public final class ModelTransform {
                     new Vector3f(vertex.x, vertex.y, vertex.z));
             vertices.add(new com.cgvsu.math.Vector3f(transformed.x, transformed.y, transformed.z));
         }
-        Matrix3f linear = new Matrix3f();
-        matrix.getRotationScale(linear);
-        boolean mirrored = linear.determinant() < 0;
+        Matrix3f linear = new Matrix3f(
+                matrix.at(0, 0), matrix.at(0, 1), matrix.at(0, 2),
+                matrix.at(1, 0), matrix.at(1, 1), matrix.at(1, 2),
+                matrix.at(2, 0), matrix.at(2, 1), matrix.at(2, 2)
+        );
+        boolean mirrored = linear.det() < 0;
         List<com.cgvsu.math.Vector3f> normals = new ArrayList<>(model.getNormalCount());
         try {
-            linear.invert();
-            linear.transpose();
-            for (var normal : model.getNormals()) {
-                Vector3f transformed = new Vector3f(normal.x, normal.y, normal.z);
-                linear.transform(transformed);
+            linear = new Matrix3f(linear.inverted().transpose());
+            for (Vector3f normal : model.getNormals()) {
+                Vector3f transformed = linear.multiply(normal);
                 double length = Math.sqrt((double) transformed.x * transformed.x
                         + (double) transformed.y * transformed.y + (double) transformed.z * transformed.z);
                 if (!Double.isFinite(length)) throw new IllegalArgumentException("Transformed normal is not finite.");
@@ -77,7 +77,7 @@ public final class ModelTransform {
                         length == 0 ? 0 : (float) (transformed.y / length),
                         length == 0 ? 0 : (float) (transformed.z / length)));
             }
-        } catch (SingularMatrixException collapsed) {
+        } catch (ArithmeticException collapsed) {
             normals = List.of(); // A zero scale has no inverse normal transform.
         }
         List<Polygon> polygons = new ArrayList<>();
@@ -97,9 +97,9 @@ public final class ModelTransform {
     }
 
     public void reset() {
-        scale.set(1, 1, 1);
-        rotation.set(0, 0, 0);
-        translation.set(0, 0, 0);
+        scale = new Vector3f(1, 1, 1);
+        rotation = Vector3f.zero();
+        translation = Vector3f.zero();
     }
 
     private static Vector3f copyFinite(Vector3f value) {

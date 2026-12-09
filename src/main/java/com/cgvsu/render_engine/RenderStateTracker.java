@@ -3,8 +3,8 @@ package com.cgvsu.render_engine;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.SceneDocument;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 
 /**
  * Remembers the last successfully drawn frame; does not own scene data or JavaFX objects.

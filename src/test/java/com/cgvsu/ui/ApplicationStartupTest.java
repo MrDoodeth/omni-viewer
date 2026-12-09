@@ -4,6 +4,7 @@ import com.cgvsu.app.Simple3DViewer;
 import com.cgvsu.error.ErrorDialogs;
 import com.cgvsu.error.ErrorReport;
 import com.cgvsu.io.SceneFileOperations;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.scene.SceneDocument;
 import javafx.application.Platform;
@@ -120,7 +121,7 @@ class ApplicationStartupTest {
             try {
                 SceneDocument first = view.active();
                 first.installModel(ObjReader.read(TRIANGLE), Path.of("changed.obj"), 1);
-                first.getTransform().setTranslation(new javax.vecmath.Vector3f(2, 0, 0));
+                first.getTransform().setTranslation(new Vector3f(2, 0, 0));
                 view.add.fire();
                 var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
                 assertFalse(view.controller.requestClose());
@@ -153,7 +154,7 @@ class ApplicationStartupTest {
                 SceneDocument scene = view.active();
                 var original = ObjReader.read(TRIANGLE);
                 scene.installModel(original, directory.resolve("old.obj"), 1);
-                scene.getTransform().setScale(new javax.vecmath.Vector3f(2, 2, 2));
+                scene.getTransform().setScale(new Vector3f(2, 2, 2));
                 var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
                 assertNull(view.controller.loadModel(scene, replacement));
                 assertTrue(cancel.isDone());
@@ -189,7 +190,7 @@ class ApplicationStartupTest {
         var workspace = new com.cgvsu.scene.SceneWorkspace();
         SceneDocument scene = workspace.getActiveDocument();
         scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
-        scene.getTransform().setRotation(new javax.vecmath.Vector3f(0, .5f, 0));
+        scene.getTransform().setRotation(new Vector3f(0, .5f, 0));
         var reported = new CompletableFuture<Throwable>();
         var operations = new SceneFileOperations(workspace, () -> 1, () -> {
         },
@@ -199,7 +200,7 @@ class ApplicationStartupTest {
             onFx(() -> observe(operations.save(scene, exported))).get(20, TimeUnit.SECONDS);
             onFx(() -> {
                 assertFalse(scene.hasUnsavedChanges());
-                scene.getTransform().setTranslation(new javax.vecmath.Vector3f(1, 0, 0));
+                scene.getTransform().setTranslation(new Vector3f(1, 0, 0));
                 assertTrue(scene.hasUnsavedChanges());
                 return null;
             });
@@ -360,8 +361,11 @@ class ApplicationStartupTest {
                 var toolbar = view.<javafx.scene.layout.HBox>node("geometryToolbar");
                 assertEquals(6, toolbar.getPadding().getTop());
                 assertEquals(6, toolbar.getPadding().getBottom());
-                assertEquals(view.<Button>node("editMode").getHeight()
-                        + toolbar.getInsets().getTop() + toolbar.getInsets().getBottom(), toolbar.getHeight(), .5);
+                view.stage.getScene().getRoot().applyCss();
+                view.stage.getScene().getRoot().layout();
+                double chrome = toolbar.getInsets().getTop() + toolbar.getInsets().getBottom()
+                        + toolbar.getBorder().getInsets().getTop() + toolbar.getBorder().getInsets().getBottom();
+                assertEquals(view.<Button>node("editMode").getHeight() + chrome, toolbar.getHeight(), .5);
                 Label status = view.node("geometryStatus");
                 assertEquals("", status.getText());
                 double idleHeight = toolbar.getHeight();
@@ -396,7 +400,7 @@ class ApplicationStartupTest {
             try {
                 SceneDocument first = view.active();
                 first.installModel(ObjReader.read(TRIANGLE), Path.of("one.obj"), 1);
-                first.getTransform().setTranslation(new javax.vecmath.Vector3f(1, 2, 3));
+                first.getTransform().setTranslation(new Vector3f(1, 2, 3));
                 var pose = first.getCamera().getPosition();
                 view.add.fire();
                 assertNull(view.active().getModel());
@@ -455,7 +459,7 @@ class ApplicationStartupTest {
             onFx(() -> {
                 view.tabs.getSelectionModel().selectFirst();
                 SceneDocument first = view.active();
-                first.getTransform().setTranslation(new javax.vecmath.Vector3f(10, 0, 0));
+                first.getTransform().setTranslation(new Vector3f(10, 0, 0));
                 var done = observe(view.controller.saveModel(first, output));
                 // Export owns a detached snapshot, not a locked live model.
                 first.getModel().setVertex(0, new com.cgvsu.math.Vector3f(100, 0, 0));
@@ -594,7 +598,7 @@ class ApplicationStartupTest {
             var original = ObjReader.read(TRIANGLE);
             var failed = onFx(() -> {
                 view.active().installModel(original, directory.resolve("original.obj"), 1);
-                view.active().getTransform().setTranslation(new javax.vecmath.Vector3f(1, 0, 0));
+                view.active().getTransform().setTranslation(new Vector3f(1, 0, 0));
                 var discard = answerUnsavedDialog(view, ButtonType.OK);
                 var task = view.controller.loadModel(view.active(), bad);
                 assertTrue(discard.isDone());

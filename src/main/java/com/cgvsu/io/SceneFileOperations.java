@@ -1,6 +1,7 @@
 package com.cgvsu.io;
 
 import com.cgvsu.error.ErrorReport;
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objwriter.ObjWriter;
@@ -9,7 +10,6 @@ import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.concurrent.Task;
 
-import javax.vecmath.Matrix4f;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;

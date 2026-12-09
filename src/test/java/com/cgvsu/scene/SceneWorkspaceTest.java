@@ -4,7 +4,7 @@ import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,7 +40,7 @@ class SceneWorkspaceTest {
         assertNotSame(first.getTransform(), second.getTransform());
         assertNull(second.getModel());
         assertNull(second.getModelPath());
-        assertEquals(new Vector3f(), second.getTransform().getTranslation());
+        assertEquals(Vector3f.zero(), second.getTransform().getTranslation());
         second.installModel(triangle(), Path.of("second.obj"), 2);
         second.getModel().setVertex(0, new com.cgvsu.math.Vector3f(42, 0, 0));
         second.getCamera().movePosition(new Vector3f(-3, 0, 0));
@@ -62,7 +62,7 @@ class SceneWorkspaceTest {
         first.getTransform().setTranslation(new Vector3f(1, 2, 3));
         second.getTransform().setTranslation(new Vector3f(4, 5, 6));
         first.installModel(triangle(), Path.of("loaded.obj"), 1);
-        assertEquals(new Vector3f(), first.getTransform().getTranslation());
+        assertEquals(Vector3f.zero(), first.getTransform().getTranslation());
         assertEquals(new Vector3f(4, 5, 6), second.getTransform().getTranslation());
         assertSame(second, workspace.getActiveDocument());
     }
