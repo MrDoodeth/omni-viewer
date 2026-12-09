@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -36,8 +37,8 @@ final class SceneFileOperations {
             return operation.call();
         }
 
-        CompletableFuture<Void> completion() {
-            return completion;
+        CompletionStage<Void> completion() {
+            return completion.minimalCompletionStage();
         }
     }
 

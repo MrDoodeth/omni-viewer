@@ -295,7 +295,7 @@ class ApplicationStartupTest {
             });
             release.countDown();
             closed.get(10, TimeUnit.SECONDS);
-            task.completion().get(10, TimeUnit.SECONDS);
+            task.completion().toCompletableFuture().get(10, TimeUnit.SECONDS);
             onFx(() -> {
                 assertFalse(scene.isBusy());
                 scene.getModel().setVertex(0, new com.cgvsu.math.Vector3f(4, 0, 0));
@@ -342,7 +342,7 @@ class ApplicationStartupTest {
             assertInstanceOf(IOException.class, failure.get(10, TimeUnit.SECONDS));
             finished.get(10, TimeUnit.SECONDS);
             assertThrows(java.util.concurrent.ExecutionException.class,
-                    () -> operationTask.get(10, TimeUnit.SECONDS).completion().get(10, TimeUnit.SECONDS));
+                    () -> operationTask.get(10, TimeUnit.SECONDS).completion().toCompletableFuture().get(10, TimeUnit.SECONDS));
             onFx(() -> {
                 assertFalse(closed.get());
                 assertFalse(operations.isClosing());
