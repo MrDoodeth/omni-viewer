@@ -33,7 +33,7 @@
     <center>
         <BorderPane>
             <top>
-                <VBox fx:id="geometryToolbar"/>
+                <fx:include fx:id="geometryEditor" source="geometry-editor.fxml"/>
             </top>
             <center>
                 <StackPane fx:id="viewport" styleClass="scene-viewport">
@@ -49,7 +49,7 @@
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="220" minWidth="180"
                     styleClass="transform-scroll">
             <content>
-                <VBox fx:id="transformPanel" styleClass="transform-panel"/>
+                <fx:include fx:id="transformPanel" source="transform-panel.fxml"/>
             </content>
         </ScrollPane>
     </right>
@@ -63,8 +63,8 @@
                     styleClass="new-scene-button"/>
             <TabPane fx:id="sceneTabs" side="BOTTOM" tabClosingPolicy="ALL_TABS" tabMinWidth="100"
                      minHeight="36" prefHeight="36" maxHeight="36" HBox.hgrow="ALWAYS"/>
-            <Label text="Click viewport · WASD move · Q/E down/up · RMB look · wheel move · Shift fast"
-                   styleClass="caption"/>
+            <!--            <Label text="Click viewport · WASD move · Q/E down/up · RMB look · wheel move · Shift fast"-->
+            <!--                   styleClass="caption"/>-->
         </HBox>
     </bottom>
 </BorderPane>

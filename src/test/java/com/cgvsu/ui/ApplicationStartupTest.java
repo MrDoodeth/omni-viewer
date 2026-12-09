@@ -124,6 +124,111 @@ class ApplicationStartupTest {
     }
 
     @Test
+    void editorPanelsAreDefinedInStandaloneFxmlLayouts() throws Exception {
+        onFx(() -> {
+            FXMLLoader geometryLoader = new FXMLLoader(Simple3DViewer.class.getResource(
+                    "/com/cgvsu/fxml/geometry-editor.fxml"));
+            javafx.scene.layout.HBox toolbar = geometryLoader.load();
+            assertInstanceOf(GeometryEditor.class, geometryLoader.getController());
+            assertEquals("geometryToolbar", toolbar.getId());
+            assertEquals(2, toolbar.getChildren().size());
+            var tools = (javafx.scene.layout.HBox) toolbar.getChildren().getFirst();
+            assertEquals(6, tools.getChildren().size());
+            var vertices = (ToggleButton) toolbar.lookup("#selectVertices");
+            var edges = (ToggleButton) toolbar.lookup("#selectEdges");
+            var faces = (ToggleButton) toolbar.lookup("#selectFaces");
+            assertSame(vertices.getToggleGroup(), edges.getToggleGroup());
+            assertSame(vertices.getToggleGroup(), faces.getToggleGroup());
+            assertEquals(3, vertices.getToggleGroup().getToggles().size());
+            assertTrue(vertices.getTooltip().getText().contains("X removes"));
+            assertNotNull(((Button) toolbar.lookup("#editMode")).getOnAction());
+            assertNotNull(((Button) toolbar.lookup("#applyGeometry")).getOnAction());
+            assertTrue(toolbar.lookup("#editMode").isDisabled());
+
+            FXMLLoader transformLoader = new FXMLLoader(Simple3DViewer.class.getResource(
+                    "/com/cgvsu/fxml/transform-panel.fxml"));
+            javafx.scene.layout.VBox panel = transformLoader.load();
+            assertInstanceOf(TransformPanel.class, transformLoader.getController());
+            assertEquals("transformPanel", panel.getId());
+            assertTrue(panel.isDisabled());
+            assertEquals(9, panel.lookupAll(".text-field").size());
+            for (String group : new String[]{"scale", "rotation", "position"}) {
+                for (String axis : new String[]{"X", "Y", "Z"}) {
+                    var field = (TextField) panel.lookup("#" + group + axis);
+                    assertNotNull(field, group + axis);
+                    assertNotNull(field.getTooltip());
+                    assertNotNull(field.getOnAction());
+                    assertEquals(8, field.getPrefColumnCount());
+                }
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void mainFxmlIncludesEditorControllersWithoutRebuildingTheirControls() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                Button editMode = view.node("editMode");
+                TextField scale = view.node("scaleX");
+                assertTrue(editMode.isDisabled());
+                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                assertFalse(editMode.isDisabled());
+                assertSame(editMode, view.node("editMode"));
+                assertSame(scale, view.node("scaleX"));
+                assertEquals(9, view.stage.getScene().getRoot().lookupAll(".text-field").size());
+                editMode.fire();
+                assertTrue(scale.isDisabled());
+                view.<Button>node("cancelGeometry").fire();
+                assertFalse(scale.isDisabled());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void geometryCountersStayRightAlignedInTheButtonRowWithoutAnExtraStatusRow() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                var toolbar = view.<javafx.scene.layout.HBox>node("geometryToolbar");
+                assertEquals(6, toolbar.getPadding().getTop());
+                assertEquals(6, toolbar.getPadding().getBottom());
+                assertEquals(view.<Button>node("editMode").getHeight()
+                        + toolbar.getInsets().getTop() + toolbar.getInsets().getBottom(), toolbar.getHeight(), .5);
+                Label status = view.node("geometryStatus");
+                assertEquals("", status.getText());
+                double idleHeight = toolbar.getHeight();
+                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                view.<Button>node("editMode").fire();
+                view.stage.getScene().getRoot().applyCss();
+                view.stage.getScene().getRoot().layout();
+                assertEquals("0 selected · 3 vertices / 1 faces", status.getText());
+                assertFalse(status.isWrapText());
+                assertEquals(javafx.geometry.Pos.CENTER_RIGHT, status.getAlignment());
+                var statusBounds = status.getBoundsInParent();
+                assertEquals(toolbar.getWidth() - toolbar.getInsets().getRight(), statusBounds.getMaxX(), .5);
+                var button = view.<Button>node("applyGeometry");
+                var buttonBounds = toolbar.sceneToLocal(button.localToScene(button.getBoundsInLocal()));
+                assertEquals(buttonBounds.getCenterY(), statusBounds.getCenterY(), .5);
+                assertEquals(idleHeight, toolbar.getHeight(), .5);
+                view.<Button>node("cancelGeometry").fire();
+                assertEquals("", status.getText());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void tabsKeepIndependentModelsCamerasAndTransforms() throws Exception {
         onFx(() -> {
             View view = openView();

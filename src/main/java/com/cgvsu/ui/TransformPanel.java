@@ -4,14 +4,9 @@ import com.cgvsu.model.Model;
 import com.cgvsu.scene.ModelTransform;
 import com.cgvsu.scene.SceneDocument;
 import javafx.css.PseudoClass;
-import javafx.geometry.Insets;
-import javafx.scene.control.Label;
+import javafx.fxml.FXML;
 import javafx.scene.control.TextField;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.ScrollEvent;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import javax.vecmath.Vector3f;
@@ -21,68 +16,56 @@ import java.util.Locale;
 /**
  * Edits only the selected scene's transform, without modifying local mesh vertices.
  */
-final class TransformPanel {
+public final class TransformPanel {
     private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
-    private final VBox container;
-    private final Runnable changed;
-    private final TextField[][] fields = new TextField[3][3];
+    @FXML
+    private VBox container;
+    @FXML
+    private TextField scaleX;
+    @FXML
+    private TextField scaleY;
+    @FXML
+    private TextField scaleZ;
+    @FXML
+    private TextField rotationX;
+    @FXML
+    private TextField rotationY;
+    @FXML
+    private TextField rotationZ;
+    @FXML
+    private TextField positionX;
+    @FXML
+    private TextField positionY;
+    @FXML
+    private TextField positionZ;
+    private Runnable changed;
+    private TextField[][] fields;
     private SceneDocument document;
     private Model model;
     private boolean updating;
 
-    TransformPanel(VBox container, Runnable changed) {
-        this.container = container;
+    void setOnChanged(Runnable changed) {
         this.changed = changed;
-        container.setSpacing(10);
-        container.setPadding(new Insets(12));
-        Label heading = new Label("Transform");
-        heading.getStyleClass().add("panel-heading");
-        Label hint = new Label("Enter to apply · Focus + wheel to step · Shift ×10");
-        hint.setWrapText(true);
-        hint.getStyleClass().add("hint");
-        container.getChildren().addAll(heading, hint);
-        addGroup("Scale", 0, "Scale factor");
-        addGroup("Rotation (°)", 1, "Rotation in degrees");
-        addGroup("Position", 2, "Translation in scene coordinates");
-        Label note = new Label("OBJ export applies these transforms to the edited geometry in a new file.");
-        note.setWrapText(true);
-        note.getStyleClass().add("caption");
-        container.getChildren().add(note);
     }
 
-    private void addGroup(String name, int group, String description) {
-        Label title = new Label(name);
-        title.getStyleClass().add("group-heading");
-        GridPane grid = new GridPane();
-        grid.setHgap(6);
-        grid.setVgap(6);
-        ColumnConstraints axisColumn = new ColumnConstraints();
-        axisColumn.setMinWidth(16);
-        ColumnConstraints inputColumn = new ColumnConstraints();
-        inputColumn.setHgrow(Priority.ALWAYS);
-        grid.getColumnConstraints().addAll(axisColumn, inputColumn);
-        for (int axis = 0; axis < 3; axis++) {
-            String axisName = "XYZ".substring(axis, axis + 1);
-            TextField field = new TextField();
-            field.setId(new String[]{"scale", "rotation", "position"}[group] + axisName);
-            field.setAccessibleText(name + " " + axisName);
-            field.setTooltip(new Tooltip(description + " — " + axisName
-                    + "\nFocused field: wheel ±" + (group == 1 ? "1°" : "0.1") + "; Shift ×10"));
-            field.setPrefColumnCount(8);
-            int selectedAxis = axis;
-            field.setOnAction(event -> apply(group, selectedAxis, false));
-            field.addEventFilter(ScrollEvent.SCROLL, event -> scroll(group, selectedAxis, event));
-            field.focusedProperty().addListener((observable, wasFocused, focused) -> {
-                if (!focused && wasFocused) apply(group, selectedAxis, true);
-            });
-            field.textProperty().addListener((observable, oldValue, newValue) -> {
-                if (!updating) field.pseudoClassStateChanged(INVALID, false);
-            });
-            fields[group][axis] = field;
-            grid.add(new Label(axisName), 0, axis);
-            grid.add(field, 1, axis);
+    @FXML
+    private void initialize() {
+        fields = new TextField[][]{{scaleX, scaleY, scaleZ}, {rotationX, rotationY, rotationZ},
+                {positionX, positionY, positionZ}};
+        for (int group = 0; group < fields.length; group++) {
+            for (int axis = 0; axis < fields[group].length; axis++) {
+                TextField field = fields[group][axis];
+                int selectedGroup = group, selectedAxis = axis;
+                field.setOnAction(event -> apply(selectedGroup, selectedAxis, false));
+                field.addEventFilter(ScrollEvent.SCROLL, event -> scroll(selectedGroup, selectedAxis, event));
+                field.focusedProperty().addListener((observable, wasFocused, focused) -> {
+                    if (!focused && wasFocused) apply(selectedGroup, selectedAxis, true);
+                });
+                field.textProperty().addListener((observable, oldValue, newValue) -> {
+                    if (!updating) field.pseudoClassStateChanged(INVALID, false);
+                });
+            }
         }
-        container.getChildren().addAll(title, grid);
     }
 
     /**

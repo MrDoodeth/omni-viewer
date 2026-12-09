@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.TransformPanel"
+      fx:id="container" id="transformPanel" spacing="10" styleClass="transform-panel" disable="true">
+    <padding>
+        <Insets top="12" right="12" bottom="12" left="12"/>
+    </padding>
+    <Label text="Transform" styleClass="panel-heading"/>
+    <Label text="Scale" styleClass="group-heading"/>
+    <GridPane hgap="6" vgap="6">
+        <columnConstraints>
+            <ColumnConstraints minWidth="16"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="X" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <TextField fx:id="scaleX" accessibleText="Scale X" prefColumnCount="8"
+                   GridPane.rowIndex="0" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Scale factor — X&#10;Focused field: wheel ±0.1; Shift ×10"/>
+            </tooltip>
+        </TextField>
+        <Label text="Y" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <TextField fx:id="scaleY" accessibleText="Scale Y" prefColumnCount="8"
+                   GridPane.rowIndex="1" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Scale factor — Y&#10;Focused field: wheel ±0.1; Shift ×10"/>
+            </tooltip>
+        </TextField>
+        <Label text="Z" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <TextField fx:id="scaleZ" accessibleText="Scale Z" prefColumnCount="8"
+                   GridPane.rowIndex="2" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Scale factor — Z&#10;Focused field: wheel ±0.1; Shift ×10"/>
+            </tooltip>
+        </TextField>
+    </GridPane>
+    <Label text="Rotation" styleClass="group-heading"/>
+    <GridPane hgap="6" vgap="6">
+        <columnConstraints>
+            <ColumnConstraints minWidth="16"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="X" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <TextField fx:id="rotationX" accessibleText="Rotation X" prefColumnCount="8"
+                   GridPane.rowIndex="0" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Rotation in degrees — X&#10;Focused field: wheel ±1°; Shift ×10"/>
+            </tooltip>
+        </TextField>
+        <Label text="Y" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <TextField fx:id="rotationY" accessibleText="Rotation Y" prefColumnCount="8"
+                   GridPane.rowIndex="1" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Rotation in degrees — Y&#10;Focused field: wheel ±1°; Shift ×10"/>
+            </tooltip>
+        </TextField>
+        <Label text="Z" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <TextField fx:id="rotationZ" accessibleText="Rotation Z" prefColumnCount="8"
+                   GridPane.rowIndex="2" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Rotation in degrees — Z&#10;Focused field: wheel ±1°; Shift ×10"/>
+            </tooltip>
+        </TextField>
+    </GridPane>
+    <Label text="Position" styleClass="group-heading"/>
+    <GridPane hgap="6" vgap="6">
+        <columnConstraints>
+            <ColumnConstraints minWidth="16"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="X" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <TextField fx:id="positionX" accessibleText="Position X" prefColumnCount="8"
+                   GridPane.rowIndex="0" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Translation in scene coordinates — X&#10;Focused field: wheel ±0.1; Shift ×10"/>
+            </tooltip>
+        </TextField>
+        <Label text="Y" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <TextField fx:id="positionY" accessibleText="Position Y" prefColumnCount="8"
+                   GridPane.rowIndex="1" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Translation in scene coordinates — Y&#10;Focused field: wheel ±0.1; Shift ×10"/>
+            </tooltip>
+        </TextField>
+        <Label text="Z" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <TextField fx:id="positionZ" accessibleText="Position Z" prefColumnCount="8"
+                   GridPane.rowIndex="2" GridPane.columnIndex="1">
+            <tooltip>
+                <Tooltip text="Translation in scene coordinates — Z&#10;Focused field: wheel ±0.1; Shift ×10"/>
+            </tooltip>
+        </TextField>
+    </GridPane>
+</VBox>

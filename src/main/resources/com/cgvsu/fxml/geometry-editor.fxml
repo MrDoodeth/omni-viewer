@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.HBox?>
+<HBox xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.GeometryEditor"
+      fx:id="geometryToolbar" spacing="12" alignment="CENTER_LEFT" styleClass="geometry-toolbar">
+    <fx:define>
+        <ToggleGroup fx:id="selectionModes"/>
+    </fx:define>
+    <HBox spacing="6" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0">
+        <Button fx:id="start" id="editMode" text="Edit Mode" styleClass="primary"
+                disable="true" onAction="#onBeginEditing"/>
+        <ToggleButton fx:id="vertices" id="selectVertices" text="Vertices" toggleGroup="$selectionModes"
+                      disable="true" onAction="#onSelectVertices">
+            <tooltip>
+                <Tooltip text="X removes selected vertices and all incident faces"/>
+            </tooltip>
+        </ToggleButton>
+        <ToggleButton fx:id="edges" id="selectEdges" text="Edges" toggleGroup="$selectionModes"
+                      disable="true" onAction="#onSelectEdges">
+            <tooltip>
+                <Tooltip text="X removes incident faces; edge endpoints remain (not dissolve)"/>
+            </tooltip>
+        </ToggleButton>
+        <ToggleButton fx:id="faces" id="selectFaces" text="Faces" toggleGroup="$selectionModes"
+                      disable="true" onAction="#onSelectFaces">
+            <tooltip>
+                <Tooltip text="X removes selected faces; vertices remain"/>
+            </tooltip>
+        </ToggleButton>
+        <Button fx:id="apply" id="applyGeometry" text="Apply" styleClass="primary"
+                disable="true" onAction="#onApply"/>
+        <Button fx:id="cancel" id="cancelGeometry" text="Cancel" disable="true" onAction="#onCancel"/>
+    </HBox>
+    <Label fx:id="status" id="geometryStatus" text="" alignment="CENTER_RIGHT"
+           minWidth="0" styleClass="geometry-status"/>
+</HBox>

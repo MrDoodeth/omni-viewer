@@ -13,7 +13,6 @@ import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
 import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 import java.io.File;
@@ -35,17 +34,15 @@ public class GuiController {
     @FXML
     private MenuItem saveModelMenuItem;
     @FXML
-    private VBox transformPanel;
+    private TransformPanel transformPanelController;
     @FXML
-    private VBox geometryToolbar;
+    private GeometryEditor geometryEditorController;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
     private SceneTabs tabs;
     private SceneViewport sceneViewport;
     private SceneFileOperations fileOperations;
     private CameraInput cameraInput;
-    private TransformPanel transforms;
-    private GeometryEditor geometryEditor;
     private volatile boolean disposed;
     private final ErrorDialogs errors = new ErrorDialogs(
             () -> canvas == null || canvas.getScene() == null ? null : canvas.getScene().getWindow());
@@ -58,14 +55,14 @@ public class GuiController {
      * Called by the window close handler on the JavaFX thread.
      */
     public boolean requestClose() {
-        if (geometryEditor != null && geometryEditor.hasEdits()) {
+        if (geometryEditorController != null && geometryEditorController.hasEdits()) {
             Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                     "Discard open geometry edit sessions and close?", ButtonType.OK, ButtonType.CANCEL);
             confirmation.initOwner(canvas.getScene().getWindow());
             confirmation.setHeaderText("Geometry editing is still open");
             UiTheme.apply(confirmation);
             if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return false;
-            geometryEditor.discardAll();
+            geometryEditorController.discardAll();
             sceneViewport.invalidate();
             refreshSceneControls();
         }
@@ -76,7 +73,7 @@ public class GuiController {
         if (disposed) return;
         disposed = true;
         disposeSafely(errors::close);
-        if (geometryEditor != null) disposeSafely(geometryEditor::dispose);
+        if (geometryEditorController != null) disposeSafely(geometryEditorController::dispose);
         if (fileOperations != null) disposeSafely(fileOperations::dispose);
         if (sceneViewport != null) disposeSafely(sceneViewport::dispose);
         if (tabs != null) disposeSafely(tabs::dispose);
@@ -95,16 +92,16 @@ public class GuiController {
     @FXML
     private void initialize() {
         sceneViewport = new SceneViewport(canvas, viewport, workspace, this::showRenderError);
-        transforms = new TransformPanel(transformPanel, () -> {
+        transformPanelController.setOnChanged(() -> {
             sceneViewport.invalidate();
             sceneViewport.render();
         });
         cameraInput = new CameraInput(viewport, workspace);
-        geometryEditor = new GeometryEditor(geometryToolbar, viewport, canvas, workspace, () -> {
+        geometryEditorController.attach(viewport, canvas, workspace, () -> {
             sceneViewport.invalidate();
             refreshSceneControls();
         });
-        sceneViewport.setEditor(geometryEditor);
+        sceneViewport.setEditor(geometryEditorController);
         tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls);
         sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
             if (oldTab != newTab) cameraInput.reset();
@@ -125,8 +122,8 @@ public class GuiController {
         SceneUiState state = SceneUiState.capture(active);
         loadModelMenuItem.setDisable(!state.canLoad());
         saveModelMenuItem.setDisable(!state.canSave());
-        transforms.showScene(active, !state.canTransform());
-        geometryEditor.refresh(state);
+        transformPanelController.showScene(active, !state.canTransform());
+        geometryEditorController.refresh(state);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
