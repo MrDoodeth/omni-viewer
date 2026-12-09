@@ -105,11 +105,12 @@ class ApplicationStartupTest {
                 view.tabs.getSelectionModel().selectFirst();
                 assertFalse(view.<Button>node("loadTexture").isDisabled());
                 assertTrue(view.<CheckBox>node("renderWireframe").isSelected());
-                for (String id : new String[]{"renderTexture", "renderLighting"}) {
+                for (String id : new String[]{"renderTexture"}) {
                     assertTrue(view.<javafx.scene.Node>node(id).isDisabled(), id);
                 }
                 assertFalse(view.<CheckBox>node("renderWireframe").isDisabled());
                 assertFalse(view.<ColorPicker>node("baseColor").isDisabled());
+                assertFalse(view.<CheckBox>node("renderLighting").isDisabled());
                 assertTrue(view.<Label>node("renderHint").getText().contains("overlays"));
                 TextField scale = view.node("scaleX");
                 scale.setText("2");
@@ -149,6 +150,98 @@ class ApplicationStartupTest {
             } finally {
                 closeView(view);
             }
+            return null;
+        });
+    }
+
+    @Test
+    void allEightRenderModesUseLoadedTextureAndSmoothLightingWithoutChangingGeometry() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                var scene = view.active();
+                // One UV for three different vertices catches accidental use of vertex indices as UV indices.
+                scene.installModel(ObjReader.read(TRIANGLE.replace("f 1 2 3", "vt 0 0\nf 1/1 2/1 3/1")), Path.of("uv.obj"), 1);
+                scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("loaded.png"), 2, 1, new int[]{0xffc86432, 0xffc86432}));
+                String original = com.cgvsu.objwriter.ObjWriter.write(scene.getModel());
+                long revision = scene.getModel().getRevision();
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                var rotation = view.<TextField>node("rotationY");
+                rotation.setText("60");
+                rotation.fireEvent(new ActionEvent());
+                var color = view.<ColorPicker>node("baseColor");
+                color.setValue(javafx.scene.paint.Color.web("#80a0c0"));
+                color.fireEvent(new ActionEvent());
+                int[] centers = new int[8];
+                for (int mask = 0; mask < 8; mask++) {
+                    int bit = 1;
+                    for (String id : new String[]{"renderWireframe", "renderTexture", "renderLighting"}) {
+                        CheckBox box = view.node(id);
+                        assertFalse(box.isDisabled(), id);
+                        if (box.isSelected() != ((mask & bit) != 0)) box.fire();
+                        bit <<= 1;
+                    }
+                    Canvas canvas = view.node("canvas");
+                    centers[mask] = canvas.snapshot(null, null).getPixelReader().getArgb((int) canvas.getWidth() / 2, (int) canvas.getHeight() / 2);
+                }
+                assertEquals(0xff80a0c0, centers[0]);
+                assertEquals(0xffc86432, centers[2]);
+                assertEquals(centers[0], centers[1]);
+                assertEquals(centers[2], centers[3]);
+                assertEquals(centers[4], centers[5]);
+                assertEquals(centers[6], centers[7]);
+                for (int mask : new int[]{4, 6}) {
+                    int base = centers[mask & 2];
+                    for (int shift : new int[]{0, 8, 16}) {
+                        int before = (base >> shift) & 255, after = (centers[mask] >> shift) & 255;
+                        assertTrue(after > before * .5 && after < before, "Lighting should shade the tilted face");
+                    }
+                }
+                assertEquals(original, com.cgvsu.objwriter.ObjWriter.write(scene.getModel()));
+                assertEquals(revision, scene.getModel().getRevision());
+                assertTrue(scene.hasUnsavedChanges()); // Only the explicit rotation is unsaved, not rendering preparation.
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void rendererPreservesSeparateUvIndicesAtSharedGeometrySeams() throws Exception {
+        onFx(() -> {
+            var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
+            scene.installModel(ObjReader.read("v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\nvt 0 0\nvt 1 1\nf 1/1 2/1 3/1\nf 1/2 3/2 4/2"), Path.of("seam.obj"), 1);
+            scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("seam.png"), 2, 2,
+                    new int[]{0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff}));
+            scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(false, true, false, 0));
+            Canvas canvas = new Canvas(80, 80);
+            var frame = com.cgvsu.render_engine.ViewportFrame.capture(scene, scene.getModel(), 80, 80);
+            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame);
+            var image = canvas.snapshot(null, null);
+            for (int face = 0; face < 2; face++) {
+                var centroid = new javax.vecmath.Vector3f(face == 0 ? 1f / 3 : -1f / 3, face == 0 ? -1f / 3 : 1f / 3, 0);
+                var ndc = com.cgvsu.render_engine.GraphicConveyor.multiplyMatrix4ByVector3(frame.modelViewProjection(), centroid);
+                var pixel = com.cgvsu.render_engine.GraphicConveyor.vertexToPoint(ndc, 80, 80);
+                assertEquals(face == 0 ? 0xff0000ff : 0xff00ff00,
+                        image.getPixelReader().getArgb(Math.round(pixel.x), Math.round(pixel.y)));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void rendererKeepsVisiblePartOfTriangleCrossingCameraPlane() throws Exception {
+        onFx(() -> {
+            var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
+            scene.installModel(ObjReader.read("v -.5 -.5 0\nv .5 -.5 0\nv 0 .5 1.1\nf 1 2 3"), Path.of("crossing.obj"), 1);
+            scene.getCamera().setPose(new javax.vecmath.Vector3f(0, 0, 1), new javax.vecmath.Vector3f());
+            scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(false, false, false, 0x123456));
+            Canvas canvas = new Canvas(80, 80);
+            var frame = com.cgvsu.render_engine.ViewportFrame.capture(scene, scene.getModel(), 80, 80);
+            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame);
+            assertEquals(0xff123456, canvas.snapshot(null, null).getPixelReader().getArgb(40, 40));
             return null;
         });
     }

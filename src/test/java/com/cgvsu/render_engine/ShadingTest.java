@@ -1,0 +1,140 @@
+package com.cgvsu.render_engine;
+
+import com.cgvsu.math.Vector2f;
+import com.cgvsu.math.Vector3f;
+import com.cgvsu.render_engine.raster_tri.Raster;
+import com.cgvsu.render_engine.raster_tri.RasterVertex;
+import com.cgvsu.scene.RenderSettings;
+import com.cgvsu.scene.TextureData;
+import javafx.scene.image.WritableImage;
+import org.junit.jupiter.api.Test;
+
+import javax.vecmath.Matrix4f;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+class ShadingTest {
+    private static final Vector3f ZERO = new Vector3f(0, 0, 0);
+    private static final Vector3f NORMAL = new Vector3f(0, 0, 1);
+
+    private static float[][] depth() {
+        float[][] result = new float[8][8];
+        for (var column : result) Arrays.fill(column, Float.POSITIVE_INFINITY);
+        return result;
+    }
+
+    @Test
+    void bookLightingNormalizesDirectionsAndKeepsAmbientLight() {
+        assertEquals(0xff804020, Lighting.shade(0x804020, 0, 0, 5, 0, 0, 20));
+        assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 5, 0, 0, -20));
+        assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 5, 20, 0, 0));
+        assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 0, 0, 0, 20));
+        assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0));
+    }
+
+    @Test
+    void normalMatrixHandlesNonUniformMirroredAndSingularScaleWithoutTranslation() {
+        Matrix4f matrix = new Matrix4f();
+        matrix.setIdentity();
+        matrix.m00 = 2;
+        matrix.m03 = 100;
+        var result = new NormalTransform(matrix).apply(new Vector3f(1, 1, 0));
+        assertEquals(1 / Math.sqrt(5), result.x, 1e-6);
+        assertEquals(2 / Math.sqrt(5), result.y, 1e-6);
+        matrix.m00 = -2;
+        result = new NormalTransform(matrix).apply(new Vector3f(1, 1, 0));
+        assertEquals(-1 / Math.sqrt(5), result.x, 1e-6);
+        assertEquals(2 / Math.sqrt(5), result.y, 1e-6);
+        matrix.m00 = 0;
+        assertEquals(ZERO, new NormalTransform(matrix).apply(NORMAL));
+    }
+
+    @Test
+    void normalMatrixRotatesAndAvoidsFloatDeterminantOverflowAndUnderflow() {
+        Matrix4f matrix = new Matrix4f();
+        matrix.rotY((float) (Math.PI / 2));
+        var rotated = new NormalTransform(matrix).apply(NORMAL);
+        assertEquals(1, rotated.x, 1e-6);
+        assertEquals(0, rotated.z, 1e-6);
+        for (float scale : new float[]{1e-20f, 1e20f}) {
+            matrix.setIdentity();
+            matrix.m00 = matrix.m11 = matrix.m22 = scale;
+            assertEquals(NORMAL, new NormalTransform(matrix).apply(NORMAL));
+        }
+    }
+
+    @Test
+    void perspectiveCorrectUvKeepsNdcDepthAffine() {
+        Texture texture = texture();
+        var a = new RasterVertex(0, 0, -.8, 1, ZERO, NORMAL, new Vector2f(0, 0));
+        var b = new RasterVertex(8, 0, .2, .25, new Vector3f(8, 0, 0), NORMAL, new Vector2f(1, 0));
+        var c = new RasterVertex(0, 8, .8, .5, new Vector3f(0, 8, 0), NORMAL, new Vector2f(0, 1));
+        var image = new WritableImage(8, 8);
+        var depth = depth();
+        new Raster().drawTriangle(image.getPixelWriter(), depth, a, b, c,
+                new RenderSettings(false, true, false, 0), texture, new Vector3f(0, 0, 5));
+        double alpha = .625, beta = .1875, gamma = .1875;
+        double denominator = alpha + beta * .25 + gamma * .5;
+        int expected = texture.sampleObjUv(beta * .25 / denominator, gamma * .5 / denominator);
+        assertEquals(expected, image.getPixelReader().getArgb(1, 1));
+        assertNotEquals(texture.sampleObjUv(beta, gamma), image.getPixelReader().getArgb(1, 1));
+        assertEquals(-.3125f, depth[1][1], 1e-6);
+    }
+
+    @Test
+    void textureAndLightAreIndependentAndComposeWithPerspectiveWorldPositions() {
+        var a = new RasterVertex(0, 0, 0, 1, ZERO, NORMAL, new Vector2f(0, 0));
+        var b = new RasterVertex(8, 0, 0, .25, new Vector3f(8, 0, 0), NORMAL, new Vector2f(1, 0));
+        var c = new RasterVertex(0, 8, 0, .5, new Vector3f(0, 8, 0), NORMAL, new Vector2f(0, 1));
+        var light = new Vector3f(0, 0, 5);
+        double denominator = .625 + .1875 * .25 + .1875 * .5;
+        double wb = .1875 * .25 / denominator, wc = .1875 * .5 / denominator;
+        for (boolean textured : new boolean[]{false, true}) {
+            for (boolean lit : new boolean[]{false, true}) {
+                var image = new WritableImage(8, 8);
+                var settings = new RenderSettings(false, textured, lit, 0xabcdef);
+                new Raster().drawTriangle(image.getPixelWriter(), depth(), a, b, c, settings, texture(), light);
+                int expected = textured ? texture().sampleObjUv(wb, wc) : 0xffabcdef;
+                if (lit) expected = Lighting.shade(expected, 0, 0, 1, -8 * wb, -8 * wc, 5);
+                assertEquals(expected, image.getPixelReader().getArgb(1, 1));
+            }
+        }
+    }
+
+    @Test
+    void missingTextureOrUvFallsBackToBaseColorAndStillWritesDepth() {
+        var a = new RasterVertex(0, 0, 0, 1, ZERO, NORMAL, null);
+        var b = new RasterVertex(8, 0, 0, 1, ZERO, NORMAL, new Vector2f(0, 0));
+        var c = new RasterVertex(0, 8, 0, 1, ZERO, NORMAL, new Vector2f(0, 0));
+        for (Texture texture : new Texture[]{null, texture()}) {
+            var image = new WritableImage(8, 8);
+            var depth = depth();
+            new Raster().drawTriangle(image.getPixelWriter(), depth, a, b, c,
+                    new RenderSettings(false, true, false, 0x123456), texture, ZERO);
+            assertEquals(0xff123456, image.getPixelReader().getArgb(1, 1));
+            assertEquals(0, depth[1][1]);
+        }
+    }
+
+    @Test
+    void scanlineHandlesFlatEdgesWindingAndVertexPermutations() {
+        var raster = new Raster();
+        var vertices = new RasterVertex[]{new RasterVertex(0, 0, 0, 1, ZERO, ZERO, null),
+                new RasterVertex(8, 0, 0, 1, ZERO, ZERO, null), new RasterVertex(0, 8, 0, 1, ZERO, ZERO, null)};
+        for (int[] permutation : new int[][]{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}}) {
+            var image = new WritableImage(8, 8);
+            raster.drawTriangle(image.getPixelWriter(), depth(), vertices[permutation[0]], vertices[permutation[1]], vertices[permutation[2]],
+                    RenderSettings.DEFAULT, null, ZERO);
+            assertEquals(0xff000000 | RenderSettings.DEFAULT.baseColorRgb(), image.getPixelReader().getArgb(1, 1));
+            assertEquals(0, image.getPixelReader().getArgb(7, 7));
+        }
+    }
+
+    private static Texture texture() {
+        return new Texture(new TextureData(Path.of("not-read.png"), 2, 2,
+                new int[]{0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff}));
+    }
+}

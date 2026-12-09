@@ -7,7 +7,6 @@ import javafx.scene.canvas.GraphicsContext;
 
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Point2f;
-import javax.vecmath.Point3f;
 import javax.vecmath.Vector4f;
 import java.util.Arrays;
 
@@ -17,109 +16,104 @@ import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
 public class RenderEngine {
     private static final MeshPreparationCache preparedMeshes = new MeshPreparationCache();
     private static final Raster raster = new Raster();
+    private static float[][] depthBuffer = new float[0][0];
 
     public static RenderCapabilities capabilities() {
-        return new RenderCapabilities(true, false, false);
-    }
-
-    public static void render(
-            final GraphicsContext graphicsContext,
-            final Camera camera,
-            final Model mesh,
-            final int width,
-            final int height) {
-        render(graphicsContext, camera, mesh, rotateScaleTranslate(), width, height);
+        return new RenderCapabilities(true, true, true);
     }
 
     /**
-     * Renders local geometry using a column-vector model matrix, without changing the mesh.
+     * Compatibility overloads keep their original wireframe-only behavior.
      */
-    public static void render(
-            final GraphicsContext graphicsContext,
-            final Camera camera,
-            final Model mesh,
-            final Matrix4f modelMatrix,
-            final int width,
-            final int height) {
+    public static void render(GraphicsContext graphics, Camera camera, Model mesh, int width, int height) {
+        render(graphics, camera, mesh, rotateScaleTranslate(), width, height);
+    }
+
+    public static void render(GraphicsContext graphics, Camera camera, Model mesh, Matrix4f modelMatrix, int width, int height) {
         if (width <= 0 || height <= 0) return;
-        Matrix4f modelViewProjectionMatrix = new Matrix4f(camera.getProjectionMatrix());
-        modelViewProjectionMatrix.mul(camera.getViewMatrix());
-        modelViewProjectionMatrix.mul(modelMatrix);
-        render(graphicsContext, mesh, modelViewProjectionMatrix, width, height);
+        Matrix4f mvp = new Matrix4f(camera.getProjectionMatrix());
+        mvp.mul(camera.getViewMatrix());
+        mvp.mul(modelMatrix);
+        var points = mesh.getVertices().stream().map(v -> projectVertex(mvp,
+                new javax.vecmath.Vector3f(v.x, v.y, v.z), width, height)).toList();
+        for (var polygon : mesh.getPolygons()) {
+            var indices = polygon.getVertexIndices();
+            for (int i = 0; i < indices.size(); i++) {
+                var a = points.get(indices.get(i));
+                var b = points.get(indices.get((i + 1) % indices.size()));
+                if (a != null && b != null) graphics.strokeLine(a.x, a.y, b.x, b.y);
+            }
+        }
     }
 
     /**
-     * Renders the model from the same immutable projection context used for picking.
+     * Shared column-vector frame: geometry, picking, model transform and the active camera agree.
      */
-    public static void render(GraphicsContext graphicsContext, ViewportFrame frame) {
-        if (frame.model() == null) return;
-        if (frame.settings().texture() || frame.settings().lighting())
-            throw new UnsupportedOperationException("Texture and lighting integration is not finished yet.");
+    public static void render(GraphicsContext graphics, ViewportFrame frame) {
         int width = (int) frame.width(), height = (int) frame.height();
-        if (width <= 0 || height <= 0) return;
+        if (frame.model() == null || width <= 0 || height <= 0) return;
         var mesh = preparedMeshes.prepare(frame.model());
         var vertices = mesh.getVertices();
-        Point3f[] projected = new Point3f[vertices.size()];
+        var normals = mesh.getNormals();
+        var modelMatrix = frame.modelMatrix();
         var mvp = frame.modelViewProjection();
+        var normalMatrix = new NormalTransform(modelMatrix);
+        ClipVertex[] projected = new ClipVertex[vertices.size()];
         for (int i = 0; i < vertices.size(); i++) {
-            var vertex = vertices.get(i);
-            Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
-            mvp.transform(clip);
-            if (!Float.isFinite(clip.w) || clip.w <= 0) continue;
-            projected[i] = new Point3f((clip.x / clip.w + 1) * (width - 1) / 2,
-                    (1 - clip.y / clip.w) * (height - 1) / 2, clip.z / clip.w);
+            var v = vertices.get(i);
+            Vector3f world = transformPosition(modelMatrix, v);
+            projected[i] = new ClipVertex(row(mvp, 0, v), row(mvp, 1, v), row(mvp, 2, v), row(mvp, 3, v),
+                    world, normalMatrix.apply(normals.get(i)), null);
         }
-        float[][] depth = new float[width][height];
-        for (var column : depth) Arrays.fill(column, Float.POSITIVE_INFINITY);
-        var pixelWriter = graphicsContext.getPixelWriter();
+        float[][] depth = depth(width, height);
+        Texture texture = frame.texture() == null ? null : new Texture(frame.texture());
+        var pixels = graphics.getPixelWriter();
         for (var triangle : mesh.getTriangles()) {
             var corners = triangle.getVertexIndices();
-            var a = projected[corners.get(0)];
-            var b = projected[corners.get(1)];
-            var c = projected[corners.get(2)];
-            if (a != null && b != null && c != null)
-                raster.drawSolidTriangle(pixelWriter, depth, a, b, c, frame.settings().baseColorRgb());
-        }
-        // Overlay original polygon boundaries, not triangulation diagonals. Depth-tested lines remain optional future work.
-        if (frame.settings().wireframe())
-            render(graphicsContext, frame.model(), mvp, width, height);
-    }
-
-    private static void render(GraphicsContext graphicsContext, Model mesh, Matrix4f modelViewProjectionMatrix,
-                               int width, int height) {
-        if (width <= 0 || height <= 0) return;
-
-        // Read detached collections once per render, never once per polygon corner.
-        var vertices = mesh.getVertices();
-        var polygons = mesh.getPolygons();
-        // Each model vertex is projected at most once per frame, even if many faces share it.
-        Point2f[] projected = new Point2f[vertices.size()];
-        for (int i = 0; i < vertices.size(); i++) {
-            Vector3f vertex = vertices.get(i);
-            projected[i] = projectVertex(modelViewProjectionMatrix,
-                    new javax.vecmath.Vector3f(vertex.x, vertex.y, vertex.z), width, height);
-        }
-        final int nPolygons = polygons.size();
-        for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
-            var indices = polygons.get(polygonInd).getVertexIndices();
-            final int nVerticesInPolygon = indices.size();
-
-            for (int vertexInPolygonInd = 1; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
-                Point2f previous = projected[indices.get(vertexInPolygonInd - 1)];
-                Point2f current = projected[indices.get(vertexInPolygonInd)];
-                if (previous == null || current == null) continue;
-                graphicsContext.strokeLine(
-                        previous.x, previous.y, current.x, current.y);
+            var uvIndices = triangle.getTextureVertexIndices();
+            ClipVertex[] points = new ClipVertex[3];
+            for (int corner = 0; corner < 3; corner++) {
+                points[corner] = projected[corners.get(corner)];
+                if (uvIndices.size() == 3)
+                    points[corner] = points[corner].withUv(mesh.getTextureVertices().get(uvIndices.get(corner)));
             }
-
-            Point2f last = projected[indices.get(nVerticesInPolygon - 1)];
-            Point2f first = projected[indices.get(0)];
-            if (last != null && first != null) graphicsContext.strokeLine(last.x, last.y, first.x, first.y);
+            var polygon = HomogeneousClipper.triangle(points[0], points[1], points[2]);
+            if (polygon.size() < 3) continue;
+            var a = polygon.getFirst().project(width, height);
+            for (int i = 1; i < polygon.size() - 1; i++)
+                raster.drawTriangle(pixels, depth, a, polygon.get(i).project(width, height), polygon.get(i + 1).project(width, height),
+                        frame.settings(), texture, frame.cameraPosition());
+        }
+        // The book makes depth-tested lines optional. Draw original contours, never triangulation diagonals.
+        if (frame.settings().wireframe()) {
+            for (var polygon : frame.model().getPolygons()) {
+                var corners = polygon.getVertexIndices();
+                for (int i = 0; i < corners.size(); i++) {
+                    var segment = HomogeneousClipper.line(projected[corners.get(i)], projected[corners.get((i + 1) % corners.size())]);
+                    if (segment.isEmpty()) continue;
+                    var a = segment.get(0).project(width, height);
+                    var b = segment.get(1).project(width, height);
+                    if (a != null && b != null) graphics.strokeLine(a.x(), a.y(), b.x(), b.y());
+                }
+            }
         }
     }
 
-    // Guard undefined projections without throwing from the UI render loop.
-    // Edges crossing the camera plane still require full clipping in the rasterizer.
+    private static float[][] depth(int width, int height) {
+        if (depthBuffer.length != width || depthBuffer[0].length != height) depthBuffer = new float[width][height];
+        for (var column : depthBuffer) Arrays.fill(column, Float.POSITIVE_INFINITY);
+        return depthBuffer;
+    }
+
+    private static Vector3f transformPosition(Matrix4f matrix, Vector3f v) {
+        return new Vector3f((float) row(matrix, 0, v), (float) row(matrix, 1, v), (float) row(matrix, 2, v));
+    }
+
+    private static double row(Matrix4f m, int row, Vector3f v) {
+        return (double) m.getElement(row, 0) * v.x + (double) m.getElement(row, 1) * v.y
+                + (double) m.getElement(row, 2) * v.z + m.getElement(row, 3);
+    }
+
     static Point2f projectVertex(Matrix4f matrix, javax.vecmath.Vector3f vertex, int width, int height) {
         Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
         matrix.transform(clip);
