@@ -15,7 +15,7 @@ public class Matrix4f extends Matrix {
         });
     }
 
-    private Matrix4f(Matrix m) {
+    public Matrix4f(Matrix m) {
         if (m.rows != 4 || m.cols != 4) {
             throw new MatrixMathException("Ошибка при конвертации матрицы в матрицу 4х4");
         }

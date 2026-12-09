@@ -41,6 +41,16 @@ public class Matrix {
         return new Matrix(values);
     }
 
+    public Matrix transpose() {
+        float[][] values = new float[this.cols][this.rows];
+        for (int y = 0; y < this.rows; y++) {
+            for (int x = 0; x < this.cols; x++) {
+                values[x][y] = this.values[y][x];
+            }
+        }
+        return new Matrix(values);
+    }
+
     private Vector getRowAsVector(int y) {
         return new Vector(this.values[y]);
     }

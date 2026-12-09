@@ -66,7 +66,11 @@ public class Vector {
     }
 
     public float length() {
-        return (float) Math.sqrt(this.dot(this));
+        return (float) Math.sqrt(lengthSquared());
+    }
+
+    public float lengthSquared() {
+        return this.dot(this);
     }
 
     public Vector normalize() {
