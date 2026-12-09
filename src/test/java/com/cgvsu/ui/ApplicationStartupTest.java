@@ -105,10 +105,12 @@ class ApplicationStartupTest {
                 view.tabs.getSelectionModel().selectFirst();
                 assertFalse(view.<Button>node("loadTexture").isDisabled());
                 assertTrue(view.<CheckBox>node("renderWireframe").isSelected());
-                for (String id : new String[]{"renderWireframe", "renderTexture", "renderLighting", "baseColor"}) {
+                for (String id : new String[]{"renderTexture", "renderLighting"}) {
                     assertTrue(view.<javafx.scene.Node>node(id).isDisabled(), id);
                 }
-                assertTrue(view.<Label>node("renderHint").getText().contains("await the rasterizer"));
+                assertFalse(view.<CheckBox>node("renderWireframe").isDisabled());
+                assertFalse(view.<ColorPicker>node("baseColor").isDisabled());
+                assertTrue(view.<Label>node("renderHint").getText().contains("overlays"));
                 TextField scale = view.node("scaleX");
                 scale.setText("2");
                 scale.fireEvent(new ActionEvent());
@@ -117,6 +119,33 @@ class ApplicationStartupTest {
                 assertEquals(1, view.active().getTransform().getScale().x);
                 assertEquals(1, Float.parseFloat(scale.getText()));
                 assertFalse(view.active().hasUnsavedChanges());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void filledRendererUsesUiColorWithoutChangingGeometryOrSavedState() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                var scene = view.active();
+                scene.installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
+                long revision = scene.getModel().getRevision();
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                view.<CheckBox>node("renderWireframe").fire();
+                assertFalse(scene.getRenderSettings().wireframe());
+                var color = view.<ColorPicker>node("baseColor");
+                color.setValue(javafx.scene.paint.Color.web("#123456"));
+                color.fireEvent(new ActionEvent());
+                Canvas canvas = view.node("canvas");
+                var image = canvas.snapshot(null, null);
+                assertEquals(0xff123456, image.getPixelReader().getArgb((int) canvas.getWidth() / 2, (int) canvas.getHeight() / 2));
+                assertEquals(revision, scene.getModel().getRevision());
+                assertFalse(scene.hasUnsavedChanges());
             } finally {
                 closeView(view);
             }

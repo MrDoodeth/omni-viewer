@@ -1,9 +1,6 @@
 package com.cgvsu.render_engine;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Point2f;
-import javax.vecmath.Vector3f;
-import javax.vecmath.Vector4f;
+import javax.vecmath.*;
 
 public class GraphicConveyor {
 
@@ -132,7 +129,26 @@ public class GraphicConveyor {
         }
     }
 
+    public static Point3f vertexToPoint3(final Vector3f vertex, final int width, final int height) {
+        return new Point3f((vertex.x + 1) * (width - 1) / 2.0F, (1 - vertex.y) * (height - 1) / 2.0F, vertex.z);
+    }
+
     public static Point2f vertexToPoint(final Vector3f vertex, final int width, final int height) {
         return new Point2f((vertex.x + 1) * (width - 1) / 2.0F, (1 - vertex.y) * (height - 1) / 2.0F);
+    }
+
+    public static Point2f Point3ToPoint2(final Vector3f point) {
+        return new Point2f(point.x, point.y);
+    }
+
+    public static Point2f vertex2ToPoint2(final com.cgvsu.math.Vector2f vertex) {
+        if (vertex == null) {
+            return null;
+        }
+        return new Point2f(vertex.x, vertex.y);
+    }
+
+    public static Point3f vertexToPoint3(final Vector3f vertex) {
+        return new Point3f(vertex.x, vertex.y, vertex.z);
     }
 }

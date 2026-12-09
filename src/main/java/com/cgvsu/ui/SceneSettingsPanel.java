@@ -71,6 +71,7 @@ public final class SceneSettingsPanel {
             baseColor.setDisable(!available || !capabilities.fill());
             texture.setDisable(!available || !capabilities.texture() || scene.getTexture() == null || !hasUv);
             renderHint.setText(capabilities.fill() ? "Wireframe overlays the filled model."
+                    + (capabilities.texture() && capabilities.lighting() ? "" : " Texture and lighting integration is pending.")
                     : "Wireframe only. Fill, color, texture and lighting await the rasterizer.");
             wireframe.setTooltip(new Tooltip(capabilities.fill() ? "Overlay polygon boundaries" : "Cannot hide the only supported render layer yet"));
             texture.setTooltip(new Tooltip(!capabilities.texture() ? "Texture rendering is not implemented yet"

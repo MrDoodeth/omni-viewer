@@ -2,19 +2,24 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+import com.cgvsu.render_engine.raster_tri.Raster;
 import javafx.scene.canvas.GraphicsContext;
 
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Point2f;
+import javax.vecmath.Point3f;
 import javax.vecmath.Vector4f;
+import java.util.Arrays;
 
 import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
 import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
 
 public class RenderEngine {
+    private static final MeshPreparationCache preparedMeshes = new MeshPreparationCache();
+    private static final Raster raster = new Raster();
 
     public static RenderCapabilities capabilities() {
-        return RenderCapabilities.WIREFRAME_ONLY;
+        return new RenderCapabilities(true, false, false);
     }
 
     public static void render(
@@ -48,9 +53,36 @@ public class RenderEngine {
      */
     public static void render(GraphicsContext graphicsContext, ViewportFrame frame) {
         if (frame.model() == null) return;
-        if (!frame.settings().wireframe() || frame.settings().texture() || frame.settings().lighting())
-            throw new UnsupportedOperationException("This renderer currently supports wireframe only.");
-        render(graphicsContext, frame.model(), frame.modelViewProjection(), (int) frame.width(), (int) frame.height());
+        if (frame.settings().texture() || frame.settings().lighting())
+            throw new UnsupportedOperationException("Texture and lighting integration is not finished yet.");
+        int width = (int) frame.width(), height = (int) frame.height();
+        if (width <= 0 || height <= 0) return;
+        var mesh = preparedMeshes.prepare(frame.model());
+        var vertices = mesh.getVertices();
+        Point3f[] projected = new Point3f[vertices.size()];
+        var mvp = frame.modelViewProjection();
+        for (int i = 0; i < vertices.size(); i++) {
+            var vertex = vertices.get(i);
+            Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
+            mvp.transform(clip);
+            if (!Float.isFinite(clip.w) || clip.w <= 0) continue;
+            projected[i] = new Point3f((clip.x / clip.w + 1) * (width - 1) / 2,
+                    (1 - clip.y / clip.w) * (height - 1) / 2, clip.z / clip.w);
+        }
+        float[][] depth = new float[width][height];
+        for (var column : depth) Arrays.fill(column, Float.POSITIVE_INFINITY);
+        var pixelWriter = graphicsContext.getPixelWriter();
+        for (var triangle : mesh.getTriangles()) {
+            var corners = triangle.getVertexIndices();
+            var a = projected[corners.get(0)];
+            var b = projected[corners.get(1)];
+            var c = projected[corners.get(2)];
+            if (a != null && b != null && c != null)
+                raster.drawSolidTriangle(pixelWriter, depth, a, b, c, frame.settings().baseColorRgb());
+        }
+        // Overlay original polygon boundaries, not triangulation diagonals. Depth-tested lines remain optional future work.
+        if (frame.settings().wireframe())
+            render(graphicsContext, frame.model(), mvp, width, height);
     }
 
     private static void render(GraphicsContext graphicsContext, Model mesh, Matrix4f modelViewProjectionMatrix,
