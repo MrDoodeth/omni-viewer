@@ -2,6 +2,7 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
+import com.cgvsu.render.ViewportFrame;
 import javafx.scene.canvas.GraphicsContext;
 
 import javax.vecmath.Matrix4f;
@@ -33,12 +34,23 @@ public class RenderEngine {
             final int width,
             final int height) {
         if (width <= 0 || height <= 0) return;
-        Matrix4f viewMatrix = camera.getViewMatrix();
-        Matrix4f projectionMatrix = camera.getProjectionMatrix();
-
-        Matrix4f modelViewProjectionMatrix = new Matrix4f(projectionMatrix);
-        modelViewProjectionMatrix.mul(viewMatrix);
+        Matrix4f modelViewProjectionMatrix = new Matrix4f(camera.getProjectionMatrix());
+        modelViewProjectionMatrix.mul(camera.getViewMatrix());
         modelViewProjectionMatrix.mul(modelMatrix);
+        render(graphicsContext, mesh, modelViewProjectionMatrix, width, height);
+    }
+
+    /**
+     * Renders the model from the same immutable projection context used for picking.
+     */
+    public static void render(GraphicsContext graphicsContext, ViewportFrame frame) {
+        if (frame.model() == null) return;
+        render(graphicsContext, frame.model(), frame.modelViewProjection(), (int) frame.width(), (int) frame.height());
+    }
+
+    private static void render(GraphicsContext graphicsContext, Model mesh, Matrix4f modelViewProjectionMatrix,
+                               int width, int height) {
+        if (width <= 0 || height <= 0) return;
 
         // Read detached collections once per render, never once per polygon corner.
         var vertices = mesh.getVertices();

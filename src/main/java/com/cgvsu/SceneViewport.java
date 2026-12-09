@@ -3,6 +3,7 @@ package com.cgvsu;
 import com.cgvsu.render_engine.RenderEngine;
 import com.cgvsu.render_engine.RenderStateTracker;
 import com.cgvsu.model.Model;
+import com.cgvsu.render.ViewportFrame;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.animation.Animation;
@@ -89,14 +90,13 @@ final class SceneViewport {
         var document = workspace.getActiveDocument();
         if (!renderState.needsRender(document, width, height)) return;
         canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
-        document.getCamera().setAspectRatio((float) (width / height));
         var model = editor == null ? document.getModel() : editor.displayedModel();
+        ViewportFrame frame = ViewportFrame.capture(document, model, width, height);
         if (model != null) {
             canvas.getGraphicsContext2D().setStroke(UiTheme.WIREFRAME);
-            RenderEngine.render(canvas.getGraphicsContext2D(), document.getCamera(), model,
-                    document.getTransform().toMatrix(), (int) width, (int) height);
+            RenderEngine.render(canvas.getGraphicsContext2D(), frame);
         }
-        if (editor != null) editor.draw(canvas.getGraphicsContext2D());
+        if (editor != null) editor.draw(canvas.getGraphicsContext2D(), frame);
         renderState.markRendered(document, width, height);
     }
 

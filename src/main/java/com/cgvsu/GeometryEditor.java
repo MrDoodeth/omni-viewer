@@ -3,6 +3,7 @@ package com.cgvsu;
 import com.cgvsu.editing.MeshPicker;
 import com.cgvsu.editor.MeshEditState;
 import com.cgvsu.model.Model;
+import com.cgvsu.render.ViewportFrame;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.event.EventHandler;
@@ -13,7 +14,6 @@ import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
 
-import javax.vecmath.Matrix4f;
 import java.util.*;
 
 /**
@@ -144,12 +144,8 @@ final class GeometryEditor {
 
     private MeshPicker.Frame frame(MeshEditState edit) {
         var document = workspace.getActiveDocument();
-        if (canvas.getHeight() > 0 && canvas.getWidth() > 0)
-            document.getCamera().setAspectRatio((float) (canvas.getWidth() / canvas.getHeight()));
-        Matrix4f mvp = document.getCamera().getProjectionMatrix();
-        mvp.mul(document.getCamera().getViewMatrix());
-        mvp.mul(document.getTransform().toMatrix());
-        return edit.frame(mvp, canvas.getWidth(), canvas.getHeight());
+        ViewportFrame viewportFrame = ViewportFrame.capture(document, edit.model(), canvas.getWidth(), canvas.getHeight());
+        return edit.frame(viewportFrame.modelViewProjection(), viewportFrame.width(), viewportFrame.height());
     }
 
     private void clicked(MouseEvent event) {
@@ -173,11 +169,11 @@ final class GeometryEditor {
         changed.run();
     }
 
-    void draw(GraphicsContext graphics) {
+    void draw(GraphicsContext graphics, ViewportFrame viewportFrame) {
         MeshEditState edit = active();
         if (edit == null) return;
         var picker = edit.picker();
-        var frame = frame(edit);
+        var frame = edit.frame(viewportFrame.modelViewProjection(), viewportFrame.width(), viewportFrame.height());
         var selectedHits = edit.selected();
         graphics.save();
         try {
