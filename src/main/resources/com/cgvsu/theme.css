@@ -275,6 +275,11 @@
     -fx-padding: 5 10;
 }
 
+/* JavaFX flips the bottom tab header, so local bottom corners appear at the top. */
+.tab-pane:bottom > .tab-header-area > .headers-region > .tab {
+    -fx-background-radius: 0 0 5 5;
+}
+
 .tab-pane > .tab-header-area > .headers-region > .tab:hover {
     -fx-background-color: #283457;
 }

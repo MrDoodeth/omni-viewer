@@ -152,6 +152,27 @@ class ApplicationStartupTest {
     }
 
     @Test
+    void bottomTabsHaveRoundedScreenTopCorners() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                var tab = (javafx.scene.layout.Region) view.tabs.lookup(".tab");
+                assertNotNull(tab);
+                var corners = tab.getBackground().getFills().getFirst().getRadii();
+                assertEquals(0, corners.getTopLeftHorizontalRadius());
+                assertEquals(0, corners.getTopRightHorizontalRadius());
+                assertEquals(5, corners.getBottomLeftHorizontalRadius());
+                assertEquals(5, corners.getBottomRightHorizontalRadius());
+                // The header's local bottom edge is the visible top edge for Side.BOTTOM.
+                assertTrue(tab.localToScene(0, 0).getY() > tab.localToScene(0, tab.getHeight()).getY());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void backgroundImportAndTransformedExportStayWithOriginatingTab(@TempDir Path directory) throws Exception {
         Path input = directory.resolve("input.obj"), output = directory.resolve("edited.obj");
         Files.writeString(input, TRIANGLE);
