@@ -21,6 +21,10 @@ public final class Model {
     private ObjSource objSource;
     private long objSourceRevision;
 
+    private record Geometry(List<Vector3f> vertices, List<Vector2f> textures, List<Vector3f> normals,
+                            List<Polygon> polygons) {
+    }
+
     public Model() {
     }
 
@@ -108,14 +112,7 @@ public final class Model {
     public synchronized void setGeometry(List<Vector3f> vertices, List<Vector2f> textures,
                                          List<Vector3f> normals, List<Polygon> polygons) {
         requireWritable();
-        List<Vector3f> newVertices = copyVector3List(vertices);
-        List<Vector2f> newTextures = copyVector2List(textures);
-        List<Vector3f> newNormals = copyVector3List(normals);
-        List<Polygon> newPolygons = copyPolygons(polygons, newVertices.size(), newTextures.size(), newNormals.size());
-        this.vertices = newVertices;
-        this.textureVertices = newTextures;
-        this.normals = newNormals;
-        this.polygons = newPolygons;
+        replaceGeometry(prepareGeometry(vertices, textures, normals, polygons));
         revision++;
     }
 
@@ -237,15 +234,24 @@ public final class Model {
                                                List<Vector3f> normals, List<Polygon> polygons) {
         if (lease == null || lease != activeLease || lease.closed)
             throw new IllegalStateException("Invalid model lease.");
+        replaceGeometry(prepareGeometry(vertices, textures, normals, polygons));
+        revision++;
+    }
+
+    private static Geometry prepareGeometry(List<Vector3f> vertices, List<Vector2f> textures,
+                                            List<Vector3f> normals, List<Polygon> polygons) {
         List<Vector3f> newVertices = copyVector3List(vertices);
         List<Vector2f> newTextures = copyVector2List(textures);
         List<Vector3f> newNormals = copyVector3List(normals);
         List<Polygon> newPolygons = copyPolygons(polygons, newVertices.size(), newTextures.size(), newNormals.size());
-        this.vertices = newVertices;
-        this.textureVertices = newTextures;
-        this.normals = newNormals;
-        this.polygons = newPolygons;
-        revision++;
+        return new Geometry(newVertices, newTextures, newNormals, newPolygons);
+    }
+
+    private void replaceGeometry(Geometry geometry) {
+        vertices = geometry.vertices();
+        textureVertices = geometry.textures();
+        normals = geometry.normals();
+        polygons = geometry.polygons();
     }
 
     private static Vector3f copyVector3(Vector3f value) {
