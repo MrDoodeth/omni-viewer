@@ -18,6 +18,7 @@ import javafx.stage.FileChooser;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 public class GuiController {
@@ -55,18 +56,28 @@ public class GuiController {
      * Called by the window close handler on the JavaFX thread.
      */
     public boolean requestClose() {
+        List<SceneDocument> changed = workspace.getDocuments().stream()
+                .filter(scene -> scene.hasUnsavedChanges() || scene.isEditing()).toList();
+        if (!changed.isEmpty() && !confirmDiscard(changed, "close the window")) return false;
         if (geometryEditorController != null && geometryEditorController.hasEdits()) {
-            Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Discard open geometry edit sessions and close?", ButtonType.OK, ButtonType.CANCEL);
-            confirmation.initOwner(canvas.getScene().getWindow());
-            confirmation.setHeaderText("Geometry editing is still open");
-            UiTheme.apply(confirmation);
-            if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return false;
             geometryEditorController.discardAll();
             sceneViewport.invalidate();
             refreshSceneControls();
         }
         return true;
+    }
+
+    private boolean confirmDiscard(List<SceneDocument> documents, String action) {
+        String names = String.join("\n", documents.stream().map(SceneDocument::getDisplayName).toList());
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
+                "These scenes have unsaved changes or open geometry edits:\n\n" + names
+                        + "\n\nExport the model first to keep your changes.\nDiscard changes and " + action + "?",
+                ButtonType.OK, ButtonType.CANCEL);
+        confirmation.initOwner(canvas.getScene().getWindow());
+        confirmation.setTitle("Unsaved changes");
+        confirmation.setHeaderText("Unsaved changes");
+        UiTheme.apply(confirmation);
+        return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
 
     public void dispose() {
@@ -159,6 +170,7 @@ public class GuiController {
     }
 
     Task<Model> loadModel(SceneDocument document, Path file) {
+        if (document.hasUnsavedChanges() && !confirmDiscard(List.of(document), "load another model")) return null;
         return fileOperations.load(document, file);
     }
 

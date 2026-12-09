@@ -3,6 +3,7 @@ package com.cgvsu.scene;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.Camera;
 
+import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -19,6 +20,8 @@ public final class SceneDocument {
     private Path modelPath;
     private boolean busy;
     private EditSession editing;
+    private long exportedRevision;
+    private Matrix4f exportedTransform;
 
     SceneDocument(String name) {
         this.name = Objects.requireNonNull(name);
@@ -56,6 +59,19 @@ public final class SceneDocument {
         return editing != null;
     }
 
+    public boolean hasUnsavedChanges() {
+        return model != null && (model.getRevision() != exportedRevision
+                || !transform.toMatrix().equals(exportedTransform));
+    }
+
+    /**
+     * Remember the state actually written, not any later changes to the live model.
+     */
+    public void markExported(long revision, Matrix4f matrix) {
+        exportedRevision = revision;
+        exportedTransform = new Matrix4f(matrix);
+    }
+
     public String getDisplayName() {
         return modelPath == null ? name : name + " — " + modelPath.getFileName();
     }
@@ -72,6 +88,7 @@ public final class SceneDocument {
         model = loaded;
         modelPath = absolutePath;
         transform.reset();
+        markExported(model.getRevision(), transform.toMatrix());
     }
 
     /**

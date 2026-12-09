@@ -93,6 +93,131 @@ class ApplicationStartupTest {
         view.stage.close();
     }
 
+    private static CompletableFuture<DialogPane> answerUnsavedDialog(View view, ButtonType answer) {
+        CompletableFuture<DialogPane> response = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                var window = javafx.stage.Window.getWindows().stream()
+                        .filter(w -> w instanceof Stage stage && stage.getOwner() == view.stage).findFirst().orElseThrow();
+                var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
+                assertEquals("Unsaved changes", pane.getHeaderText());
+                ((Button) pane.lookupButton(answer)).fire();
+                response.complete(pane);
+            } catch (Throwable failure) {
+                for (var window : java.util.List.copyOf(javafx.stage.Window.getWindows())) {
+                    if (window instanceof Stage stage && stage.getOwner() == view.stage) stage.hide();
+                }
+                response.completeExceptionally(failure);
+            }
+        });
+        return response;
+    }
+
+    @Test
+    void windowCloseWarnsAboutInactiveSceneAndPreservesEditsOnCancel() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                SceneDocument first = view.active();
+                first.installModel(ObjReader.read(TRIANGLE), Path.of("changed.obj"), 1);
+                first.getTransform().setTranslation(new javax.vecmath.Vector3f(2, 0, 0));
+                view.add.fire();
+                var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
+                assertFalse(view.controller.requestClose());
+                assertTrue(cancel.isDone());
+                assertTrue(cancel.join().getContentText().contains("changed.obj"));
+                assertTrue(first.hasUnsavedChanges());
+                assertEquals(2, first.getTransform().getTranslation().x);
+
+                view.tabs.getSelectionModel().selectFirst();
+                view.<Button>node("editMode").fire();
+                var discard = answerUnsavedDialog(view, ButtonType.OK);
+                assertTrue(view.controller.requestClose());
+                assertTrue(discard.isDone());
+                discard.join();
+                assertFalse(first.isEditing());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void replacementCanBeCancelledAndOnlySuccessfulImportResetsUnsavedState(@TempDir Path directory) throws Exception {
+        Path replacement = directory.resolve("new.obj");
+        Files.writeString(replacement, TRIANGLE);
+        View view = onFx(ApplicationStartupTest::openView);
+        try {
+            var loaded = onFx(() -> {
+                SceneDocument scene = view.active();
+                var original = ObjReader.read(TRIANGLE);
+                scene.installModel(original, directory.resolve("old.obj"), 1);
+                scene.getTransform().setScale(new javax.vecmath.Vector3f(2, 2, 2));
+                var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
+                assertNull(view.controller.loadModel(scene, replacement));
+                assertTrue(cancel.isDone());
+                cancel.join();
+                assertSame(original, scene.getModel());
+                assertFalse(scene.isBusy());
+                assertTrue(scene.hasUnsavedChanges());
+
+                var discard = answerUnsavedDialog(view, ButtonType.OK);
+                var task = view.controller.loadModel(scene, replacement);
+                assertTrue(discard.isDone());
+                discard.join();
+                return observe(task);
+            });
+            loaded.get(20, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertEquals(replacement, view.active().getModelPath());
+                assertEquals(1, view.active().getTransform().getScale().x);
+                assertFalse(view.active().hasUnsavedChanges());
+                assertTrue(view.controller.requestClose());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                closeView(view);
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void successfulExportMarksCleanButFailedExportDoesNot(@TempDir Path directory) throws Exception {
+        var workspace = new com.cgvsu.scene.SceneWorkspace();
+        SceneDocument scene = workspace.getActiveDocument();
+        scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
+        scene.getTransform().setRotation(new javax.vecmath.Vector3f(0, .5f, 0));
+        var reported = new CompletableFuture<Throwable>();
+        var operations = new SceneFileOperations(workspace, () -> 1, () -> {
+        },
+                (title, document, file, failure) -> reported.complete(failure));
+        Path exported = directory.resolve("export.obj");
+        try {
+            onFx(() -> observe(operations.save(scene, exported))).get(20, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertFalse(scene.hasUnsavedChanges());
+                scene.getTransform().setTranslation(new javax.vecmath.Vector3f(1, 0, 0));
+                assertTrue(scene.hasUnsavedChanges());
+                return null;
+            });
+            var failed = onFx(() -> observe(operations.save(scene, exported)));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
+            assertInstanceOf(java.nio.file.FileAlreadyExistsException.class, reported.get(20, TimeUnit.SECONDS));
+            onFx(() -> {
+                assertTrue(scene.hasUnsavedChanges());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
+    }
+
     @Test
     void transformPanelFollowsRightEdgeAfterGrowingAndShrinkingWindowContent() throws Exception {
         onFx(() -> {
@@ -344,6 +469,7 @@ class ApplicationStartupTest {
                 view.tabs.getSelectionModel().selectFirst();
                 assertEquals(input, view.active().getModelPath());
                 assertEquals(10, view.active().getTransform().getTranslation().x);
+                assertTrue(view.active().hasUnsavedChanges()); // Live geometry changed after the export snapshot.
                 return null;
             });
         } finally {
@@ -468,11 +594,17 @@ class ApplicationStartupTest {
             var original = ObjReader.read(TRIANGLE);
             var failed = onFx(() -> {
                 view.active().installModel(original, directory.resolve("original.obj"), 1);
-                return observe(view.controller.loadModel(view.active(), bad));
+                view.active().getTransform().setTranslation(new javax.vecmath.Vector3f(1, 0, 0));
+                var discard = answerUnsavedDialog(view, ButtonType.OK);
+                var task = view.controller.loadModel(view.active(), bad);
+                assertTrue(discard.isDone());
+                discard.join();
+                return observe(task);
             });
             assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
             onFx(() -> {
                 assertSame(original, view.active().getModel());
+                assertTrue(view.active().hasUnsavedChanges());
                 assertFalse(view.active().isBusy());
                 var window = javafx.stage.Window.getWindows().stream()
                         .filter(w -> w instanceof Stage stage && stage.getOwner() == view.stage).findFirst().orElseThrow();

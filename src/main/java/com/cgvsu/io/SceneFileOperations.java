@@ -9,6 +9,7 @@ import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.concurrent.Task;
 
+import javax.vecmath.Matrix4f;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -44,7 +45,10 @@ public final class SceneFileOperations {
     public Task<Path> save(SceneDocument scene, Path file) {
         requireAvailable(scene);
         if (scene.getModel() == null) throw new IllegalStateException("An empty scene cannot be exported.");
-        Model snapshot = scene.getTransform().applyTo(scene.getModel());
+        Model model = scene.getModel();
+        long revision = model.getRevision();
+        Matrix4f transform = scene.getTransform().toMatrix();
+        Model snapshot = scene.getTransform().applyTo(model);
         Path source = scene.getModelPath();
         return run(scene, "Cannot export model", file, () -> {
             if (file.toAbsolutePath().normalize().equals(source))
@@ -52,6 +56,7 @@ public final class SceneFileOperations {
             ObjWriter.writeFile(file, snapshot);
             return file;
         }, saved -> {
+            if (scene.getModel() == model) scene.markExported(revision, transform);
         }); // Export does not change the source path or bake the live transform twice.
     }
 
