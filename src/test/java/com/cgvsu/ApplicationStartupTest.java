@@ -321,13 +321,141 @@ class ApplicationStartupTest {
     }
 
     private static void click(Canvas canvas, double x, double y) {
+        click(canvas, x, y, false);
+    }
+
+    private static void click(Canvas canvas, double x, double y, boolean shift) {
         var point = canvas.localToScene(x, y);
         Event.fireEvent(canvas, new MouseEvent(MouseEvent.MOUSE_CLICKED, point.getX(), point.getY(),
-                point.getX(), point.getY(), MouseButton.PRIMARY, 1, false, false, false, false,
+                point.getX(), point.getY(), MouseButton.PRIMARY, 1, shift, false, false, false,
                 false, false, false, false, false, true, new PickResult(canvas, x, y)));
     }
 
     private static void press(StackPane viewport, KeyCode code) {
         Event.fireEvent(viewport, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
+    }
+
+    @Test
+    void closingImportingTabDiscardsResultWithoutAffectingOtherScene(@TempDir Path directory) throws Exception {
+        Path input = directory.resolve("input.obj");
+        Files.writeString(input, TRIANGLE);
+        View view = onFx(ApplicationStartupTest::openView);
+        try {
+            SceneDocument removed = onFx(view::active);
+            onFx(() -> {
+                var done = observe(view.controller.loadModel(removed, input));
+                view.add.fire();
+                Event.fireEvent(view.tabs.getTabs().getFirst(), new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+                return done;
+            }).get(20, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertNull(removed.getModel());
+                assertNull(view.active().getModel());
+                assertFalse(view.active().isBusy());
+                assertEquals(1, view.tabs.getTabs().size());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                closeView(view);
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void exportRejectsSourcePathEvenWhenSourceFileWasRemoved(@TempDir Path directory) throws Exception {
+        Path source = directory.resolve("source.obj");
+        var workspace = new com.cgvsu.scene.SceneWorkspace();
+        SceneDocument scene = workspace.getActiveDocument();
+        scene.installModel(ObjReader.read(TRIANGLE), source, 1);
+        var reported = new CompletableFuture<Throwable>();
+        var operations = new SceneFileOperations(workspace, () -> 1, () -> {
+        },
+                (title, document, file, failure) -> reported.complete(failure));
+        try {
+            var done = onFx(() -> observe(operations.save(scene, source)));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> done.get(20, TimeUnit.SECONDS));
+            assertInstanceOf(com.cgvsu.objwriter.ObjWriterException.class, reported.get(20, TimeUnit.SECONDS));
+            assertFalse(Files.exists(source));
+            onFx(() -> {
+                assertFalse(scene.isBusy());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void vertexSelectionDraftAndFocusRemainLocalToTab() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                SceneDocument first = view.active();
+                first.installModel(ObjReader.read(TRIANGLE), Path.of("first.obj"), 1);
+                view.add.fire();
+                SceneDocument second = view.active();
+                second.installModel(ObjReader.read(TRIANGLE), Path.of("second.obj"), 1);
+                view.tabs.getSelectionModel().selectFirst();
+                view.<Button>node("editMode").fire();
+                Canvas canvas = view.node("canvas");
+                var frame = com.cgvsu.render.ViewportFrame.capture(first, first.getModel(), canvas.getWidth(), canvas.getHeight());
+                var picker = new com.cgvsu.editing.MeshPicker(first.getModel()).frame(
+                        frame.modelViewProjection(), frame.width(), frame.height());
+                var a = picker.vertex(0);
+                var b = picker.vertex(1);
+                click(canvas, a.x(), a.y());
+                click(canvas, b.x(), b.y(), true);
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("2 selected"));
+                click(canvas, b.x(), b.y(), true);
+                view.tabs.getSelectionModel().selectLast();
+                view.<Button>node("editMode").fire();
+                view.<Button>node("applyGeometry").fire();
+                view.tabs.getSelectionModel().selectFirst();
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("1 selected"));
+                StackPane viewport = view.node("viewport");
+                view.add.requestFocus();
+                press(viewport, KeyCode.X);
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("3 vertices"));
+                viewport.requestFocus();
+                press(viewport, KeyCode.X);
+                view.<Button>node("applyGeometry").fire();
+                assertEquals(2, first.getModel().getVertexCount());
+                assertEquals(3, second.getModel().getVertexCount());
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void focusedTransformFieldStillStepsWithWheelAndShift() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                SceneDocument first = view.active();
+                first.installModel(ObjReader.read(TRIANGLE), Path.of("first.obj"), 1);
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                TextField scale = view.node("scaleX");
+                scale.requestFocus();
+                for (boolean shift : new boolean[]{false, true}) {
+                    Event.fireEvent(scale, new ScrollEvent(ScrollEvent.SCROLL,
+                            0, 0, 0, 0, shift, false, false, false, false, false,
+                            0, 40, 0, 40, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                            ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+                }
+                assertEquals(2.1f, first.getTransform().getScale().x);
+                assertEquals(1, first.getTransform().getScale().y);
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
     }
 }

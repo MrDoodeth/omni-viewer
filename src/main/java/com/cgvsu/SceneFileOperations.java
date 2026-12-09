@@ -3,6 +3,7 @@ package com.cgvsu;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objwriter.ObjWriter;
+import com.cgvsu.objwriter.ObjWriterException;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.concurrent.Task;
@@ -43,7 +44,10 @@ final class SceneFileOperations {
         requireAvailable(scene);
         if (scene.getModel() == null) throw new IllegalStateException("An empty scene cannot be exported.");
         Model snapshot = scene.getTransform().applyTo(scene.getModel());
+        Path source = scene.getModelPath();
         return run(scene, "Cannot export model", file, () -> {
+            if (file.toAbsolutePath().normalize().equals(source))
+                throw new ObjWriterException("Export requires a new path, different from the source OBJ.");
             ObjWriter.writeFile(file, snapshot);
             return file;
         }, saved -> {

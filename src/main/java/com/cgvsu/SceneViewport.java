@@ -23,7 +23,6 @@ final class SceneViewport {
     private final Timeline timeline;
     private GeometryEditor editor;
     private final Consumer<RuntimeException> onError;
-    private final Runnable drawing;
 
     void setEditor(GeometryEditor editor) {
         this.editor = editor;
@@ -34,14 +33,9 @@ final class SceneViewport {
     }
 
     SceneViewport(Canvas canvas, StackPane viewport, SceneWorkspace workspace, Consumer<RuntimeException> onError) {
-        this(canvas, viewport, workspace, onError, null);
-    }
-
-    SceneViewport(Canvas canvas, StackPane viewport, SceneWorkspace workspace, Consumer<RuntimeException> onError, Runnable drawing) {
         this.canvas = canvas;
         this.workspace = workspace;
         this.onError = onError;
-        this.drawing = drawing == null ? this::drawFrame : drawing;
         canvas.widthProperty().bind(viewport.widthProperty());
         canvas.heightProperty().bind(viewport.heightProperty());
         timeline = new Timeline(new KeyFrame(Duration.millis(15), event -> render()));
@@ -51,7 +45,7 @@ final class SceneViewport {
 
     void render() {
         try {
-            drawing.run();
+            drawFrame();
         } catch (RuntimeException exception) {
             // Do not repeatedly redraw the same failed frame on every timer tick.
             renderState.markRendered(workspace.getActiveDocument(), canvas.getWidth(), canvas.getHeight());

@@ -91,4 +91,15 @@ class ModelExportTest {
         assertEquals(ObjWriter.write(transform.applyTo(model)), ObjWriter.write(transform.applyTo(model)));
         assertEquals(0, model.getVertex(0).x);
     }
+
+    @Test
+    void normalRotatesWithModelButIsNotTranslated() {
+        var transform = new ModelTransform();
+        transform.setRotation(new Vector3f((float) (Math.PI / 2), 0, 0));
+        transform.setTranslation(new Vector3f(10, 20, 30));
+        var normal = transform.applyTo(ObjReader.read(SOURCE)).getNormal(0);
+        assertEquals(0, normal.x, 1e-6);
+        assertEquals(1, normal.y, 1e-6);
+        assertEquals(0, normal.z, 1e-6);
+    }
 }
