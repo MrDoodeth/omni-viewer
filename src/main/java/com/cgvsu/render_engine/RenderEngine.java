@@ -2,7 +2,6 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
-import com.cgvsu.render.ViewportFrame;
 import javafx.scene.canvas.GraphicsContext;
 
 import javax.vecmath.Matrix4f;

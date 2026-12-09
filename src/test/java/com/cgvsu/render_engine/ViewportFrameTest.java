@@ -1,4 +1,4 @@
-package com.cgvsu.render;
+package com.cgvsu.render_engine;
 
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;

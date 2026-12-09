@@ -407,7 +407,7 @@ class ApplicationStartupTest {
                 view.tabs.getSelectionModel().selectFirst();
                 view.<Button>node("editMode").fire();
                 Canvas canvas = view.node("canvas");
-                var frame = com.cgvsu.render.ViewportFrame.capture(first, first.getModel(), canvas.getWidth(), canvas.getHeight());
+                var frame = com.cgvsu.render_engine.ViewportFrame.capture(first, first.getModel(), canvas.getWidth(), canvas.getHeight());
                 var picker = new com.cgvsu.editing.MeshPicker(first.getModel()).frame(
                         frame.modelViewProjection(), frame.width(), frame.height());
                 var a = picker.vertex(0);

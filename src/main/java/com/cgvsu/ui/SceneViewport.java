@@ -1,8 +1,8 @@
 package com.cgvsu.ui;
 
-import com.cgvsu.render.ViewportFrame;
 import com.cgvsu.render_engine.RenderEngine;
 import com.cgvsu.render_engine.RenderStateTracker;
+import com.cgvsu.render_engine.ViewportFrame;
 import com.cgvsu.scene.SceneWorkspace;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
