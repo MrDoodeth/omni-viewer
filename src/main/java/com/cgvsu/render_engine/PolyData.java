@@ -1,21 +1,25 @@
 package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.render_engine.raster_tri.Point;
 import javafx.scene.paint.Color;
 
 import javax.vecmath.Point2f;
 import javax.vecmath.Point3f;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
 public class PolyData {
+    private List<Point3f> pointsABC;
     private List<Point3f> points;
     private List<Point3f> normals;
     private List<Point2f> pointsTextures;
     private List<Color> colors;
     private List<Integer> order = new ArrayList<>();
     private Texture texture;
+    private int mode;
     public PolyData(List<Point3f> points) {
         this.points = points;
         order.add(0);
@@ -23,7 +27,7 @@ public class PolyData {
         order.add(2);
     }
     public void setNormals(List<Point3f> normals) {
-        this.normals = normals;
+        this.normals = new ArrayList<Point3f>(List.of((Point3f) normals.get(0).clone(), (Point3f)normals.get(1).clone(), (Point3f)normals.get(2).clone()));
     }
     public void setPointsTextures(List<Point2f> pointsTextures) {
         this.pointsTextures = pointsTextures;
@@ -77,13 +81,31 @@ public class PolyData {
         p.setColors(new ArrayList<>(List.copyOf(colors)));
         p.setOrder(new ArrayList<>(List.copyOf(order)));
         p.setTexture(texture);
+        p.setMode(mode);
+        p.setPointsABC(new ArrayList<>(List.copyOf(pointsABC)));
         return p;
     }
-    public void swapPoint(Point3f p ,Point2f pTexture, Point3f pNormal, Color pColor, int pOrder) {
+    public void swapPoint(Point3f p , Point2f pTexture, Point3f pNormal, Color pColor, Point3f PointABC, int pOrder) {
         points.set(order.get(pOrder), p);
         pointsTextures.set(order.get(pOrder), pTexture);
         normals.set(order.get(pOrder), pNormal);
         colors.set(order.get(pOrder), pColor);
+        pointsABC.set(order.get(pOrder), PointABC);
+    }
+    public void setMode(int mode) {
+        this.mode = mode;
+    }
+    public int getMode() {
+        return mode;
+    }
+    public void setPointsABC(List<Point3f> pointsABC) {
+        this.pointsABC = pointsABC;
+    }
+    public List<Point3f> getPointsABC() {
+        return new ArrayList<>(List.of(pointsABC.get(order.get(0)),pointsABC.get(order.get(1)),pointsABC.get(order.get(2))));
+    }
+    public Point3f getPointABC(int i) {
+        return pointsABC.get(order.get(i));
     }
     @Override
     public String toString() {

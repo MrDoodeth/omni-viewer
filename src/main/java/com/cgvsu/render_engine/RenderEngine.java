@@ -25,18 +25,22 @@ public class RenderEngine {
             final int width,
             final int height)
     {
-        Vector3f sun = new Vector3f(0,10000,10000);
+
         float[][] z_buffer = new float[width][height];
         for(int z = 0; z < width; z++){
             for(int x = 0; x < height; x++){
                 z_buffer[z][x]=10;
             }
         }
+        Matrix4f viewMatrix = camera.getViewMatrix();
+        Matrix4f projectionMatrix = camera.getProjectionMatrix();
+
+        javax.vecmath.Vector3f camPos = camera.getPosition();
+        Vector3f sun = new Vector3f(camPos.x, camPos.y, camPos.z);
+
         for(TriangulatedModel mesh : meshes){
 
             Matrix4f modelMatrix = rotateScaleTranslate();
-            Matrix4f viewMatrix = camera.getViewMatrix();
-            Matrix4f projectionMatrix = camera.getProjectionMatrix();
 
             Matrix4f modelViewProjectionMatrix = modelMatrix;
             modelViewProjectionMatrix.mul(viewMatrix);
@@ -46,11 +50,12 @@ public class RenderEngine {
 
             for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
                 final int nVerticesInPolygon = mesh.polygons.get(polygonInd).getVertexIndices().size();
-
+                ArrayList<Point3f> pointsABC = new ArrayList<>();
                 ArrayList<Point3f> resultPoints = new ArrayList<>();
                 ArrayList<Point2f> resultPointsTextures = new ArrayList<>();
                 for (int vertexInPolygonInd = 0; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {
                     Vector3f vertex = mesh.vertices.get(mesh.polygons.get(polygonInd).getVertexIndices().get(vertexInPolygonInd));
+                    pointsABC.add(new Point3f(vertex.x,vertex.y,vertex.z));
                     Point2f vertexTexture = null;
                     if (mesh.textureVertices.isEmpty()){
                         vertexTexture = defTexturePoints.get(vertexInPolygonInd);
@@ -70,26 +75,13 @@ public class RenderEngine {
                 polyData.setPointsTextures(resultPointsTextures);
                 polyData.setTexture(defTexture);
                 polyData.setNormals(mesh.getNormalsOfPolygon(polygonInd));
+                polyData.setPointsABC(pointsABC);
+                int mode = 4;
+                polyData.setMode(mode);//4 - light 2 - texture 1 - net
                 if(polyInView(resultPoints)){
                     raster.drawTriangle(graphicsContext.getPixelWriter(), z_buffer, polyData, sun);
                 }
-        }
-
-
-//            for (int vertexInPolygonInd = 1; vertexInPolygonInd < resultPoints.size(); ++vertexInPolygonInd) {
-//                graphicsContext.strokeLine(
-//                        resultPoints.get(vertexInPolygonInd - 1).x,
-//                        resultPoints.get(vertexInPolygonInd - 1).y,
-//                        resultPoints.get(vertexInPolygonInd).x,
-//                        resultPoints.get(vertexInPolygonInd).y);
-//            }
-//
-//            if (nVerticesInPolygon > 0)
-//                graphicsContext.strokeLine(
-//                        resultPoints.get(nVerticesInPolygon - 1).x,
-//                        resultPoints.get(nVerticesInPolygon - 1).y,
-//                        resultPoints.get(0).x,
-//                        resultPoints.get(0).y);
+            }
         }
     }
     private static boolean polyInView(List<Point3f> point3fs){

@@ -78,4 +78,7 @@ public class GraphicConveyor {
     public static Point3f vertexToPoint3(final Vector3f vertex) {
         return new Point3f(vertex.x, vertex.y, vertex.z);
     }
+    public static Vector3f pointToVertex3(final Point3f point){
+        return new Vector3f(point.x, point.y, point.z);
+    }
 }
