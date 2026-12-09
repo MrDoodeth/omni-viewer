@@ -31,13 +31,14 @@
         </MenuBar>
     </top>
     <center>
-        <BorderPane>
+        <BorderPane minWidth="0" minHeight="0">
             <top>
                 <fx:include fx:id="geometryEditor" source="geometry-editor.fxml"/>
             </top>
             <center>
-                <StackPane fx:id="viewport" styleClass="scene-viewport">
-                    <Canvas fx:id="canvas"/>
+                <StackPane fx:id="viewport" styleClass="scene-viewport" minWidth="0" minHeight="0">
+                    <!-- Canvas follows viewport size; its previous size must not constrain the layout. -->
+                    <Canvas fx:id="canvas" managed="false"/>
                     <Label fx:id="emptySceneHint" text="Empty scene — load an OBJ model to begin"
                            mouseTransparent="true"
                            styleClass="empty-scene-hint"/>

@@ -93,6 +93,42 @@ class ApplicationStartupTest {
         view.stage.close();
     }
 
+    @Test
+    void transformPanelFollowsRightEdgeAfterGrowingAndShrinkingWindowContent() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                BorderPane root = (BorderPane) view.stage.getScene().getRoot();
+                StackPane viewport = view.node("viewport");
+                Canvas canvas = view.node("canvas");
+                var sidebar = (ScrollPane) root.getRight();
+                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("resize.obj"), 1);
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                for (boolean editing : new boolean[]{false, true}) {
+                    if (editing) view.<Button>node("editMode").fire();
+                    // Resize the scene root synchronously, without depending on window-manager timing.
+                    for (int[] size : new int[][]{{1920, 1080}, {1000, 700}, {640, 480}, {1600, 900}, {800, 600}}) {
+                        root.resize(size[0], size[1]);
+                        for (int pass = 0; pass < 3; pass++) root.layout();
+                        assertEquals(size[0], sidebar.getBoundsInParent().getMaxX(), .5,
+                                "Sidebar must follow the current width, not the largest previous Canvas width");
+                        assertEquals(root.getHeight() - root.getBottom().getBoundsInParent().getHeight(),
+                                sidebar.getBoundsInParent().getMaxY(), 1);
+                        assertEquals(sidebar.getLayoutX(), root.getCenter().getBoundsInParent().getMaxX(), .5);
+                        assertEquals(viewport.getWidth(), canvas.getWidth(), .5);
+                        assertEquals(viewport.getHeight(), canvas.getHeight(), .5);
+                        assertTrue(viewport.getWidth() > 0);
+                        assertTrue(viewport.getHeight() > 0);
+                    }
+                }
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
     private static CompletableFuture<Void> observe(Task<?> task) {
         CompletableFuture<Void> done = new CompletableFuture<>();
         task.addEventHandler(WorkerStateEvent.WORKER_STATE_SUCCEEDED, event -> done.complete(null));
