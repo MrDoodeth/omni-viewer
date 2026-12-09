@@ -115,6 +115,7 @@ final class TransformPanel {
         double delta = event.getDeltaY() != 0 ? event.getDeltaY() : event.isShiftDown() ? event.getDeltaX() : 0;
         if (!Double.isFinite(delta) || delta == 0) return;
         event.consume(); // Step the value instead of scrolling the surrounding panel.
+        String nextText;
         try {
             float value = Float.parseFloat(field.getText().trim());
             if (!Float.isFinite(value)) throw new NumberFormatException();
@@ -123,43 +124,25 @@ final class TransformPanel {
             if (delta < 0) step = step.negate();
             BigDecimal next = new BigDecimal(Float.toString(value)).add(step);
             if (!Float.isFinite(next.floatValue())) throw new NumberFormatException();
-            field.setText(next.stripTrailingZeros().toPlainString());
-            apply(group, axis, false);
+            nextText = next.stripTrailingZeros().toPlainString();
         } catch (NumberFormatException exception) {
             // Preserve invalid input for correction, never replace it with an arbitrary value.
             field.pseudoClassStateChanged(INVALID, true);
+            return;
         }
+        field.setText(nextText);
+        apply(group, axis, false);
     }
 
     private void apply(int group, int axis, boolean revertOnFailure) {
         if (updating || document == null || model == null || container.isDisabled()) return;
         TextField field = fields[group][axis];
+        float value;
         try {
-            float value = Float.parseFloat(field.getText().trim());
+            value = Float.parseFloat(field.getText().trim());
             if (!Float.isFinite(value)) throw new NumberFormatException();
             if (group == 1) value = (float) Math.toRadians(value);
             if (!Float.isFinite(value)) throw new NumberFormatException();
-            ModelTransform transform = document.getTransform();
-            Vector3f vector = vectorFor(group, transform);
-            switch (axis) {
-                case 0 -> vector.x = value;
-                case 1 -> vector.y = value;
-                case 2 -> vector.z = value;
-                default -> throw new IllegalArgumentException("Invalid axis");
-            }
-            switch (group) {
-                case 0 -> transform.setScale(vector);
-                case 1 -> transform.setRotation(vector);
-                case 2 -> transform.setTranslation(vector);
-                default -> throw new IllegalArgumentException("Invalid transform");
-            }
-            updating = true;
-            try {
-                showValue(group, axis);
-            } finally {
-                updating = false;
-            }
-            changed.run();
         } catch (NumberFormatException exception) {
             field.pseudoClassStateChanged(INVALID, true);
             if (revertOnFailure) {
@@ -170,7 +153,29 @@ final class TransformPanel {
                     updating = false;
                 }
             }
+            return;
         }
+        ModelTransform transform = document.getTransform();
+        Vector3f vector = vectorFor(group, transform);
+        switch (axis) {
+            case 0 -> vector.x = value;
+            case 1 -> vector.y = value;
+            case 2 -> vector.z = value;
+            default -> throw new IllegalArgumentException("Invalid axis");
+        }
+        switch (group) {
+            case 0 -> transform.setScale(vector);
+            case 1 -> transform.setRotation(vector);
+            case 2 -> transform.setTranslation(vector);
+            default -> throw new IllegalArgumentException("Invalid transform");
+        }
+        updating = true;
+        try {
+            showValue(group, axis);
+        } finally {
+            updating = false;
+        }
+        changed.run();
     }
 
     private void showValue(int group, int axis) {
