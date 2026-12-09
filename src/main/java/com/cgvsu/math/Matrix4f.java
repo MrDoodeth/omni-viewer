@@ -27,6 +27,10 @@ public class Matrix4f extends Matrix {
         );
     }
 
+    public static Matrix4f zero() {
+        return new Matrix4f(Matrix.zero(4));
+    }
+
     public static Matrix4f identity() {
         return new Matrix4f(Matrix.identity(4));
     }

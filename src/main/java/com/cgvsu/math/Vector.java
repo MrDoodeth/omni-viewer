@@ -14,6 +14,12 @@ public class Vector {
         this.size = this.values.length;
     }
 
+    public static Vector zero(int size) {
+        float[] values = new float[size];
+        Arrays.fill(values, 0);
+        return new Vector(values);
+    }
+
     public float at(int i) {
         return values[i];
     }

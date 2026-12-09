@@ -10,6 +10,15 @@ public class Vector3f extends Vector {
         this.z = z;
     }
 
+    public Vector3f(Vector v) {
+        if (v.size != 3) throw new VectorMathException("Ошибка при конвертации 3-вектора");
+        this(v.at(0), v.at(1), v.at(2));
+    }
+
+    public static Vector3f zero() {
+        return new Vector3f(Vector.zero(3));
+    }
+
     public Vector3f cross(Vector3f other) {
         return new Vector3f(
                 this.at(1) * other.at(2) - this.at(2) * other.at(1),

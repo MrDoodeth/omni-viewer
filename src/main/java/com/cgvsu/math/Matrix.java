@@ -22,6 +22,14 @@ public class Matrix {
         return values[y][x];
     }
 
+    public static Matrix zero(int size) {
+        float[][] values = new float[size][size];
+        for (int y = 0; y < size; y++) {
+            Arrays.fill(values[y], 0);
+        }
+        return new Matrix(values);
+    }
+
     public static Matrix identity(int size) {
         float[][] values = new float[size][size];
         for (int y = 0; y < size; y++) {
