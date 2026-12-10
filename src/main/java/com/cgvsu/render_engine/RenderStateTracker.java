@@ -33,7 +33,7 @@ public final class RenderStateTracker {
         Vector3f target = scene.getCamera().getTarget();
         return new State(scene, model, model == null ? -1 : model.getRevision(), width, height,
                 position.x, position.y, position.z, target.x, target.y, target.z,
-                new Matrix4f(scene.getTransform().toMatrix()));
+                scene.getTransform().toMatrix());
     }
 
     private record State(SceneDocument scene, Model model, long revision, double width, double height,

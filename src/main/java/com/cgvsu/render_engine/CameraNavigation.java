@@ -17,11 +17,13 @@ public final class CameraNavigation {
     public static void move(Camera camera, float forward, float right, float up, float distance) {
         if (!Float.isFinite(forward) || !Float.isFinite(right) || !Float.isFinite(up)
                 || !Float.isFinite(distance) || distance < 0) throw new IllegalArgumentException("Invalid movement.");
-        Vector3f direction = camera.getTarget().subtract(camera.getPosition()).normalize();
-        Vector3f rightAxis = new Vector3f(0, 1, 0)
-                .cross(direction).normalize().multiply(right);
-        Vector3f movement = new Vector3f(direction).multiply(forward).add(rightAxis);
-        movement = new Vector3f(movement.x, movement.y + up, movement.z);
+        Vector3f forwardAxis = camera.getForwardDirection().normalize();
+        Vector3f upAxis = new Vector3f(0, 1, 0);
+        Vector3f rightAxis = upAxis.cross(forwardAxis).normalize();
+        Vector3f forwardMovement = forwardAxis.multiply(forward);
+        Vector3f rightMovement = rightAxis.multiply(right);
+        Vector3f upMovement = upAxis.multiply(up);
+        Vector3f movement = forwardMovement.add(rightMovement).add(upMovement);
         float length = movement.length();
         if (length == 0 || distance == 0) return;
         movement = movement.multiply(distance / length);
@@ -35,7 +37,7 @@ public final class CameraNavigation {
         if (!Double.isFinite(yawDelta) || !Double.isFinite(pitchDelta))
             throw new IllegalArgumentException("Invalid rotation.");
         Vector3f eye = camera.getPosition();
-        Vector3f direction = camera.getTarget().subtract(eye);
+        Vector3f direction = camera.getForwardDirection();
         double distance = direction.length();
         double yaw = Math.atan2(direction.x, direction.z) + yawDelta;
         double pitch = Math.clamp(Math.asin(direction.y / distance) + pitchDelta, -MAX_PITCH, MAX_PITCH);

@@ -32,7 +32,7 @@ class SceneWorkspaceTest {
         SceneDocument first = workspace.getActiveDocument();
         first.installModel(triangle(), Path.of("first.obj"), 1);
         first.getCamera().movePosition(new Vector3f(1, 2, 3));
-        Vector3f position = new Vector3f(first.getCamera().getPosition());
+        Vector3f position = first.getCamera().getPosition();
         first.getTransform().setTranslation(new Vector3f(4, 5, 6));
 
         SceneDocument second = workspace.createScene();
@@ -72,7 +72,7 @@ class SceneWorkspaceTest {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
         Model original = triangle();
         scene.installModel(original, Path.of("original.obj"), 1);
-        Vector3f position = new Vector3f(scene.getCamera().getPosition());
+        Vector3f position = scene.getCamera().getPosition();
         scene.getTransform().setTranslation(new Vector3f(1, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(new Model(), Path.of("bad.obj"), 1));
         assertSame(original, scene.getModel());

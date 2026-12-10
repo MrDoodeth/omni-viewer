@@ -52,15 +52,15 @@ public final class Model {
      * Unmodifiable detached snapshots, including copies of vectors and mutable polygons.
      */
     public List<Vector3f> getVertices() {
-        return List.copyOf(copyVector3List(vertices));
+        return List.copyOf(vertices);
     }
 
     public List<Vector2f> getTextureVertices() {
-        return List.copyOf(copyVector2List(textureVertices));
+        return List.copyOf(textureVertices);
     }
 
     public List<Vector3f> getNormals() {
-        return List.copyOf(copyVector3List(normals));
+        return List.copyOf(normals);
     }
 
     public List<Polygon> getPolygons() {
@@ -68,15 +68,15 @@ public final class Model {
     }
 
     public Vector3f getVertex(int index) {
-        return copyVector3(vertices.get(index));
+        return vertices.get(index);
     }
 
     public Vector2f getTextureVertex(int index) {
-        return copyVector2(textureVertices.get(index));
+        return textureVertices.get(index);
     }
 
     public Vector3f getNormal(int index) {
-        return copyVector3(normals.get(index));
+        return normals.get(index);
     }
 
     public Polygon getPolygon(int index) {
@@ -121,17 +121,17 @@ public final class Model {
     }
 
     public void setVertex(int index, Vector3f value) {
-        vertices.set(index, copyVector3(value));
+        vertices.set(index, validateVector3(value));
         revision++;
     }
 
     public void setTextureVertex(int index, Vector2f value) {
-        textureVertices.set(index, copyVector2(value));
+        textureVertices.set(index, validateVector2(value));
         revision++;
     }
 
     public void setNormal(int index, Vector3f value) {
-        normals.set(index, copyVector3(value));
+        normals.set(index, validateVector3(value));
         revision++;
     }
 
@@ -142,17 +142,17 @@ public final class Model {
     }
 
     public void addVertex(Vector3f value) {
-        vertices.add(copyVector3(value));
+        vertices.add(validateVector3(value));
         revision++;
     }
 
     public void addTextureVertex(Vector2f value) {
-        textureVertices.add(copyVector2(value));
+        textureVertices.add(validateVector2(value));
         revision++;
     }
 
     public void addNormal(Vector3f value) {
-        normals.add(copyVector3(value));
+        normals.add(validateVector3(value));
         revision++;
     }
 
@@ -177,31 +177,31 @@ public final class Model {
         polygons = geometry.polygons();
     }
 
-    private static Vector3f copyVector3(Vector3f value) {
+    private static Vector3f validateVector3(Vector3f value) {
         if (value == null || !Float.isFinite(value.x) || !Float.isFinite(value.y) || !Float.isFinite(value.z)) {
             throw new IllegalArgumentException("3D coordinates must be finite and non-null.");
         }
-        return new Vector3f(value.x, value.y, value.z);
+        return value;
     }
 
-    private static Vector2f copyVector2(Vector2f value) {
+    private static Vector2f validateVector2(Vector2f value) {
         if (value == null || !Float.isFinite(value.x) || !Float.isFinite(value.y)) {
             throw new IllegalArgumentException("UV coordinates must be finite and non-null.");
         }
-        return new Vector2f(value.x, value.y);
+        return value;
     }
 
     private static List<Vector3f> copyVector3List(List<Vector3f> values) {
         if (values == null) throw new IllegalArgumentException("Coordinate list must not be null.");
         List<Vector3f> copy = new ArrayList<>(values.size());
-        for (Vector3f value : values) copy.add(copyVector3(value));
+        for (Vector3f value : values) copy.add(validateVector3(value));
         return copy;
     }
 
     private static List<Vector2f> copyVector2List(List<Vector2f> values) {
         if (values == null) throw new IllegalArgumentException("UV list must not be null.");
         List<Vector2f> copy = new ArrayList<>(values.size());
-        for (Vector2f value : values) copy.add(copyVector2(value));
+        for (Vector2f value : values) copy.add(validateVector2(value));
         return copy;
     }
 

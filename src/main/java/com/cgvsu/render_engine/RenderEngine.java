@@ -1,6 +1,7 @@
 package com.cgvsu.render_engine;
 
 import com.cgvsu.model.Model;
+import com.cgvsu.model.Polygon;
 import javafx.scene.canvas.GraphicsContext;
 
 import com.cgvsu.math.Matrix4f;
@@ -8,36 +9,12 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
 
+import java.util.List;
+
 import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
 import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
 
 public class RenderEngine {
-
-    public static void render(
-            final GraphicsContext graphicsContext,
-            final Camera camera,
-            final Model mesh,
-            final int width,
-            final int height) {
-        render(graphicsContext, camera, mesh, rotateScaleTranslate(), width, height);
-    }
-
-    /**
-     * Renders local geometry using a column-vector model matrix, without changing the mesh.
-     */
-    public static void render(
-            final GraphicsContext graphicsContext,
-            final Camera camera,
-            final Model mesh,
-            final Matrix4f modelMatrix,
-            final int width,
-            final int height) {
-        if (width <= 0 || height <= 0) return;
-        Matrix4f modelViewProjectionMatrix = new Matrix4f(camera.getProjectionMatrix())
-                .multiply(camera.getViewMatrix())
-                .multiply(modelMatrix);
-        render(graphicsContext, mesh, modelViewProjectionMatrix, width, height);
-    }
 
     /**
      * Renders the model from the same immutable projection context used for picking.
@@ -52,8 +29,8 @@ public class RenderEngine {
         if (width <= 0 || height <= 0) return;
 
         // Read detached collections once per render, never once per polygon corner.
-        var vertices = mesh.getVertices();
-        var polygons = mesh.getPolygons();
+        List<Vector3f> vertices = mesh.getVertices();
+        List<Polygon> polygons = mesh.getPolygons();
         // Each model vertex is projected at most once per frame, even if many faces share it.
         Vector2f[] projected = new Vector2f[vertices.size()];
         for (int i = 0; i < vertices.size(); i++) {
@@ -61,9 +38,8 @@ public class RenderEngine {
             projected[i] = projectVertex(modelViewProjectionMatrix,
                     vertex, width, height);
         }
-        final int nPolygons = polygons.size();
-        for (int polygonInd = 0; polygonInd < nPolygons; ++polygonInd) {
-            var indices = polygons.get(polygonInd).getVertexIndices();
+        for (Polygon polygon : polygons) {
+            var indices = polygon.getVertexIndices();
             final int nVerticesInPolygon = indices.size();
 
             for (int vertexInPolygonInd = 1; vertexInPolygonInd < nVerticesInPolygon; ++vertexInPolygonInd) {

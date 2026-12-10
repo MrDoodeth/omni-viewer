@@ -27,9 +27,9 @@ public final class ViewportFrame {
         if (!Double.isFinite(width) || !Double.isFinite(height) || width < 0 || height < 0)
             throw new IllegalArgumentException("Viewport dimensions must be finite and non-negative.");
         if (width > 0 && height > 0) document.getCamera().setAspectRatio((float) (width / height));
-        Matrix4f mvp = document.getCamera().getProjectionMatrix();
-        mvp = mvp.multiply(document.getCamera().getViewMatrix());
-        mvp = mvp.multiply(document.getTransform().toMatrix());
+        Matrix4f mvp = document.getCamera().getProjectionMatrix()
+                .multiply(document.getCamera().getViewMatrix())
+                .multiply(document.getTransform().toMatrix());
         return new ViewportFrame(model, mvp, width, height);
     }
 
@@ -37,8 +37,8 @@ public final class ViewportFrame {
         return model;
     }
 
-    public com.cgvsu.math.Matrix4f modelViewProjection() {
-        return new Matrix4f(modelViewProjection);
+    public Matrix4f modelViewProjection() {
+        return modelViewProjection;
     }
 
     public double width() {

@@ -97,7 +97,7 @@ class GraphicConveyorTest {
         Matrix4f model = rotateScaleTranslate(new Vector3f(2, 3, 4), new Vector3f(.2f, .3f, .4f), new Vector3f(1, 2, 3));
         Matrix4f view = lookAt(new Vector3f(0, 0, 100), ZERO);
         Matrix4f projection = perspective(1, 1.5f, .1f, 1000);
-        Matrix4f combined = new Matrix4f(projection).multiply(view).multiply(model);
+        Matrix4f combined = projection.multiply(view).multiply(model);
         Vector3f point = new Vector3f(2, -1, 3);
         assertVector(multiplyMatrix4ByVector3(projection, multiplyMatrix4ByVector3(view,
                 multiplyMatrix4ByVector3(model, point))), multiplyMatrix4ByVector3(combined, point));
@@ -112,7 +112,7 @@ class GraphicConveyorTest {
         assertThrows(IllegalArgumentException.class, () -> lookAt(ZERO, ZERO));
         assertThrows(IllegalArgumentException.class, () -> lookAt(ZERO, new Vector3f(0, 1, 0)));
         assertThrows(IllegalArgumentException.class, () -> rotateScaleTranslate(new Vector3f(Float.NaN, 1, 1), ZERO, ZERO));
-        assertThrows(IllegalArgumentException.class, () -> multiplyMatrix4ByVector3(perspective(1, 1, 1, 10), ZERO));
+        assertThrows(ArithmeticException.class, () -> multiplyMatrix4ByVector3(perspective(1, 1, 1, 10), ZERO));
     }
 
     @Test

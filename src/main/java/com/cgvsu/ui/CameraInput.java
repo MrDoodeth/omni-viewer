@@ -110,7 +110,7 @@ final class CameraInput {
 
     private double movementSpeed() {
         var camera = workspace.getActiveDocument().getCamera();
-        Vector3f direction = camera.getTarget().subtract(camera.getPosition());
+        Vector3f direction = camera.getForwardDirection();
         return Math.clamp(direction.length() * .6, .1, 10000);
     }
 

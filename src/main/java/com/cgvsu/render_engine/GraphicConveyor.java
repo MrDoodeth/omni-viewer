@@ -3,7 +3,6 @@ package com.cgvsu.render_engine;
 import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
-import com.cgvsu.math.Vector4f;
 
 public class GraphicConveyor {
 
@@ -26,37 +25,41 @@ public class GraphicConveyor {
         float cx = (float) Math.cos(rotation.x), sx = (float) Math.sin(rotation.x);
         float cy = (float) Math.cos(rotation.y), sy = (float) Math.sin(rotation.y);
         float cz = (float) Math.cos(rotation.z), sz = (float) Math.sin(rotation.z);
-        Matrix4f result = new Matrix4f(
+        Matrix4f translationMatrix = new Matrix4f(
                 1, 0, 0, translation.x,
                 0, 1, 0, translation.y,
                 0, 0, 1, translation.z,
                 0, 0, 0, 1
         );
-        result = result.multiply(new Matrix4f(
+        Matrix4f rotationMatrixZ = new Matrix4f(
                 cz, sz, 0, 0,
                 -sz, cz, 0, 0,
                 0, 0, 1, 0,
                 0, 0, 0, 1
-        ));
-        result = result.multiply(new Matrix4f(
+        );
+        Matrix4f rotationMatrixY = new Matrix4f(
                 cy, 0, sy, 0,
                 0, 1, 0, 0,
                 -sy, 0, cy, 0,
                 0, 0, 0, 1
-        ));
-        result = result.multiply(new Matrix4f(
+        );
+        Matrix4f rotationMatrixX = new Matrix4f(
                 1, 0, 0, 0,
                 0, cx, sx, 0,
                 0, -sx, cx, 0,
                 0, 0, 0, 1
-        ));
-        result = result.multiply(new Matrix4f(
+        );
+        Matrix4f scaleMatrix = new Matrix4f(
                 scale.x, 0, 0, 0,
                 0, scale.y, 0, 0,
                 0, 0, scale.z, 0,
                 0, 0, 0, 1
-        ));
-        return result;
+        );
+        return translationMatrix
+                .multiply(rotationMatrixZ)
+                .multiply(rotationMatrixY)
+                .multiply(rotationMatrixX)
+                .multiply(scaleMatrix);
     }
 
     public static Matrix4f lookAt(Vector3f eye, Vector3f target) {
@@ -67,20 +70,19 @@ public class GraphicConveyor {
         requireFinite(eye, "Eye");
         requireFinite(target, "Target");
         requireFinite(up, "Up");
-        Vector3f resultX;
-        Vector3f resultY;
-        Vector3f resultZ;
-
-        resultZ = target.subtract(eye);
-        if (resultZ.lengthSquared() == 0) throw new IllegalArgumentException("Eye and target must differ.");
+        Vector3f resultZ = target.subtract(eye);
+        if (resultZ.lengthSquared() == 0) {
+            throw new IllegalArgumentException("Eye and target must differ.");
+        }
         resultZ = resultZ.normalize();
-        Vector3f normalizedUp = new Vector3f(up);
-        if (normalizedUp.lengthSquared() == 0) throw new IllegalArgumentException("Up must be nonzero.");
-        normalizedUp = normalizedUp.normalize();
-        resultX = normalizedUp.cross(resultZ);
+        if (up.lengthSquared() == 0) {
+            throw new IllegalArgumentException("Up must be nonzero.");
+        }
+        Vector3f normalizedUp = up.normalize();
+        Vector3f resultX = normalizedUp.cross(resultZ);
         if (resultX.lengthSquared() < 1e-12f)
             throw new IllegalArgumentException("Up must not be parallel to the view direction.");
-        resultY = resultZ.cross(resultX);
+        Vector3f resultY = resultZ.cross(resultX);
 
         resultX = resultX.normalize();
         resultY = resultY.normalize();
@@ -124,17 +126,12 @@ public class GraphicConveyor {
 
     public static Vector3f multiplyMatrix4ByVector3(final Matrix4f matrix, final Vector3f vertex) {
         requireFinite(vertex, "Vertex");
-        Vector4f result = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
-        result = new Vector4f(matrix.multiply(result));
-        if (!Float.isFinite(result.w) || result.w == 0) {
-            throw new IllegalArgumentException("Cannot divide by a zero or non-finite homogeneous coordinate.");
-        }
-        Vector3f point = new Vector3f(result.x / result.w, result.y / result.w, result.z / result.w);
-        requireFinite(point, "Transformed vertex");
-        return point;
+        Vector3f result = matrix.multiply(vertex);
+        requireFinite(result, "Transformed vertex");
+        return result;
     }
 
-    private static void requireFinite(Vector3f vector, String name) {
+    public static void requireFinite(Vector3f vector, String name) {
         if (vector == null || !Float.isFinite(vector.x) || !Float.isFinite(vector.y) || !Float.isFinite(vector.z)) {
             throw new IllegalArgumentException(name + " must have finite coordinates.");
         }

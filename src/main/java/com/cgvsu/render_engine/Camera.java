@@ -5,6 +5,13 @@ import com.cgvsu.math.Vector3f;
 
 public class Camera {
 
+    private Vector3f position;
+    private Vector3f target;
+    private final float fov;
+    private float aspectRatio;
+    private final float nearPlane;
+    private final float farPlane;
+
     public Camera(
             final Vector3f position,
             final Vector3f target,
@@ -42,15 +49,17 @@ public class Camera {
         return target;
     }
 
+    public Vector3f getForwardDirection() {
+        return target.subtract(position);
+    }
+
     public void movePosition(final Vector3f translation) {
-        Vector3f result = new Vector3f(position)
-                .add(translation);
+        Vector3f result = position.add(translation);
         setPose(result, target);
     }
 
     public void moveTarget(final Vector3f translation) {
-        Vector3f result = new Vector3f(target)
-                .add(translation);
+        Vector3f result = target.add(translation);
         setPose(position, result);
     }
 
@@ -58,21 +67,21 @@ public class Camera {
      * Validates the complete pose before replacing either mutable vector.
      */
     public void setPose(Vector3f position, Vector3f target) {
-        if (position == null || target == null || !Float.isFinite(position.x) || !Float.isFinite(position.y)
-                || !Float.isFinite(position.z) || !Float.isFinite(target.x) || !Float.isFinite(target.y)
-                || !Float.isFinite(target.z)) throw new IllegalArgumentException("Camera coordinates must be finite.");
+        GraphicConveyor.requireFinite(position, "Position");
+        GraphicConveyor.requireFinite(target, "Target");
         Vector3f direction = target.subtract(position);
         if (!Float.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
             throw new IllegalArgumentException("Camera direction must have finite nonzero length.");
         }
-        GraphicConveyor.lookAt(position, target);
-        this.position = new Vector3f(position);
-        this.target = new Vector3f(target);
+        if (new Vector3f(0, 1, 0).cross(direction.normalize()).lengthSquared() < 1e-12f)
+            throw new IllegalArgumentException("Up must not be parallel to the view direction.");
+        this.position = position;
+        this.target = target;
     }
 
     public void translate(Vector3f translation) {
-        Vector3f nextPosition = new Vector3f(position).add(translation);
-        Vector3f nextTarget = new Vector3f(target).add(translation);
+        Vector3f nextPosition = position.add(translation);
+        Vector3f nextTarget = target.add(translation);
         setPose(nextPosition, nextTarget);
     }
 
@@ -83,11 +92,4 @@ public class Camera {
     public Matrix4f getProjectionMatrix() {
         return GraphicConveyor.perspective(fov, aspectRatio, nearPlane, farPlane);
     }
-
-    private Vector3f position;
-    private Vector3f target;
-    private final float fov;
-    private float aspectRatio;
-    private final float nearPlane;
-    private final float farPlane;
 }

@@ -21,7 +21,6 @@ class CameraNavigationTest {
         assertTrue(new Vector3f(-1, 0, 3).approxEquals(camera.getPosition()));
         CameraNavigation.move(camera, 0, 0, 1, 1);
         assertTrue(new Vector3f(-1, 1, 3).approxEquals(camera.getPosition()));
-        GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
     }
 
     @Test
@@ -43,12 +42,10 @@ class CameraNavigationTest {
         assertEquals(-5, camera.getTarget().x, 1e-5);
         assertEquals(5, camera.getTarget().z, 1e-5);
         CameraNavigation.rotate(camera, 0, 1000);
-        GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
-        Vector3f direction = camera.getTarget().subtract(camera.getPosition());
+        Vector3f direction = camera.getForwardDirection();
         assertEquals(5, direction.length(), 1e-5);
         assertTrue(direction.y > 0);
         CameraNavigation.rotate(camera, 0, -2000);
-        GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
         assertTrue(camera.getTarget().y < camera.getPosition().y);
     }
 

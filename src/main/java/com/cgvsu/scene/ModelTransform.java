@@ -32,15 +32,15 @@ public final class ModelTransform {
     }
 
     public void setScale(Vector3f value) {
-        scale = copyFinite(value);
+        scale = requireFinite(value);
     }
 
     public void setRotation(Vector3f value) {
-        rotation = copyFinite(value);
+        rotation = requireFinite(value);
     }
 
     public void setTranslation(Vector3f value) {
-        translation = copyFinite(value);
+        translation = requireFinite(value);
     }
 
     public Matrix4f toMatrix() {
@@ -52,11 +52,9 @@ public final class ModelTransform {
      */
     public Model applyTo(Model model) {
         Matrix4f matrix = toMatrix();
-        List<com.cgvsu.math.Vector3f> vertices = new ArrayList<>(model.getVertexCount());
-        for (var vertex : model.getVertices()) {
-            Vector3f transformed = GraphicConveyor.multiplyMatrix4ByVector3(matrix,
-                    new Vector3f(vertex.x, vertex.y, vertex.z));
-            vertices.add(new com.cgvsu.math.Vector3f(transformed.x, transformed.y, transformed.z));
+        List<Vector3f> vertices = new ArrayList<>(model.getVertexCount());
+        for (Vector3f vertex : model.getVertices()) {
+            vertices.add(GraphicConveyor.multiplyMatrix4ByVector3(matrix, vertex));
         }
         Matrix3f linear = new Matrix3f(
                 matrix.at(0, 0), matrix.at(0, 1), matrix.at(0, 2),
@@ -64,21 +62,26 @@ public final class ModelTransform {
                 matrix.at(2, 0), matrix.at(2, 1), matrix.at(2, 2)
         );
         boolean mirrored = linear.det() < 0;
-        List<com.cgvsu.math.Vector3f> normals = new ArrayList<>(model.getNormalCount());
+        List<Vector3f> normals = new ArrayList<>(model.getNormalCount());
         try {
             linear = new Matrix3f(linear.inverted().transpose());
             for (Vector3f normal : model.getNormals()) {
                 Vector3f transformed = linear.multiply(normal);
-                double length = Math.sqrt((double) transformed.x * transformed.x
-                        + (double) transformed.y * transformed.y + (double) transformed.z * transformed.z);
-                if (!Double.isFinite(length)) throw new IllegalArgumentException("Transformed normal is not finite.");
-                normals.add(new com.cgvsu.math.Vector3f(
-                        length == 0 ? 0 : (float) (transformed.x / length),
-                        length == 0 ? 0 : (float) (transformed.y / length),
-                        length == 0 ? 0 : (float) (transformed.z / length)));
+                double length = Math.sqrt(
+                          (double) transformed.x * transformed.x
+                        + (double) transformed.y * transformed.y
+                        + (double) transformed.z * transformed.z
+                );
+                if (!Double.isFinite(length))
+                    throw new IllegalArgumentException("Transformed normal is not finite.");
+                normals.add(length == 0 ? Vector3f.zero() : new Vector3f(
+                        (float) (transformed.x / length),
+                        (float) (transformed.y / length),
+                        (float) (transformed.z / length)
+                ));
             }
         } catch (ArithmeticException collapsed) {
-            normals = List.of(); // A zero scale has no inverse normal transform.
+            normals = List.of();
         }
         List<Polygon> polygons = new ArrayList<>();
         for (var polygon : model.getPolygons()) {
@@ -102,10 +105,10 @@ public final class ModelTransform {
         translation = Vector3f.zero();
     }
 
-    private static Vector3f copyFinite(Vector3f value) {
+    private static Vector3f requireFinite(Vector3f value) {
         if (value == null || !Float.isFinite(value.x) || !Float.isFinite(value.y) || !Float.isFinite(value.z)) {
             throw new IllegalArgumentException("Transform coordinates must be finite.");
         }
-        return new Vector3f(value);
+        return value;
     }
 }
