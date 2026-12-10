@@ -1,8 +1,5 @@
 package com.cgvsu.render_engine;
 
-/**
- * CGBook 1.7, pp. 68-69: rgb' = rgb * (1-k + k*l), k=0.5, l=max(0, n dot toLight).
- */
 public final class Lighting {
     public static final double DIFFUSE_SHARE = .5;
 

@@ -12,6 +12,7 @@ import java.util.Arrays;
 
 import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
 import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
+import static com.cgvsu.render_engine.raster_tri.Raster.drawLineBresenham;
 
 public class RenderEngine {
     private static final MeshPreparationCache preparedMeshes = new MeshPreparationCache();
@@ -81,16 +82,22 @@ public class RenderEngine {
                 raster.drawTriangle(pixels, depth, a, polygon.get(i).project(width, height), polygon.get(i + 1).project(width, height),
                         frame.settings(), texture, frame.cameraPosition());
         }
-        // The book makes depth-tested lines optional. Draw original contours, never triangulation diagonals.
+
         if (frame.settings().wireframe()) {
             for (var polygon : frame.model().getPolygons()) {
                 var corners = polygon.getVertexIndices();
                 for (int i = 0; i < corners.size(); i++) {
-                    var segment = HomogeneousClipper.line(projected[corners.get(i)], projected[corners.get((i + 1) % corners.size())]);
+                    var start = projected[corners.get(i)];
+                    var end = projected[corners.get((i + 1) % corners.size())];
+
+                    var segment = HomogeneousClipper.line(start, end);
                     if (segment.isEmpty()) continue;
+
                     var a = segment.get(0).project(width, height);
                     var b = segment.get(1).project(width, height);
-                    if (a != null && b != null) graphics.strokeLine(a.x(), a.y(), b.x(), b.y());
+                    if (a != null && b != null) {
+                        drawLineBresenham(pixels, depth, a, b, 0x000000);
+                    }
                 }
             }
         }

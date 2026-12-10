@@ -2,7 +2,6 @@ package com.cgvsu.render_engine.raster_tri;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.render_engine.Lighting;
-import com.cgvsu.render_engine.PolyData;
 import com.cgvsu.render_engine.Texture;
 import com.cgvsu.scene.RenderSettings;
 import javafx.scene.image.PixelWriter;
@@ -87,16 +86,64 @@ public class Raster {
     private static boolean finite(Vector3f p) {
         return p != null && Float.isFinite(p.x) && Float.isFinite(p.y) && Float.isFinite(p.z);
     }
-
     /**
-     * Compatibility entry point for the participant's triangle data; the application supplies RenderSettings directly.
+     * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.
+     * Employs an adaptive depth bias to eliminate Z-fighting artifacts.
      */
-    public void drawTriangle(PixelWriter writer, float[][] depth, PolyData data, Vector3f sun) {
-        int mode = data.getMode();
-        var color = data.getColor(0);
-        int rgb = ((int) Math.round(color.getRed() * 255) << 16) | ((int) Math.round(color.getGreen() * 255) << 8)
-                | (int) Math.round(color.getBlue() * 255);
-        drawTriangle(writer, depth, data.vertex(0), data.vertex(1), data.vertex(2),
-                new RenderSettings((mode & 1) != 0, (mode & 2) != 0, (mode & 4) != 0, rgb), data.getTexture(), sun);
+    public static void drawLineBresenham(PixelWriter pw, float[][] depth,
+                                          RasterVertex a, RasterVertex b, int color) {
+        int x0 = (int) Math.round(a.x());
+        int y0 = (int) Math.round(a.y());
+        int x1 = (int) Math.round(b.x());
+        int y1 = (int) Math.round(b.y());
+
+        int dx = Math.abs(x1 - x0);
+        int dy = Math.abs(y1 - y0);
+        int sx = x0 < x1 ? 1 : -1;
+        int sy = y0 < y1 ? 1 : -1;
+        int err = dx - dy;
+
+        int steps = Math.max(dx, dy);
+        if (steps == 0) return;
+
+        float z0 = (float) a.z();
+        float z1 = (float) b.z();
+
+        float dzTotal = Math.abs(z1 - z0);
+
+        int step = 0;
+        while (true) {
+            float t = (float) step / steps;
+            float z = z0 + (z1 - z0) * t;
+
+            if (x0 >= 0 && x0 < depth.length && y0 >= 0 && y0 < depth[0].length) {
+                float currentDepth = depth[x0][y0];
+
+                float tolerance = 1e-4f;
+
+                float stepDz = (steps > 0) ? (dzTotal / steps) : 0;
+                tolerance += stepDz * 1.5f;
+
+                tolerance += Math.abs(z) * 1e-5f;
+
+                if (z >= -1.0f && z <= 1.0f && z <= currentDepth + tolerance) {
+                    pw.setArgb(x0, y0, 0xff000000 | color);
+                    depth[x0][y0] = z - 1e-6f;
+                }
+            }
+
+            if (x0 == x1 && y0 == y1) break;
+
+            int e2 = 2 * err;
+            if (e2 > -dy) {
+                err -= dy;
+                x0 += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y0 += sy;
+            }
+            step++;
+        }
     }
 }

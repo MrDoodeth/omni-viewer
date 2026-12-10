@@ -140,23 +140,4 @@ public class GraphicConveyor {
     public static Vector2f vertexToPoint(final Vector3f vertex, final int width, final int height) {
         return new Vector2f((vertex.x + 1) * (width - 1) / 2.0F, (1 - vertex.y) * (height - 1) / 2.0F);
     }
-
-    public static Vector2f Point3ToPoint2(final Vector3f point) {
-        return new Vector2f(point.x, point.y);
-    }
-
-    public static Vector2f vertex2ToPoint2(final Vector2f vertex) {
-        if (vertex == null) {
-            return null;
-        }
-        return vertex;
-    }
-
-    public static Vector3f vertexToPoint3(final Vector3f vertex) {
-        return vertex;
-    }
-
-    public static Vector3f pointToVertex3(final Vector3f point) {
-        return point;
-    }
 }

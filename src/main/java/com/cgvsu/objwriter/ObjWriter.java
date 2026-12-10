@@ -31,9 +31,6 @@ public final class ObjWriter {
         return serialize(model, null);
     }
 
-    /**
-     * Fixed decimal precision, retained from the Task 3 API. May intentionally lose detail.
-     */
     public static String write(Model model, int precision) {
         if (precision < 0) throw new ObjWriterException("Precision must not be negative.");
         if (precision > MAX_PRECISION) throw new ObjWriterException("Precision must not exceed " + MAX_PRECISION + ".");
