@@ -51,6 +51,9 @@ public class Vector {
         if (other == 0) {
             throw new ArithmeticException("Попытка деления на ноль");
         }
+        if (!Float.isFinite(other)) {
+            throw new ArithmeticException("Попытка деления на бесконечность");
+        }
         return this.multiply(1.0f / other);
     }
 
