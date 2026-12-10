@@ -1,8 +1,7 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector3f;
-
-import javax.vecmath.Matrix4f;
 
 /**
  * Direction of inverse-transpose(M) * n; translation never affects normals.
@@ -12,9 +11,9 @@ public final class NormalTransform {
     private final double sign;
 
     public NormalTransform(Matrix4f matrix) {
-        double a = matrix.m00, b = matrix.m01, c = matrix.m02;
-        double d = matrix.m10, e = matrix.m11, f = matrix.m12;
-        double g = matrix.m20, h = matrix.m21, i = matrix.m22;
+        double a = matrix.at(0, 0), b = matrix.at(0, 1), c = matrix.at(0, 2);
+        double d = matrix.at(1, 0), e = matrix.at(1, 1), f = matrix.at(1, 2);
+        double g = matrix.at(2, 0), h = matrix.at(2, 1), i = matrix.at(2, 2);
         cofactor = new double[]{e * i - f * h, f * g - d * i, d * h - e * g,
                 c * h - b * i, a * i - c * g, b * g - a * h,
                 b * f - c * e, c * d - a * f, a * e - b * d};

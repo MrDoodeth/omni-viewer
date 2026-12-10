@@ -3,7 +3,7 @@ package com.cgvsu.scene;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,7 +58,7 @@ class ScenePresentationTest {
         scene.frameModel(2);
         assertEquals(new Vector3f(11, 21, 30), scene.getCamera().getTarget());
         assertEquals(originalPosition, first.camera().getPosition());
-        assertEquals(2, scene.getCamera().getProjectionMatrix().m11 / scene.getCamera().getProjectionMatrix().m00, 1e-5);
+        assertEquals(2, scene.getCamera().getProjectionMatrix().at(1, 1) / scene.getCamera().getProjectionMatrix().at(0, 0), 1e-5);
         assertEquals(0, scene.getModel().getVertex(0).x);
         assertEquals(new Vector3f(10, 20, 30), scene.getTransform().getTranslation());
     }

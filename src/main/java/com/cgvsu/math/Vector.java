@@ -14,6 +14,12 @@ public class Vector {
         this.size = this.values.length;
     }
 
+    public static Vector zero(int size) {
+        float[] values = new float[size];
+        Arrays.fill(values, 0);
+        return new Vector(values);
+    }
+
     public float at(int i) {
         return values[i];
     }
@@ -45,6 +51,9 @@ public class Vector {
         if (other == 0) {
             throw new ArithmeticException("Попытка деления на ноль");
         }
+        if (!Float.isFinite(other)) {
+            throw new ArithmeticException("Попытка деления на бесконечность");
+        }
         return this.multiply(1.0f / other);
     }
 
@@ -60,7 +69,11 @@ public class Vector {
     }
 
     public float length() {
-        return (float) Math.sqrt(this.dot(this));
+        return (float) Math.sqrt(lengthSquared());
+    }
+
+    public float lengthSquared() {
+        return this.dot(this);
     }
 
     public Vector normalize() {

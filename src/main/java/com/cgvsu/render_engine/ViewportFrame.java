@@ -1,12 +1,12 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.RenderSettings;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.TextureData;
 
-import javax.vecmath.Matrix4f;
 import java.util.Objects;
 
 /**
@@ -26,8 +26,8 @@ public final class ViewportFrame {
                           double width, double height,
                           RenderSettings settings, TextureData texture) {
         this.model = model;
-        this.modelMatrix = new Matrix4f(modelMatrix);
-        this.modelViewProjection = new Matrix4f(modelViewProjection);
+        this.modelMatrix = modelMatrix;
+        this.modelViewProjection = modelViewProjection;
         this.cameraPosition = cameraPosition;
         this.width = width;
         this.height = height;
@@ -40,12 +40,11 @@ public final class ViewportFrame {
         if (!Double.isFinite(width) || !Double.isFinite(height) || width < 0 || height < 0)
             throw new IllegalArgumentException("Viewport dimensions must be finite and non-negative.");
         if (width > 0 && height > 0) document.getCamera().setAspectRatio((float) (width / height));
-        Matrix4f mvp = document.getCamera().getProjectionMatrix();
-        mvp.mul(document.getCamera().getViewMatrix());
         Matrix4f modelMatrix = document.getTransform().toMatrix();
-        mvp.mul(modelMatrix);
-        var eye = document.getCamera().getPosition();
-        return new ViewportFrame(model, modelMatrix, mvp, new Vector3f(eye.x, eye.y, eye.z), width, height,
+        Matrix4f mvp = document.getCamera().getProjectionMatrix()
+                .multiply(document.getCamera().getViewMatrix())
+                .multiply(modelMatrix);
+        return new ViewportFrame(model, modelMatrix, mvp, document.getCamera().getPosition(), width, height,
                 document.getRenderSettings(), document.getTexture());
     }
 
@@ -62,14 +61,14 @@ public final class ViewportFrame {
     }
 
     public Matrix4f modelViewProjection() {
-        return new Matrix4f(modelViewProjection);
+        return modelViewProjection;
     }
 
     /**
      * Local-to-world matrix for rasterizer positions and inverse-transpose normal transforms.
      */
     public Matrix4f modelMatrix() {
-        return new Matrix4f(modelMatrix);
+        return modelMatrix;
     }
 
     /**

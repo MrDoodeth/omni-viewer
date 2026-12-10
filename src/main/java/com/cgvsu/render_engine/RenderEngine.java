@@ -1,13 +1,13 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.raster_tri.Raster;
 import javafx.scene.canvas.GraphicsContext;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Point2f;
-import javax.vecmath.Vector4f;
 import java.util.Arrays;
 
 import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
@@ -31,11 +31,8 @@ public class RenderEngine {
 
     public static void render(GraphicsContext graphics, Camera camera, Model mesh, Matrix4f modelMatrix, int width, int height) {
         if (width <= 0 || height <= 0) return;
-        Matrix4f mvp = new Matrix4f(camera.getProjectionMatrix());
-        mvp.mul(camera.getViewMatrix());
-        mvp.mul(modelMatrix);
-        var points = mesh.getVertices().stream().map(v -> projectVertex(mvp,
-                new javax.vecmath.Vector3f(v.x, v.y, v.z), width, height)).toList();
+        Matrix4f mvp = camera.getProjectionMatrix().multiply(camera.getViewMatrix()).multiply(modelMatrix);
+        var points = mesh.getVertices().stream().map(v -> projectVertex(mvp, v, width, height)).toList();
         for (var polygon : mesh.getPolygons()) {
             var indices = polygon.getVertexIndices();
             for (int i = 0; i < indices.size(); i++) {
@@ -110,17 +107,17 @@ public class RenderEngine {
     }
 
     private static double row(Matrix4f m, int row, Vector3f v) {
-        return (double) m.getElement(row, 0) * v.x + (double) m.getElement(row, 1) * v.y
-                + (double) m.getElement(row, 2) * v.z + m.getElement(row, 3);
+        return (double) m.at(row, 0) * v.x + (double) m.at(row, 1) * v.y
+                + (double) m.at(row, 2) * v.z + m.at(row, 3);
     }
 
-    static Point2f projectVertex(Matrix4f matrix, javax.vecmath.Vector3f vertex, int width, int height) {
+    static Vector2f projectVertex(Matrix4f matrix, Vector3f vertex, int width, int height) {
         Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
-        matrix.transform(clip);
+        clip = new Vector4f(matrix.multiply(clip));
         if (!Float.isFinite(clip.w) || clip.w <= 0) return null;
-        javax.vecmath.Vector3f ndc = new javax.vecmath.Vector3f(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
+        Vector3f ndc = new Vector3f(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
         if (!Float.isFinite(ndc.x) || !Float.isFinite(ndc.y) || !Float.isFinite(ndc.z)) return null;
-        Point2f point = vertexToPoint(ndc, width, height);
+        Vector2f point = vertexToPoint(ndc, width, height);
         return Float.isFinite(point.x) && Float.isFinite(point.y) ? point : null;
     }
 }

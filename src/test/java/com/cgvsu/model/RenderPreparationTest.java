@@ -123,8 +123,8 @@ class RenderPreparationTest {
         assertSame(first, cache.prepare(source));
         var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
         scene.installModel(source, java.nio.file.Path.of("model.obj"), 1);
-        scene.getCamera().translate(new javax.vecmath.Vector3f(2, 0, 0));
-        scene.getTransform().setTranslation(new javax.vecmath.Vector3f(3, 0, 0));
+        scene.getCamera().translate(new Vector3f(2, 0, 0));
+        scene.getTransform().setTranslation(new Vector3f(3, 0, 0));
         assertSame(first, cache.prepare(scene.getModel()));
         var draft = new Model(source.getVertices(), source.getTextureVertices(), source.getNormals(), source.getPolygons());
         assertEquals(source.getRevision(), draft.getRevision());

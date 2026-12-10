@@ -2,8 +2,10 @@ package com.cgvsu.editor;
 
 import com.cgvsu.model.Model;
 
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Vector4f;
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector4f;
+import com.cgvsu.model.Polygon;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -50,7 +52,7 @@ public final class MeshPicker {
 
     public MeshPicker(Model model) {
         vertices = model.getVertices();
-        faces = model.getPolygons().stream().map(p -> p.getVertexIndices()).toList();
+        faces = model.getPolygons().stream().map(Polygon::getVertexIndices).toList();
         edges = MeshTopology.edges(model);
     }
 
@@ -78,7 +80,7 @@ public final class MeshPicker {
             for (int i = 0; i < projected.length; i++) {
                 var vertex = vertices.get(i);
                 Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
-                mvp.transform(clip);
+                clip = new Vector4f(mvp.multiply(clip));
                 if (!(clip.w > 0) || !Float.isFinite(clip.w)) continue;
                 double x = clip.x / (double) clip.w, y = clip.y / (double) clip.w, z = clip.z / (double) clip.w;
                 if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z))
@@ -209,7 +211,7 @@ public final class MeshPicker {
 
     private static double segmentParameter(Screen a, Screen b, double x, double y) {
         double dx = b.x - a.x, dy = b.y - a.y, length = squared(dx, dy);
-        return length == 0 ? 0 : Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / length));
+        return length == 0 ? 0 : Math.clamp(((x - a.x) * dx + (y - a.y) * dy) / length, 0, 1);
     }
 
     private static double squared(double x, double y) {

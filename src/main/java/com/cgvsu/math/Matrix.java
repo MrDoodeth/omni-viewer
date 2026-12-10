@@ -22,6 +22,14 @@ public class Matrix {
         return values[y][x];
     }
 
+    public static Matrix zero(int size) {
+        float[][] values = new float[size][size];
+        for (int y = 0; y < size; y++) {
+            Arrays.fill(values[y], 0);
+        }
+        return new Matrix(values);
+    }
+
     public static Matrix identity(int size) {
         float[][] values = new float[size][size];
         for (int y = 0; y < size; y++) {
@@ -29,6 +37,16 @@ public class Matrix {
         }
         for (int y = 0; y < size; y++) {
             values[y][y] = 1;
+        }
+        return new Matrix(values);
+    }
+
+    public Matrix transpose() {
+        float[][] values = new float[this.cols][this.rows];
+        for (int y = 0; y < this.rows; y++) {
+            for (int x = 0; x < this.cols; x++) {
+                values[x][y] = this.values[y][x];
+            }
         }
         return new Matrix(values);
     }

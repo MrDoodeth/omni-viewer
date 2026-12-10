@@ -7,7 +7,6 @@ import com.cgvsu.render_engine.Texture;
 import com.cgvsu.scene.RenderSettings;
 import javafx.scene.image.PixelWriter;
 
-import javax.vecmath.Point3f;
 
 /**
  * CPU scanline rasterization with barycentric depth and perspective-correct attributes.
@@ -15,11 +14,11 @@ import javax.vecmath.Point3f;
 public class Raster {
     private static final Vector3f ZERO = new Vector3f(0, 0, 0);
 
-    public void drawSolidTriangle(PixelWriter writer, float[][] depth, Point3f a, Point3f b, Point3f c, int rgb) {
+    public void drawSolidTriangle(PixelWriter writer, float[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
         drawTriangle(writer, depth, solid(a), solid(b), solid(c), new RenderSettings(false, false, false, rgb), null, ZERO);
     }
 
-    private static RasterVertex solid(Point3f p) {
+    private static RasterVertex solid(Vector3f p) {
         return new RasterVertex(p.x, p.y, p.z, 1, ZERO, ZERO, null);
     }
 

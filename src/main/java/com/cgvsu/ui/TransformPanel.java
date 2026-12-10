@@ -9,7 +9,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.VBox;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 import java.math.BigDecimal;
 import java.util.Locale;
 
@@ -141,9 +141,9 @@ public final class TransformPanel {
         ModelTransform transform = document.getTransform();
         Vector3f vector = vectorFor(group, transform);
         switch (axis) {
-            case 0 -> vector.x = value;
-            case 1 -> vector.y = value;
-            case 2 -> vector.z = value;
+            case 0 -> vector = new Vector3f(value, vector.y, vector.z);
+            case 1 -> vector = new Vector3f(vector.x, value, vector.z);
+            case 2 -> vector = new Vector3f(vector.x, vector.y, value);
             default -> throw new IllegalArgumentException("Invalid axis");
         }
         switch (group) {

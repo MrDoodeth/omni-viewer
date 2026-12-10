@@ -2,10 +2,11 @@ package com.cgvsu.scene;
 
 import com.cgvsu.editor.MeshEditState;
 import com.cgvsu.editor.MeshPicker;
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -66,11 +67,9 @@ class SceneUnsavedChangesTest {
     void exportBaselineTracksOnlyTheWrittenStateAndCopiesTheMatrix() {
         SceneDocument scene = loaded();
         scene.getTransform().setTranslation(new Vector3f(3, 0, 0));
-        var matrix = scene.getTransform().toMatrix();
+        Matrix4f matrix = scene.getTransform().toMatrix();
         long revision = scene.getModel().getRevision();
         scene.markExported(revision, matrix);
-        assertFalse(scene.hasUnsavedChanges());
-        matrix.setZero();
         assertFalse(scene.hasUnsavedChanges());
         scene.getTransform().setTranslation(new Vector3f(4, 0, 0));
         assertTrue(scene.hasUnsavedChanges());

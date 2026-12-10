@@ -5,45 +5,42 @@ import com.cgvsu.math.Vector3f;
 import com.cgvsu.render_engine.raster_tri.RasterVertex;
 import javafx.scene.paint.Color;
 
-import javax.vecmath.Point2f;
-import javax.vecmath.Point3f;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
- * Compatibility triangle payload. Position/normal lists are world-space; copies own their mutable points.
+ * Compatibility triangle payload. World-space attributes use immutable native vectors.
  */
 public class PolyData {
-    private List<Point3f> points;
-    private List<Point3f> normals;
-    private List<Point3f> pointsABC;
-    private List<Point2f> pointsTextures;
+    private final List<Vector3f> points;
+    private List<Vector3f> normals;
+    private List<Vector3f> pointsABC;
+    private List<Vector2f> pointsTextures;
     private List<Color> colors;
     private List<Double> reciprocalW = List.of(1.0, 1.0, 1.0);
     private List<Integer> order = new ArrayList<>(List.of(0, 1, 2));
     private Texture texture;
     private int mode;
 
-    public PolyData(List<Point3f> points) {
-        this.points = copy3(points);
+    public PolyData(List<Vector3f> points) {
+        this.points = copy(points);
     }
 
-    public void setNormals(List<Point3f> value) {
-        normals = copy3(value);
+    public void setNormals(List<Vector3f> value) {
+        normals = copy(value);
     }
 
-    public void setPointsABC(List<Point3f> value) {
-        pointsABC = copy3(value);
+    public void setPointsABC(List<Vector3f> value) {
+        pointsABC = copy(value);
     }
 
-    public void setPointsTextures(List<Point2f> value) {
-        pointsTextures = copy2(value);
+    public void setPointsTextures(List<Vector2f> value) {
+        pointsTextures = copy(value);
     }
 
     public void setColors(List<Color> value) {
-        colors = new ArrayList<>(value);
+        colors = copy(value);
     }
 
     public void setReciprocalW(List<Double> value) {
@@ -78,19 +75,19 @@ public class PolyData {
         Collections.swap(order, a, b);
     }
 
-    public Point3f getPoint(int i) {
+    public Vector3f getPoint(int i) {
         return points.get(order.get(i));
     }
 
-    public Point3f getNormal(int i) {
-        return normals == null ? new Point3f() : normals.get(order.get(i));
+    public Vector3f getNormal(int i) {
+        return normals == null ? Vector3f.zero() : normals.get(order.get(i));
     }
 
-    public Point3f getPointABC(int i) {
-        return pointsABC == null ? new Point3f() : pointsABC.get(order.get(i));
+    public Vector3f getPointABC(int i) {
+        return pointsABC == null ? Vector3f.zero() : pointsABC.get(order.get(i));
     }
 
-    public Point2f getPointTexture(int i) {
+    public Vector2f getPointTexture(int i) {
         return pointsTextures == null ? null : pointsTextures.get(order.get(i));
     }
 
@@ -98,19 +95,19 @@ public class PolyData {
         return colors == null ? Color.WHITE : colors.get(order.get(i));
     }
 
-    public List<Point3f> getPoints() {
+    public List<Vector3f> getPoints() {
         return ordered(points);
     }
 
-    public List<Point3f> getNormals() {
+    public List<Vector3f> getNormals() {
         return ordered(normals);
     }
 
-    public List<Point3f> getPointsABC() {
+    public List<Vector3f> getPointsABC() {
         return ordered(pointsABC);
     }
 
-    public List<Point2f> getPointsTextures() {
+    public List<Vector2f> getPointsTextures() {
         return ordered(pointsTextures);
     }
 
@@ -127,7 +124,7 @@ public class PolyData {
         result.setNormals(normals);
         result.setPointsABC(pointsABC);
         result.setPointsTextures(pointsTextures);
-        if (colors != null) result.setColors(colors);
+        result.setColors(colors);
         result.setOrder(order);
         result.setReciprocalW(reciprocalW);
         result.setTexture(texture);
@@ -135,34 +132,26 @@ public class PolyData {
         return result;
     }
 
-    public void swapPoint(Point3f point, Point2f uv, Point3f normal, Color color, int corner) {
+    public void swapPoint(Vector3f point, Vector2f uv, Vector3f normal, Color color, int corner) {
         int index = order.get(corner);
-        points.set(index, new Point3f(point));
-        if (pointsTextures != null) pointsTextures.set(index, new Point2f(uv));
-        if (normals != null) normals.set(index, new Point3f(normal));
+        points.set(index, point);
+        if (pointsTextures != null) pointsTextures.set(index, uv);
+        if (normals != null) normals.set(index, normal);
         if (colors != null) colors.set(index, color);
     }
 
-    public void swapPoint(Point3f point, Point2f uv, Point3f normal, Color color, Point3f position, int corner) {
+    public void swapPoint(Vector3f point, Vector2f uv, Vector3f normal, Color color, Vector3f position, int corner) {
         swapPoint(point, uv, normal, color, corner);
-        if (pointsABC != null) pointsABC.set(order.get(corner), new Point3f(position));
+        if (pointsABC != null) pointsABC.set(order.get(corner), position);
     }
 
     public RasterVertex vertex(int corner) {
         var point = getPoint(corner);
-        var position = getPointABC(corner);
-        var normal = getNormal(corner);
-        var uv = getPointTexture(corner);
         return new RasterVertex(point.x, point.y, point.z, reciprocalW.get(order.get(corner)),
-                new Vector3f(position.x, position.y, position.z), new Vector3f(normal.x, normal.y, normal.z),
-                uv == null ? null : new Vector2f(uv.x, uv.y));
+                getPointABC(corner), getNormal(corner), getPointTexture(corner));
     }
 
-    private static List<Point3f> copy3(List<Point3f> values) {
-        return values == null ? null : values.stream().map(Point3f::new).collect(Collectors.toCollection(ArrayList::new));
-    }
-
-    private static List<Point2f> copy2(List<Point2f> values) {
-        return values == null ? null : values.stream().map(Point2f::new).collect(Collectors.toCollection(ArrayList::new));
+    private static <T> List<T> copy(List<T> values) {
+        return values == null ? null : new ArrayList<>(values);
     }
 }

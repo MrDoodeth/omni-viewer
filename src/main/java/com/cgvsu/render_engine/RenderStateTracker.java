@@ -1,13 +1,12 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.RenderSettings;
 import com.cgvsu.scene.SceneCamera;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.TextureData;
-
-import javax.vecmath.Matrix4f;
-import javax.vecmath.Vector3f;
 
 /**
  * Remembers the last successfully drawn frame; does not own scene data or JavaFX objects.
@@ -36,7 +35,7 @@ public final class RenderStateTracker {
         Vector3f target = scene.getCamera().getTarget();
         return new State(scene, model, model == null ? -1 : model.getRevision(), width, height,
                 position.x, position.y, position.z, target.x, target.y, target.z,
-                new Matrix4f(scene.getTransform().toMatrix()), scene.getActiveCamera(),
+                scene.getTransform().toMatrix(), scene.getActiveCamera(),
                 scene.getCamera().getProjectionMatrix(), scene.getRenderSettings(), scene.getTexture());
     }
 

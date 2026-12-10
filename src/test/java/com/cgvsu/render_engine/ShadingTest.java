@@ -9,7 +9,7 @@ import com.cgvsu.scene.TextureData;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Matrix4f;
+import com.cgvsu.math.Matrix4f;
 import java.nio.file.Path;
 import java.util.Arrays;
 
@@ -37,33 +37,33 @@ class ShadingTest {
 
     @Test
     void normalMatrixHandlesNonUniformMirroredAndSingularScaleWithoutTranslation() {
-        Matrix4f matrix = new Matrix4f();
-        matrix.setIdentity();
-        matrix.m00 = 2;
-        matrix.m03 = 100;
+        Matrix4f matrix = scaledTranslated(2);
         var result = new NormalTransform(matrix).apply(new Vector3f(1, 1, 0));
         assertEquals(1 / Math.sqrt(5), result.x, 1e-6);
         assertEquals(2 / Math.sqrt(5), result.y, 1e-6);
-        matrix.m00 = -2;
+        matrix = scaledTranslated(-2);
         result = new NormalTransform(matrix).apply(new Vector3f(1, 1, 0));
         assertEquals(-1 / Math.sqrt(5), result.x, 1e-6);
         assertEquals(2 / Math.sqrt(5), result.y, 1e-6);
-        matrix.m00 = 0;
+        matrix = scaledTranslated(0);
         assertEquals(ZERO, new NormalTransform(matrix).apply(NORMAL));
     }
 
     @Test
     void normalMatrixRotatesAndAvoidsFloatDeterminantOverflowAndUnderflow() {
-        Matrix4f matrix = new Matrix4f();
-        matrix.rotY((float) (Math.PI / 2));
+        Matrix4f matrix = GraphicConveyor.rotateScaleTranslate(new Vector3f(1, 1, 1),
+                new Vector3f(0, (float) (Math.PI / 2), 0), ZERO);
         var rotated = new NormalTransform(matrix).apply(NORMAL);
         assertEquals(1, rotated.x, 1e-6);
         assertEquals(0, rotated.z, 1e-6);
         for (float scale : new float[]{1e-20f, 1e20f}) {
-            matrix.setIdentity();
-            matrix.m00 = matrix.m11 = matrix.m22 = scale;
+            matrix = GraphicConveyor.rotateScaleTranslate(new Vector3f(scale, scale, scale), ZERO, ZERO);
             assertEquals(NORMAL, new NormalTransform(matrix).apply(NORMAL));
         }
+    }
+
+    private static Matrix4f scaledTranslated(float xScale) {
+        return GraphicConveyor.rotateScaleTranslate(new Vector3f(xScale, 1, 1), ZERO, new Vector3f(100, 0, 0));
     }
 
     @Test

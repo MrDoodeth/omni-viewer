@@ -2,34 +2,32 @@ package com.cgvsu.render_engine;
 
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CameraNavigationTest {
     private static Camera camera() {
-        return new Camera(new Vector3f(0, 0, 5), new Vector3f(0, 0, 0), 1, 1, .01f, 1000);
+        return new Camera(new Vector3f(0, 0, 5), Vector3f.zero(), 1, 1, .01f, 1000);
     }
 
     @Test
     void movementIsRelativeToViewAndMovesEyeAndTargetTogether() {
         Camera camera = camera();
         CameraNavigation.move(camera, 1, 0, 0, 2);
-        assertEquals(new Vector3f(0, 0, 3), camera.getPosition());
-        assertEquals(new Vector3f(0, 0, -2), camera.getTarget());
+        assertTrue(new Vector3f(0, 0, 3).approxEquals(camera.getPosition()));
+        assertTrue(new Vector3f(0, 0, -2).approxEquals(camera.getTarget()));
         CameraNavigation.move(camera, 0, 1, 0, 1);
-        assertEquals(new Vector3f(-1, 0, 3), camera.getPosition());
+        assertTrue(new Vector3f(-1, 0, 3).approxEquals(camera.getPosition()));
         CameraNavigation.move(camera, 0, 0, 1, 1);
-        assertEquals(new Vector3f(-1, 1, 3), camera.getPosition());
-        GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
+        assertTrue(new Vector3f(-1, 1, 3).approxEquals(camera.getPosition()));
     }
 
     @Test
     void diagonalMovementIsNotFasterAndZeroInputDoesNothing() {
         Camera camera = camera();
         CameraNavigation.move(camera, 1, 1, 0, 2);
-        Vector3f delta = camera.getPosition();
-        delta.sub(new Vector3f(0, 0, 5));
+        Vector3f delta = camera.getPosition().subtract(new Vector3f(0, 0, 5));
         assertEquals(2, delta.length(), 1e-5);
         Vector3f position = camera.getPosition();
         CameraNavigation.move(camera, 0, 0, 0, 2);
@@ -44,13 +42,10 @@ class CameraNavigationTest {
         assertEquals(-5, camera.getTarget().x, 1e-5);
         assertEquals(5, camera.getTarget().z, 1e-5);
         CameraNavigation.rotate(camera, 0, 1000);
-        GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
-        Vector3f direction = camera.getTarget();
-        direction.sub(camera.getPosition());
+        Vector3f direction = camera.getForwardDirection();
         assertEquals(5, direction.length(), 1e-5);
         assertTrue(direction.y > 0);
         CameraNavigation.rotate(camera, 0, -2000);
-        GraphicConveyor.lookAt(camera.getPosition(), camera.getTarget());
         assertTrue(camera.getTarget().y < camera.getPosition().y);
     }
 
@@ -65,20 +60,16 @@ class CameraNavigationTest {
 
     @Test
     void cameraRejectsInvalidPoseAndDoesNotExposeMutableVectors() {
-        Vector3f position = new Vector3f(0, 0, 5), target = new Vector3f();
+        Vector3f position = new Vector3f(0, 0, 5), target = Vector3f.zero();
         Camera camera = new Camera(position, target, 1, 1, .1f, 100);
-        position.z = 0;
-        target.y = 99;
-        camera.getPosition().z = 0;
-        camera.getTarget().x = 99;
         assertEquals(new Vector3f(0, 0, 5), camera.getPosition());
-        assertEquals(new Vector3f(), camera.getTarget());
-        assertThrows(IllegalArgumentException.class, () -> camera.setPosition(new Vector3f()));
+        assertEquals(Vector3f.zero(), camera.getTarget());
+        assertThrows(IllegalArgumentException.class, () -> camera.setPosition(Vector3f.zero()));
         assertThrows(IllegalArgumentException.class, () -> camera.setTarget(new Vector3f(0, 0, 5)));
-        assertThrows(IllegalArgumentException.class, () -> camera.setPose(new Vector3f(), new Vector3f(0, 1, 0)));
+        assertThrows(IllegalArgumentException.class, () -> camera.setPose(Vector3f.zero(), new Vector3f(0, 1, 0)));
         assertThrows(IllegalArgumentException.class, () -> camera.setPosition(new Vector3f(Float.NaN, 0, 0)));
         assertThrows(IllegalArgumentException.class, () -> camera.setAspectRatio(0));
         assertEquals(new Vector3f(0, 0, 5), camera.getPosition());
-        assertEquals(new Vector3f(), camera.getTarget());
+        assertEquals(Vector3f.zero(), camera.getTarget());
     }
 }

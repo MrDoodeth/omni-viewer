@@ -1,6 +1,7 @@
 package com.cgvsu.io;
 
 import com.cgvsu.error.ErrorReport;
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import com.cgvsu.objwriter.ObjWriter;
@@ -11,7 +12,6 @@ import com.cgvsu.scene.SceneWorkspace;
 import com.cgvsu.scene.TextureData;
 import javafx.concurrent.Task;
 
-import javax.vecmath.Matrix4f;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -63,8 +63,7 @@ public final class SceneFileOperations {
         if (scene.getModel() == null) throw new IllegalStateException("An empty scene cannot be exported.");
         Model model = scene.getModel();
         long revision = model.getRevision();
-        Matrix4f transform = new Matrix4f();
-        transform.setIdentity();
+        Matrix4f transform = Matrix4f.identity();
         Model snapshot;
         if (mode == ExportMode.APPLY_TRANSFORMS) {
             transform = scene.getTransform().toMatrix();

@@ -4,7 +4,7 @@ import com.cgvsu.model.Model;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
-import javax.vecmath.Vector3f;
+import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,7 +32,7 @@ class SceneWorkspaceTest {
         SceneDocument first = workspace.getActiveDocument();
         first.installModel(triangle(), Path.of("first.obj"), 1);
         first.getCamera().movePosition(new Vector3f(1, 2, 3));
-        Vector3f position = new Vector3f(first.getCamera().getPosition());
+        Vector3f position = first.getCamera().getPosition();
         first.getTransform().setTranslation(new Vector3f(4, 5, 6));
 
         SceneDocument second = workspace.createScene();
@@ -40,7 +40,7 @@ class SceneWorkspaceTest {
         assertNotSame(first.getTransform(), second.getTransform());
         assertNull(second.getModel());
         assertNull(second.getModelPath());
-        assertEquals(new Vector3f(), second.getTransform().getTranslation());
+        assertEquals(Vector3f.zero(), second.getTransform().getTranslation());
         second.installModel(triangle(), Path.of("second.obj"), 2);
         second.getModel().setVertex(0, new com.cgvsu.math.Vector3f(42, 0, 0));
         second.getCamera().movePosition(new Vector3f(-3, 0, 0));
@@ -62,7 +62,7 @@ class SceneWorkspaceTest {
         first.getTransform().setTranslation(new Vector3f(1, 2, 3));
         second.getTransform().setTranslation(new Vector3f(4, 5, 6));
         first.installModel(triangle(), Path.of("loaded.obj"), 1);
-        assertEquals(new Vector3f(), first.getTransform().getTranslation());
+        assertEquals(Vector3f.zero(), first.getTransform().getTranslation());
         assertEquals(new Vector3f(4, 5, 6), second.getTransform().getTranslation());
         assertSame(second, workspace.getActiveDocument());
     }
@@ -72,7 +72,7 @@ class SceneWorkspaceTest {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
         Model original = triangle();
         scene.installModel(original, Path.of("original.obj"), 1);
-        Vector3f position = new Vector3f(scene.getCamera().getPosition());
+        Vector3f position = scene.getCamera().getPosition();
         scene.getTransform().setTranslation(new Vector3f(1, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(new Model(), Path.of("bad.obj"), 1));
         assertSame(original, scene.getModel());

@@ -9,6 +9,15 @@ public class Vector2f extends Vector {
         this.y = y;
     }
 
+    public Vector2f(Vector v) {
+        if (v.size != 2) throw new VectorMathException("Ошибка при конвертации 2-вектора");
+        this(v.at(0), v.at(1));
+    }
+
+    public static Vector2f zero() {
+        return new Vector2f(Vector.zero(2));
+    }
+
     @Override
     public Vector2f add(Vector other) {
         Vector v = super.add(other);
