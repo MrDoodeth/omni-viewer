@@ -7,23 +7,23 @@ import static com.cgvsu.math.Const.EPS;
 
 public class Matrix {
     public final int rows, cols;
-    private final float[][] values;
+    private final double[][] values;
 
-    public Matrix(float[][] values) {
+    public Matrix(double[][] values) {
         this.rows = values.length;
         this.cols = values[0].length;
-        this.values = new float[rows][cols];
+        this.values = new double[rows][cols];
         for (int y = 0; y < rows; y++) {
             System.arraycopy(values[y], 0, this.values[y], 0, cols);
         }
     }
 
-    public float at(int y, int x) {
+    public double at(int y, int x) {
         return values[y][x];
     }
 
     public static Matrix zero(int size) {
-        float[][] values = new float[size][size];
+        double[][] values = new double[size][size];
         for (int y = 0; y < size; y++) {
             Arrays.fill(values[y], 0);
         }
@@ -31,7 +31,7 @@ public class Matrix {
     }
 
     public static Matrix identity(int size) {
-        float[][] values = new float[size][size];
+        double[][] values = new double[size][size];
         for (int y = 0; y < size; y++) {
             Arrays.fill(values[y], 0);
         }
@@ -42,7 +42,7 @@ public class Matrix {
     }
 
     public Matrix transpose() {
-        float[][] values = new float[this.cols][this.rows];
+        double[][] values = new double[this.cols][this.rows];
         for (int y = 0; y < this.rows; y++) {
             for (int x = 0; x < this.cols; x++) {
                 values[x][y] = this.values[y][x];
@@ -56,7 +56,7 @@ public class Matrix {
     }
 
     private Vector getColumnAsVector(int x) {
-        float[] values = new float[this.rows];
+        double[] values = new double[this.rows];
         for (int y = 0; y < this.rows; y++) {
             values[y] = this.values[y][x];
         }
@@ -69,7 +69,7 @@ public class Matrix {
                     "Количество столбцов в первой матрице должно совпадать с количеством строк во второй"
             );
         }
-        float[][] values = new float[this.rows][other.cols];
+        double[][] values = new double[this.rows][other.cols];
         for (int y = 0; y < values.length; y++) {
             for (int x = 0; x < values[0].length; x++) {
                 values[y][x] = this.getRowAsVector(y).dot(other.getColumnAsVector(x));
@@ -84,7 +84,7 @@ public class Matrix {
                     "Вектор имеет размерность, отличную от количества столбцов матрицы"
             );
         }
-        float[] values = new float[this.rows];
+        double[] values = new double[this.rows];
         for (int y = 0; y < this.rows; y++) {
             values[y] = this.getRowAsVector(y).dot(other);
         }

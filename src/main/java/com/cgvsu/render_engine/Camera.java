@@ -70,7 +70,7 @@ public class Camera {
         GraphicConveyor.requireFinite(position, "Position");
         GraphicConveyor.requireFinite(target, "Target");
         Vector3f direction = target.subtract(position);
-        if (!Float.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
+        if (!Double.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
             throw new IllegalArgumentException("Camera direction must have finite nonzero length.");
         }
         if (new Vector3f(0, 1, 0).cross(direction.normalize()).lengthSquared() < 1e-12f)

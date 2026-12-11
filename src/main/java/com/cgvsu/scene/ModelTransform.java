@@ -67,18 +67,10 @@ public final class ModelTransform {
             linear = new Matrix3f(linear.inverted().transpose());
             for (Vector3f normal : model.getNormals()) {
                 Vector3f transformed = linear.multiply(normal);
-                double length = Math.sqrt(
-                          (double) transformed.x * transformed.x
-                        + (double) transformed.y * transformed.y
-                        + (double) transformed.z * transformed.z
-                );
+                double length = transformed.length();
                 if (!Double.isFinite(length))
                     throw new IllegalArgumentException("Transformed normal is not finite.");
-                normals.add(length == 0 ? Vector3f.zero() : new Vector3f(
-                        (float) (transformed.x / length),
-                        (float) (transformed.y / length),
-                        (float) (transformed.z / length)
-                ));
+                normals.add(length == 0 ? Vector3f.zero() : transformed.divide(length));
             }
         } catch (ArithmeticException collapsed) {
             normals = List.of();
@@ -106,7 +98,7 @@ public final class ModelTransform {
     }
 
     private static Vector3f requireFinite(Vector3f value) {
-        if (value == null || !Float.isFinite(value.x) || !Float.isFinite(value.y) || !Float.isFinite(value.z)) {
+        if (value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
             throw new IllegalArgumentException("Transform coordinates must be finite.");
         }
         return value;

@@ -117,10 +117,10 @@ public class RenderEngine {
     static Vector2f projectVertex(Matrix4f matrix, Vector3f vertex, int width, int height) {
         Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
         clip = new Vector4f(matrix.multiply(clip));
-        if (!Float.isFinite(clip.w) || clip.w <= 0) return null;
+        if (!Double.isFinite(clip.w) || clip.w <= 0) return null;
         Vector3f ndc = new Vector3f(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
-        if (!Float.isFinite(ndc.x) || !Float.isFinite(ndc.y) || !Float.isFinite(ndc.z)) return null;
+        if (!Double.isFinite(ndc.x) || !Double.isFinite(ndc.y) || !Double.isFinite(ndc.z)) return null;
         Vector2f point = vertexToPoint(ndc, width, height);
-        return Float.isFinite(point.x) && Float.isFinite(point.y) ? point : null;
+        return Double.isFinite(point.x) && Double.isFinite(point.y) ? point : null;
     }
 }

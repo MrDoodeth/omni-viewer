@@ -81,8 +81,8 @@ public final class MeshPicker {
                 var vertex = vertices.get(i);
                 Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
                 clip = new Vector4f(mvp.multiply(clip));
-                if (!(clip.w > 0) || !Float.isFinite(clip.w)) continue;
-                double x = clip.x / (double) clip.w, y = clip.y / (double) clip.w, z = clip.z / (double) clip.w;
+                if (!(clip.w > 0) || !Double.isFinite(clip.w)) continue;
+                double x = clip.x / clip.w, y = clip.y / clip.w, z = clip.z / clip.w;
                 if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z))
                     projected[i] = new Screen((x + 1) * (width - 1) / 2, (1 - y) * (height - 1) / 2, z);
             }

@@ -142,7 +142,7 @@ class SceneWorkspaceTest {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(triangle(), Path.of("bad.obj"), 0));
         Model large = triangle();
-        large.setVertex(0, new com.cgvsu.math.Vector3f(Float.MAX_VALUE, 0, 0));
+        large.setVertex(0, new com.cgvsu.math.Vector3f(Double.MAX_VALUE, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> scene.installModel(large, Path.of("large.obj"), 1));
         assertNull(scene.getModel());
     }

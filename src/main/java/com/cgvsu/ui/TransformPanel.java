@@ -166,10 +166,10 @@ public final class TransformPanel {
 
     private void showValue(int group, int axis) {
         Vector3f vector = vectorFor(group, document.getTransform());
-        float value = axis == 0 ? vector.x : axis == 1 ? vector.y : vector.z;
+        double value = axis == 0 ? vector.x : axis == 1 ? vector.y : vector.z;
         double displayed = group == 1 ? Math.toDegrees(value) : value;
         // Remove float-to-radian conversion noise without imposing a fixed display precision.
-        String text = group == 1 ? String.format(Locale.ROOT, "%.7g", displayed) : Float.toString(value);
+        String text = group == 1 ? String.format(Locale.ROOT, "%.7g", displayed) : Double.toString(value);
         fields[group][axis].setText(text);
         fields[group][axis].pseudoClassStateChanged(INVALID, false);
     }

@@ -12,11 +12,11 @@ public record ClipVertex(double x, double y, double z, double w,
     public boolean finite() {
         return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) && Double.isFinite(w)
                 && finite(position) && finite(normal)
-                && (uv == null || Float.isFinite(uv.x) && Float.isFinite(uv.y));
+                && (uv == null || Double.isFinite(uv.x) && Double.isFinite(uv.y));
     }
 
     private static boolean finite(Vector3f v) {
-        return v != null && Float.isFinite(v.x) && Float.isFinite(v.y) && Float.isFinite(v.z);
+        return v != null && Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
     }
 
     public ClipVertex withUv(Vector2f value) {

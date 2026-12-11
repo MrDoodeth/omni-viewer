@@ -1,9 +1,9 @@
 package com.cgvsu.math;
 
 public class Vector4f extends Vector {
-    public final float x, y, z, w;
+    public final double x, y, z, w;
 
-    public Vector4f(float x, float y, float z, float w) {
+    public Vector4f(double x, double y, double z, double w) {
         super(x, y, z, w);
         this.x = x;
         this.y = y;
@@ -33,13 +33,13 @@ public class Vector4f extends Vector {
     }
 
     @Override
-    public Vector4f multiply(float other) {
+    public Vector4f multiply(double other) {
         Vector v = super.multiply(other);
         return new Vector4f(v.at(0), v.at(1), v.at(2), v.at(3));
     }
 
     @Override
-    public Vector4f divide(float other) {
+    public Vector4f divide(double other) {
         Vector v = super.divide(other);
         return new Vector4f(v.at(0), v.at(1), v.at(2), v.at(3));
     }

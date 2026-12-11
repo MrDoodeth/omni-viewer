@@ -113,7 +113,7 @@ class Matrix4fTest {
     }
 
     @Test void multipliesBaseMatrix4x4() {
-        Matrix base = new Matrix(new float[][]{
+        Matrix base = new Matrix(new double[][]{
                 {2, 0, 0, 0},
                 {0, 2, 0, 0},
                 {0, 0, 2, 0},
@@ -128,7 +128,7 @@ class Matrix4fTest {
 
     @Test void rejectsNon4x4Matrix() {
         Matrix4f m = Matrix4f.identity();
-        Matrix small = new Matrix(new float[][]{{1, 2}, {3, 4}});
+        Matrix small = new Matrix(new double[][]{{1, 2}, {3, 4}});
         assertThrows(MatrixMathException.class, () -> m.multiply(small));
     }
 }

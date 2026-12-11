@@ -2,11 +2,11 @@ package com.cgvsu.math;
 
 public class Matrix3f extends Matrix {
     public Matrix3f(
-            float m11, float m12, float m13,
-            float m21, float m22, float m23,
-            float m31, float m32, float m33
+            double m11, double m12, double m13,
+            double m21, double m22, double m23,
+            double m31, double m32, double m33
     ) {
-        super(new float[][] {
+        super(new double[][] {
                 {m11, m12, m13},
                 {m21, m22, m23},
                 {m31, m32, m33}
@@ -28,7 +28,7 @@ public class Matrix3f extends Matrix {
         return new Matrix3f(Matrix.zero(3));
     }
 
-    public float det() {
+    public double det() {
         return (
                   this.at(0, 0) * this.at(1, 1) * this.at(2, 2)
                 + this.at(0, 1) * this.at(1, 2) * this.at(2, 0)
@@ -40,7 +40,7 @@ public class Matrix3f extends Matrix {
     }
 
     public Matrix3f inverted() {
-        float det = this.det();
+        double det = this.det();
         if (det == 0) {
             throw new ArithmeticException("Обратной матрицы не существует");
         }

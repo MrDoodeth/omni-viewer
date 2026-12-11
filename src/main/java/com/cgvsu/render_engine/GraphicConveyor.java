@@ -132,7 +132,7 @@ public class GraphicConveyor {
     }
 
     public static void requireFinite(Vector3f vector, String name) {
-        if (vector == null || !Float.isFinite(vector.x) || !Float.isFinite(vector.y) || !Float.isFinite(vector.z)) {
+        if (vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {
             throw new IllegalArgumentException(name + " must have finite coordinates.");
         }
     }

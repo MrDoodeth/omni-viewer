@@ -107,7 +107,7 @@ class RenderPreparationTest {
                 assertFalse(prepared.getTriangles().isEmpty());
                 assertEquals(source.getVertexCount(), prepared.getNormals().size());
                 for (var normal : prepared.getNormals()) {
-                    assertTrue(Float.isFinite(normal.length()));
+                    assertTrue(Double.isFinite(normal.length()));
                     assertTrue(normal.length() == 0 || Math.abs(normal.length() - 1) < 1e-5);
                 }
                 assertEquals(original, ObjWriter.write(source));

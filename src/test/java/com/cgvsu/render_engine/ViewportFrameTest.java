@@ -50,8 +50,8 @@ class ViewportFrameTest {
     void zeroSizedViewportKeepsLastValidCameraAspectRatio() {
         SceneDocument scene = new SceneWorkspace().getActiveDocument();
         var projection = scene.getCamera().getProjectionMatrix();
-        float verticalScale = projection.at(1, 1);
-        float horizontalScale = projection.at(0, 0);
+        double verticalScale = projection.at(1, 1);
+        double horizontalScale = projection.at(0, 0);
         assertDoesNotThrow(() -> ViewportFrame.capture(scene, null, 0, 0));
         var after = scene.getCamera().getProjectionMatrix();
         assertEquals(verticalScale, after.at(1, 1));

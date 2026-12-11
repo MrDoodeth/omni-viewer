@@ -80,11 +80,11 @@ public class Raster {
     private static boolean finite(RasterVertex p) {
         return p != null && Double.isFinite(p.x()) && Double.isFinite(p.y()) && Double.isFinite(p.z())
                 && Double.isFinite(p.reciprocalW()) && p.reciprocalW() > 0 && finite(p.position()) && finite(p.normal())
-                && (p.uv() == null || Float.isFinite(p.uv().x) && Float.isFinite(p.uv().y));
+                && (p.uv() == null || Double.isFinite(p.uv().x) && Double.isFinite(p.uv().y));
     }
 
     private static boolean finite(Vector3f p) {
-        return p != null && Float.isFinite(p.x) && Float.isFinite(p.y) && Float.isFinite(p.z);
+        return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z);
     }
     /**
      * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.

@@ -209,7 +209,7 @@ public final class SceneDocument {
         double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
         double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
         for (var vertex : model.getVertices()) {
-            if (vertex == null || !Float.isFinite(vertex.x) || !Float.isFinite(vertex.y) || !Float.isFinite(vertex.z)) {
+            if (vertex == null || !Double.isFinite(vertex.x) || !Double.isFinite(vertex.y) || !Double.isFinite(vertex.z)) {
                 throw new IllegalArgumentException("Model coordinates must be finite.");
             }
             minX = Math.min(minX, vertex.x);
@@ -221,11 +221,11 @@ public final class SceneDocument {
         }
         double x = (minX + maxX) / 2, y = (minY + maxY) / 2, z = (minZ + maxZ) / 2;
         double size = Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ));
-        double distance = Math.max(.1, size * 1.8 / Math.min(1, Math.max(aspectRatio, .1)));
-        Vector3f target = new Vector3f((float) x, (float) y, (float) z);
-        Vector3f position = new Vector3f((float) x, (float) y, (float) (z + distance));
+        double distance = Math.max(.1, size * 1.8 / Math.clamp(aspectRatio, .1, 1));
+        Vector3f target = new Vector3f(x, y, z);
+        Vector3f position = new Vector3f(x, y, z + distance);
         Vector3f direction = target.subtract(position);
-        if (!Float.isFinite(position.z) || !Float.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
+        if (!Double.isFinite(position.z) || !Double.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
             throw new IllegalArgumentException("Model coordinates are too large for the current camera precision.");
         }
         return new CameraFraming(target, position);

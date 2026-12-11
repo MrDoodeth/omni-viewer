@@ -24,7 +24,7 @@ public final class CameraNavigation {
         Vector3f rightMovement = rightAxis.multiply(right);
         Vector3f upMovement = upAxis.multiply(up);
         Vector3f movement = forwardMovement.add(rightMovement).add(upMovement);
-        float length = movement.length();
+        double length = movement.length();
         if (length == 0 || distance == 0) return;
         movement = movement.multiply(distance / length);
         camera.translate(movement);

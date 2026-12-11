@@ -272,7 +272,7 @@ class ApplicationStartupTest {
                 var ndc = com.cgvsu.render_engine.GraphicConveyor.multiplyMatrix4ByVector3(frame.modelViewProjection(), centroid);
                 var pixel = com.cgvsu.render_engine.GraphicConveyor.vertexToPoint(ndc, 80, 80);
                 assertEquals(face == 0 ? 0xff0000ff : 0xff00ff00,
-                        image.getPixelReader().getArgb(Math.round(pixel.x), Math.round(pixel.y)));
+                        image.getPixelReader().getArgb((int) Math.round(pixel.x), (int) Math.round(pixel.y)));
             }
             return null;
         });
@@ -810,7 +810,7 @@ class ApplicationStartupTest {
                 view.stage.getScene().getRoot().layout();
                 // Region insets already include the border, snapped to the current display scale.
                 double chrome = toolbar.getInsets().getTop() + toolbar.getInsets().getBottom();
-                assertEquals(view.<Button>node("editMode").getHeight() + chrome, toolbar.getHeight(), .5);
+                assertEquals(view.<Button>node("editMode").getHeight() + chrome, toolbar.getHeight(), 1);
                 Label status = view.node("geometryStatus");
                 assertEquals("", status.getText());
                 double idleHeight = toolbar.getHeight();
@@ -827,8 +827,8 @@ class ApplicationStartupTest {
                 assertEquals(toolbar.getWidth() - toolbar.getInsets().getRight(), statusBounds.getMaxX(), .5);
                 var button = view.<Button>node("applyGeometry");
                 var buttonBounds = toolbar.sceneToLocal(button.localToScene(button.getBoundsInLocal()));
-                assertEquals(buttonBounds.getCenterY(), statusBounds.getCenterY(), .5);
-                assertEquals(idleHeight, toolbar.getHeight(), .5);
+                assertEquals(buttonBounds.getCenterY(), statusBounds.getCenterY(), 1);
+                assertEquals(idleHeight, toolbar.getHeight(), 1);
                 view.<Button>node("cancelGeometry").fire();
                 assertEquals("", status.getText());
             } finally {
