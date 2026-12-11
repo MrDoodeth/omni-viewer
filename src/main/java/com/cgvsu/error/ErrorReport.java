@@ -27,37 +27,35 @@ public record ErrorReport(String title, String heading, String message, String d
         rethrowFatal(failure);
         Throwable cause = unwrap(failure);
         String context = "Scene: " + scene + "\nFile: " + path.toAbsolutePath().normalize();
-        String heading;
-        String explanation;
-        if (cause instanceof ObjReaderException obj) {
-            heading = "Invalid OBJ file";
-            explanation = (obj.getLineNumber() > 0 ? "Line " + obj.getLineNumber() + ": " : "")
-                    + shortText(obj.getReason()) + "\n\nCheck the OBJ file and try again.";
-        } else if (cause instanceof FileAlreadyExistsException) {
-            heading = "Choose a new file name";
-            explanation = "Export creates a new OBJ file. Existing files are never overwritten.\nChoose a different name or folder.";
-        } else if (cause instanceof NoSuchFileException) {
-            heading = "File or folder not found";
-            explanation = "The file may have been moved, or the selected folder no longer exists.\nChoose an existing path and try again.";
-        } else if (cause instanceof AccessDeniedException || cause instanceof SecurityException) {
-            heading = "Access denied";
-            explanation = "Omni Viewer does not have permission to access this path.\nCheck permissions or choose another file or folder.";
-        } else if (cause instanceof CharacterCodingException) {
-            heading = "Unsupported text encoding";
-            explanation = "The OBJ file could not be decoded as UTF-8.\nSave it as UTF-8 and try again.";
-        } else if (cause instanceof ObjWriterException) {
-            heading = "OBJ export could not be completed";
-            explanation = shortText(cause.getMessage()) + "\n\nReview the export restrictions or choose another destination.";
-        } else if (cause instanceof IOException) {
-            heading = "File operation failed";
-            explanation = shortText(cause.getMessage()) + "\n\nCheck the path, available disk space and file permissions, then try again.";
-        } else {
-            heading = "Unexpected error during the file operation";
-            explanation = "The operation could not be completed. Review the scene before trying again.\n"
-                    + "If this happens again, restart Omni Viewer and share the technical details.";
-        }
-        return create(title, heading, context + "\n\n" + explanation, failure);
+        var description = switch (cause) {
+            case ObjReaderException obj -> new Description("Invalid OBJ file",
+                    (obj.getLineNumber() > 0 ? "Line " + obj.getLineNumber() + ": " : "")
+                            + shortText(obj.getReason()) + "\n\nCheck the OBJ file and try again.");
+            case FileAlreadyExistsException ignored -> new Description("Choose a new file name",
+                    "Export creates a new OBJ file. Existing files are never overwritten.\nChoose a different name or folder.");
+            case NoSuchFileException ignored -> new Description("File or folder not found",
+                    "The file may have been moved, or the selected folder no longer exists.\nChoose an existing path and try again.");
+            case AccessDeniedException ignored -> accessDenied();
+            case SecurityException ignored -> accessDenied();
+            case CharacterCodingException ignored -> new Description("Unsupported text encoding",
+                    "The OBJ file could not be decoded as UTF-8.\nSave it as UTF-8 and try again.");
+            case ObjWriterException error -> new Description("OBJ export could not be completed",
+                    shortText(error.getMessage()) + "\n\nReview the export restrictions or choose another destination.");
+            case IOException error -> new Description("File operation failed",
+                    shortText(error.getMessage()) + "\n\nCheck the path, available disk space and file permissions, then try again.");
+            default -> new Description("Unexpected error during the file operation",
+                    "The operation could not be completed. Review the scene before trying again.\n"
+                            + "If this happens again, restart Omni Viewer and share the technical details.");
+        };
+        return create(title, description.heading(), context + "\n\n" + description.explanation(), failure);
     }
+
+    private static Description accessDenied() {
+        return new Description("Access denied",
+                "Omni Viewer does not have permission to access this path.\nCheck permissions or choose another file or folder.");
+    }
+
+    private record Description(String heading, String explanation) {}
 
     public static ErrorReport unexpected(String context, Throwable failure) {
         rethrowFatal(failure);
