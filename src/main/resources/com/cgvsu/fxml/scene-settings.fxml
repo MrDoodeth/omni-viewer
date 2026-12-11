@@ -13,7 +13,6 @@
                 <Label text="Base color"/>
                 <ColorPicker fx:id="baseColor" id="baseColor" accessibleText="Base color" maxWidth="Infinity"
                              onAction="#onRenderSettingsChanged"/>
-                <Label fx:id="renderHint" id="renderHint" wrapText="true" styleClass="caption"/>
             </VBox>
         </content>
     </TitledPane>
@@ -25,7 +24,6 @@
                     <Button fx:id="loadTexture" id="loadTexture" text="Load…" onAction="#onLoadTexture"/>
                     <Button fx:id="removeTexture" id="removeTexture" text="Remove" onAction="#onRemoveTexture"/>
                 </HBox>
-                <Label fx:id="textureHint" id="textureHint" wrapText="true" styleClass="caption"/>
             </VBox>
         </content>
     </TitledPane>

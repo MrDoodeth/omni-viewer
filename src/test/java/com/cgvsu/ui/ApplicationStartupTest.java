@@ -158,7 +158,7 @@ class ApplicationStartupTest {
                 assertFalse(view.<CheckBox>node("renderWireframe").isDisabled());
                 assertFalse(view.<ColorPicker>node("baseColor").isDisabled());
                 assertFalse(view.<CheckBox>node("renderLighting").isDisabled());
-                assertTrue(view.<Label>node("renderHint").getText().contains("overlays"));
+                assertEquals("Show polygon edges", view.<CheckBox>node("renderWireframe").getTooltip().getText());
                 TextField scale = view.node("scaleX");
                 scale.setText("2");
                 scale.fireEvent(new ActionEvent());
@@ -458,7 +458,7 @@ class ApplicationStartupTest {
                 assertFalse(original.hasUnsavedChanges());
                 view.tabs.getSelectionModel().selectFirst();
                 assertTrue(view.<Label>node("textureName").getText().contains("texture.png"));
-                assertTrue(view.<Label>node("textureHint").getText().contains("requires UV"));
+                assertEquals("Requires an image and UVs on every face", view.<CheckBox>node("renderTexture").getTooltip().getText());
                 assertTrue(view.<CheckBox>node("renderTexture").isDisabled());
                 view.<Button>node("removeTexture").fire();
                 assertNull(original.getTexture());
@@ -747,7 +747,7 @@ class ApplicationStartupTest {
             assertSame(vertices.getToggleGroup(), edges.getToggleGroup());
             assertSame(vertices.getToggleGroup(), faces.getToggleGroup());
             assertEquals(3, vertices.getToggleGroup().getToggles().size());
-            assertTrue(vertices.getTooltip().getText().contains("X removes"));
+            assertEquals("X: delete vertices and connected faces", vertices.getTooltip().getText());
             assertNotNull(((Button) toolbar.lookup("#editMode")).getOnAction());
             assertNotNull(((Button) toolbar.lookup("#applyGeometry")).getOnAction());
             assertTrue(toolbar.lookup("#editMode").isDisabled());

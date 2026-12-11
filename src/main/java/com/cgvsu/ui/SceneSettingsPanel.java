@@ -21,11 +21,7 @@ public final class SceneSettingsPanel {
     @FXML
     private ColorPicker baseColor;
     @FXML
-    private Label renderHint;
-    @FXML
     private Label textureName;
-    @FXML
-    private Label textureHint;
     @FXML
     private Button loadTexture;
     @FXML
@@ -64,16 +60,13 @@ public final class SceneSettingsPanel {
             lighting.setDisable(!available);
             baseColor.setDisable(!available);
             texture.setDisable(!available || scene.getTexture() == null || !hasUv);
-            renderHint.setText("Wireframe overlays the filled model.");
-            wireframe.setTooltip(new Tooltip("Overlay polygon boundaries"));
-            texture.setTooltip(new Tooltip("Requires a loaded image and UV coordinates on every face"));
-            lighting.setTooltip(new Tooltip("Use camera-relative lighting"));
-            baseColor.setTooltip(new Tooltip("Color of the untextured filled model"));
+            wireframe.setTooltip(new Tooltip("Show polygon edges"));
+            texture.setTooltip(new Tooltip("Requires an image and UVs on every face"));
+            lighting.setTooltip(new Tooltip("Light follows the camera"));
+            baseColor.setTooltip(new Tooltip("Color without texture"));
             var image = scene.getTexture();
-            textureName.setText(image == null ? "No texture" : image.path().getFileName() + " (" + image.width() + " × " + image.height() + ")");
+            textureName.setText(image == null ? "No texture" : image.path().getFileName().toString());
             textureName.setTooltip(image == null ? null : new Tooltip(image.path().toString()));
-            textureHint.setText(hasUv ? "PNG / JPEG · up to 16 megapixels"
-                    : "Texture rendering requires UV coordinates on every face.");
             loadTexture.setDisable(!available);
             removeTexture.setDisable(!available || image == null);
             cameras.getItems().setAll(scene.getCameras());

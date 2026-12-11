@@ -73,8 +73,8 @@ public class GuiController {
     private boolean confirmDiscard(List<SceneDocument> documents, String action) {
         String names = String.join("\n", documents.stream().map(SceneDocument::getDisplayName).toList());
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
-                "These scenes have unsaved changes or open geometry edits:\n\n" + names
-                        + "\n\nExport the model first to keep your changes.\nDiscard changes and " + action + "?",
+                "Unsaved changes or open edits:\n\n" + names
+                        + "\n\nDiscard changes and " + action + "?",
                 ButtonType.OK, ButtonType.CANCEL);
         confirmation.initOwner(canvas.getScene().getWindow());
         confirmation.setTitle("Unsaved changes");
@@ -142,7 +142,7 @@ public class GuiController {
         sceneSettingsController.showScene(active);
         geometryEditorController.refresh(state);
         emptySceneHint.setVisible(active.getModel() == null);
-        emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");
+        emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Load an OBJ model");
         sceneViewport.render(); // Switching tabs clears the old frame immediately.
     }
 
@@ -169,7 +169,7 @@ public class GuiController {
     private void onOpenModelMenuItemClick() {
         SceneDocument document = workspace.getActiveDocument();
         if (document.isBusy() || document.isEditing()) return;
-        FileChooser chooser = modelFileChooser("Load Model into " + document.getName());
+        FileChooser chooser = modelFileChooser("Load Model — " + document.getName());
         setInitialDirectory(chooser, document.getModelPath());
         File file = chooser.showOpenDialog(canvas.getScene().getWindow());
         if (file != null) loadModel(document, file.toPath());
@@ -187,8 +187,7 @@ public class GuiController {
         var choice = ExportOptionsDialog.show(canvas.getScene().getWindow());
         if (choice.isEmpty()) return;
         ExportMode mode = choice.get();
-        FileChooser chooser = modelFileChooser("Export " + document.getName() + " to a new OBJ ("
-                + (mode == ExportMode.APPLY_TRANSFORMS ? "transforms applied" : "local coordinates") + ")");
+        FileChooser chooser = modelFileChooser("Export OBJ — " + document.getName());
         Path modelPath = document.getModelPath();
         String sourceName = modelPath == null ? "model.obj" : modelPath.getFileName().toString();
         chooser.setInitialFileName(sourceName.replaceFirst("(?i)\\.obj$", "") + "-export.obj");
@@ -213,7 +212,7 @@ public class GuiController {
         SceneDocument document = workspace.getActiveDocument();
         if (document.isBusy() || document.isEditing() || document.getModel() == null) return;
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Load Texture into " + document.getName());
+        chooser.setTitle("Load Texture — " + document.getName());
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Texture (*.png, *.jpg, *.jpeg)",
                 "*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG"));
         setInitialDirectory(chooser, document.getTexture() == null ? document.getModelPath() : document.getTexture().path());

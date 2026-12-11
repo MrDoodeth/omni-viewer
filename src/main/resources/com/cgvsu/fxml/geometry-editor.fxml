@@ -13,19 +13,19 @@
         <ToggleButton fx:id="vertices" id="selectVertices" text="Vertices" toggleGroup="$selectionModes"
                       disable="true" onAction="#onSelectVertices">
             <tooltip>
-                <Tooltip text="X removes selected vertices and all incident faces"/>
+                <Tooltip text="X: delete vertices and connected faces"/>
             </tooltip>
         </ToggleButton>
         <ToggleButton fx:id="edges" id="selectEdges" text="Edges" toggleGroup="$selectionModes"
                       disable="true" onAction="#onSelectEdges">
             <tooltip>
-                <Tooltip text="X removes incident faces; edge endpoints remain (not dissolve)"/>
+                <Tooltip text="X: delete connected faces; keep vertices"/>
             </tooltip>
         </ToggleButton>
         <ToggleButton fx:id="faces" id="selectFaces" text="Faces" toggleGroup="$selectionModes"
                       disable="true" onAction="#onSelectFaces">
             <tooltip>
-                <Tooltip text="X removes selected faces and vertices left unused by their removal"/>
+                <Tooltip text="X: delete faces and newly unused vertices"/>
             </tooltip>
         </ToggleButton>
         <Button fx:id="apply" id="applyGeometry" text="Apply" styleClass="primary"
