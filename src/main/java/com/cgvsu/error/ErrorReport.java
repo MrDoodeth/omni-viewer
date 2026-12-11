@@ -30,52 +30,43 @@ public record ErrorReport(String title, String heading, String message, String d
         var description = switch (cause) {
             case ObjReaderException obj -> new Description("Invalid OBJ file",
                     (obj.getLineNumber() > 0 ? "Line " + obj.getLineNumber() + ": " : "")
-                            + shortText(obj.getReason()) + "\n\nCheck the OBJ file and try again.");
-            case FileAlreadyExistsException ignored -> new Description("Choose a new file name",
-                    "Export creates a new OBJ file. Existing files are never overwritten.\nChoose a different name or folder.");
-            case NoSuchFileException ignored -> new Description("File or folder not found",
-                    "The file may have been moved, or the selected folder no longer exists.\nChoose an existing path and try again.");
+                            + shortText(obj.getReason()));
+            case FileAlreadyExistsException ignored -> new Description("File already exists", "Choose a new file name.");
+            case NoSuchFileException ignored -> new Description("File not found", "Check the selected path.");
             case AccessDeniedException ignored -> accessDenied();
             case SecurityException ignored -> accessDenied();
-            case CharacterCodingException ignored -> new Description("Unsupported text encoding",
-                    "The OBJ file could not be decoded as UTF-8.\nSave it as UTF-8 and try again.");
-            case ObjWriterException error -> new Description("OBJ export could not be completed",
-                    shortText(error.getMessage()) + "\n\nReview the export restrictions or choose another destination.");
+            case CharacterCodingException ignored -> new Description("Unsupported encoding", "Save the OBJ file as UTF-8.");
+            case ObjWriterException error -> new Description("Cannot export OBJ", shortText(error.getMessage()));
             case IOException error -> new Description("File operation failed",
-                    shortText(error.getMessage()) + "\n\nCheck the path, available disk space and file permissions, then try again.");
-            default -> new Description("Unexpected error during the file operation",
-                    "The operation could not be completed. Review the scene before trying again.\n"
-                            + "If this happens again, restart Omni Viewer and share the technical details.");
+                    shortText(error.getMessage()));
+            default -> new Description("File operation failed", "See details for more information.");
         };
         return create(title, description.heading(), context + "\n\n" + description.explanation(), failure);
     }
 
     private static Description accessDenied() {
         return new Description("Access denied",
-                "Omni Viewer does not have permission to access this path.\nCheck permissions or choose another file or folder.");
+                "Check permissions or choose another path.");
     }
 
     private record Description(String heading, String explanation) {}
 
     public static ErrorReport unexpected(String context, Throwable failure) {
         rethrowFatal(failure);
-        return create("Omni Viewer — Error", "An unexpected error occurred",
-                context + "\n\nThe last action could not be completed. Review the scene before continuing.\n"
-                        + "If the problem repeats, restart Omni Viewer and share the technical details.", failure);
+        return create("Omni Viewer — Error", "Unexpected error",
+                context + "\n\nSee details for more information.", failure);
     }
 
     public static ErrorReport rendering(String scene, Throwable failure) {
         rethrowFatal(failure);
-        return create("Omni Viewer — Preview error", "Cannot draw this frame",
-                "Scene: " + scene + "\n\nAn error occurred while drawing this scene.\n"
-                        + "Reload the model to try again. Other scenes remain available.", failure);
+        return create("Omni Viewer — Preview error", "Cannot draw scene",
+                "Scene: " + scene + "\n\nReload the model or see details.", failure);
     }
 
     public static ErrorReport startup(Throwable failure) {
         rethrowFatal(failure);
         return create("Omni Viewer — Startup error", "Cannot start Omni Viewer",
-                "The application could not be initialized. Close this window and try restarting.\n"
-                        + "If the problem repeats, check the installation and share the technical details.", failure);
+                "Restart the application or see details.", failure);
     }
 
     private static ErrorReport create(String title, String heading, String message, Throwable failure) {
@@ -111,7 +102,7 @@ public record ErrorReport(String title, String heading, String message, String d
     }
 
     private static String shortText(String text) {
-        if (text == null || text.isBlank()) return "No additional explanation was provided.";
+        if (text == null || text.isBlank()) return "No details available.";
         return text.length() <= 500 ? text : text.substring(0, 500) + "…";
     }
 }
