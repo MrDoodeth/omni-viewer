@@ -27,9 +27,6 @@
                         <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="S"/>
                     </accelerator>
                 </MenuItem>
-                <SeparatorMenuItem/>
-                <MenuItem fx:id="loadTextureMenuItem" disable="true" mnemonicParsing="false"
-                          text="Load Texture…" onAction="#onLoadTextureMenuItemClick"/>
             </Menu>
         </MenuBar>
     </top>

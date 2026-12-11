@@ -50,8 +50,11 @@ public final class TransformPanel {
 
     @FXML
     private void initialize() {
-        fields = new TextField[][]{{scaleX, scaleY, scaleZ}, {rotationX, rotationY, rotationZ},
-                {positionX, positionY, positionZ}};
+        fields = new TextField[][] {
+                {scaleX, scaleY, scaleZ},
+                {rotationX, rotationY, rotationZ},
+                {positionX, positionY, positionZ}
+        };
         for (int group = 0; group < fields.length; group++) {
             for (int axis = 0; axis < fields[group].length; axis++) {
                 TextField field = fields[group][axis];

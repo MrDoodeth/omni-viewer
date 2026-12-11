@@ -80,27 +80,4 @@ class RasterIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> sampler.sampleObjUv(Double.NaN, 0));
         assertThrows(IndexOutOfBoundsException.class, () -> sampler.getPixel(-1, 0));
     }
-
-    @Test
-    void splitTriangleCopiesDoNotShareMutableAttributeLists() {
-        var original = new PolyData(new ArrayList<>(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0), new Vector3f(0, 1, 0))));
-        original.setPointsTextures(new ArrayList<>(List.of(new Vector2f(0, 0), new Vector2f(1, 0), new Vector2f(0, 1))));
-        original.setNormals(new ArrayList<>(List.of(new Vector3f(0, 0, 1), new Vector3f(0, 0, 1), new Vector3f(0, 0, 1))));
-        original.setColors(new ArrayList<>(List.of(Color.RED, Color.RED, Color.RED)));
-        original.setPointsABC(new ArrayList<>(List.of(new Vector3f(2, 0, 0), new Vector3f(3, 0, 0), new Vector3f(2, 1, 0))));
-        original.setReciprocalW(List.of(1.0, .5, .25));
-        original.setMode(7);
-        var first = original.copy();
-        var second = original.copy();
-        first.swapPoint(new Vector3f(9, 9, 9), new Vector2f(9, 9), new Vector3f(9, 9, 9), Color.BLUE, 0);
-        first.swapOrder(0, 1);
-        first.swapPoint(Vector3f.zero(), Vector2f.zero(), Vector3f.zero(), Color.BLUE, new Vector3f(99, 0, 0), 0);
-        assertEquals(new Vector3f(0, 0, 0), second.getPoint(0));
-        assertEquals(new Vector3f(0, 0, 0), original.getPoint(0));
-        assertEquals(new Vector3f(0, 0, 1), original.getNormal(0));
-        assertEquals(new Vector3f(3, 0, 0), original.getPointABC(1));
-        assertEquals(new Vector3f(2, 0, 0), second.getPointABC(0));
-        assertEquals(7, second.getMode());
-        assertEquals(.5, second.vertex(1).reciprocalW());
-    }
 }

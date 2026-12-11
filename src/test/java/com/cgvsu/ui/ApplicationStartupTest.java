@@ -95,6 +95,23 @@ class ApplicationStartupTest {
     }
 
     @Test
+    void fileMenuKeepsOnlyModelCommandsWhileTextureLoadingStaysInWorkspace() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                MenuBar menuBar = (MenuBar) view.stage.getScene().getRoot().lookup(".menu-bar");
+                Menu file = menuBar.getMenus().getFirst();
+                assertEquals(3, file.getItems().size());
+                assertTrue(file.getItems().stream().noneMatch(item -> item.getText().toLowerCase().contains("texture")));
+                assertNotNull(view.<Button>node("loadTexture"));
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void sceneSettingsExposeOnlyImplementedRenderFeaturesAndResetTransforms() throws Exception {
         onFx(() -> {
             View view = openView();

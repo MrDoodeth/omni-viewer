@@ -43,8 +43,6 @@ public class GuiController {
     private GeometryEditor geometryEditorController;
     @FXML
     private SceneSettingsPanel sceneSettingsController;
-    @FXML
-    private MenuItem loadTextureMenuItem;
 
     private final SceneWorkspace workspace = new SceneWorkspace();
     private SceneTabs tabs;
@@ -122,7 +120,7 @@ public class GuiController {
             cameraInput.reset();
             sceneViewport.invalidate();
             refreshSceneControls();
-        }, this::onLoadTextureMenuItemClick, sceneViewport::aspectRatio);
+        }, this::openTextureChooser, sceneViewport::aspectRatio);
         geometryEditorController.attach(viewport, canvas, workspace, () -> {
             sceneViewport.invalidate();
             refreshSceneControls();
@@ -148,7 +146,6 @@ public class GuiController {
         SceneUiState state = SceneUiState.capture(active);
         loadModelMenuItem.setDisable(!state.canLoad());
         saveModelMenuItem.setDisable(!state.canSave());
-        loadTextureMenuItem.setDisable(!state.canLoad() || !state.hasModel());
         transformPanelController.showScene(active, !state.canTransform());
         sceneSettingsController.showScene(active, RenderEngine.capabilities());
         geometryEditorController.refresh(state);
@@ -219,8 +216,8 @@ public class GuiController {
         return fileOperations.save(document, file, mode);
     }
 
-    @FXML
-    private void onLoadTextureMenuItemClick() {
+    /** Texture selection belongs to the Texture section of the workspace settings panel. */
+    private void openTextureChooser() {
         SceneDocument document = workspace.getActiveDocument();
         if (document.isBusy() || document.isEditing() || document.getModel() == null) return;
         FileChooser chooser = new FileChooser();
