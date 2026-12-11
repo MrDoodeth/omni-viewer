@@ -112,6 +112,35 @@ class ApplicationStartupTest {
     }
 
     @Test
+    void viewportWireframeUsesThemeColorAndCanBeHidden() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("wireframe.obj"), 1);
+                view.add.fire();
+                view.tabs.getSelectionModel().selectFirst();
+                Canvas canvas = view.node("canvas");
+                for (boolean visible : new boolean[]{true, false}) {
+                    CheckBox wireframe = view.node("renderWireframe");
+                    if (wireframe.isSelected() != visible) wireframe.fire();
+                    var image = canvas.snapshot(null, null);
+                    int count = 0;
+                    for (int y = 0; y < (int) image.getHeight(); y++) {
+                        for (int x = 0; x < (int) image.getWidth(); x++) {
+                            if (image.getPixelReader().getColor(x, y).equals(UiTheme.WIREFRAME)) count++;
+                        }
+                    }
+                    if (visible) assertTrue(count > 0, "Polygon contours must use the theme color");
+                    else assertEquals(0, count);
+                }
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void sceneSettingsExposeOnlyImplementedRenderFeaturesAndResetTransforms() throws Exception {
         onFx(() -> {
             View view = openView();
@@ -236,7 +265,7 @@ class ApplicationStartupTest {
             scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(false, true, false, 0));
             Canvas canvas = new Canvas(80, 80);
             var frame = com.cgvsu.render_engine.ViewportFrame.capture(scene, scene.getModel(), 80, 80);
-            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame);
+            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame, 0x7697e8);
             var image = canvas.snapshot(null, null);
             for (int face = 0; face < 2; face++) {
                 var centroid = new Vector3f(face == 0 ? 1f / 3 : -1f / 3, face == 0 ? -1f / 3 : 1f / 3, 0);
@@ -258,7 +287,7 @@ class ApplicationStartupTest {
             scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(false, false, false, 0x123456));
             Canvas canvas = new Canvas(80, 80);
             var frame = com.cgvsu.render_engine.ViewportFrame.capture(scene, scene.getModel(), 80, 80);
-            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame);
+            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame, 0x7697e8);
             assertEquals(0xff123456, canvas.snapshot(null, null).getPixelReader().getArgb(40, 40));
             return null;
         });
@@ -297,7 +326,7 @@ class ApplicationStartupTest {
     }
 
     @Test
-    void preparedSettingsPanelBindsIndependentOptionsWhenRendererAdvertisesSupport() throws Exception {
+    void settingsPanelBindsIndependentOptions() throws Exception {
         onFx(() -> {
             FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/scene-settings.fxml"));
             loader.load();
@@ -308,8 +337,8 @@ class ApplicationStartupTest {
             int[] changes = {0};
             panel.attach(() -> changes[0]++, () -> {
             }, () -> {
-            }, () -> 1);
-            panel.showScene(scene, new com.cgvsu.render_engine.RenderCapabilities(true, true, true));
+            });
+            panel.showScene(scene);
             var wireframe = (CheckBox) loader.getNamespace().get("wireframe");
             var texture = (CheckBox) loader.getNamespace().get("texture");
             var lighting = (CheckBox) loader.getNamespace().get("lighting");
@@ -326,11 +355,11 @@ class ApplicationStartupTest {
             assertEquals(0x123456, scene.getRenderSettings().baseColorRgb());
             assertEquals(4, changes[0]);
             scene.removeTexture();
-            panel.showScene(scene, new com.cgvsu.render_engine.RenderCapabilities(true, true, true));
+            panel.showScene(scene);
             assertTrue(texture.isDisabled());
             assertFalse(texture.isSelected());
             var other = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
-            panel.showScene(other, com.cgvsu.render_engine.RenderCapabilities.WIREFRAME_ONLY);
+            panel.showScene(other);
             assertTrue(wireframe.isSelected());
             assertFalse(texture.isSelected());
             assertFalse(lighting.isSelected());
@@ -494,6 +523,40 @@ class ApplicationStartupTest {
             }
         });
         return response;
+    }
+
+    @Test
+    void closingInactiveChangedTabRequiresConfirmationForGeometryAndTransforms() throws Exception {
+        onFx(() -> {
+            View view = openView();
+            try {
+                for (boolean geometry : new boolean[]{false, true}) {
+                    SceneDocument changed = view.active();
+                    changed.installModel(ObjReader.read(TRIANGLE), Path.of("changed.obj"), 1);
+                    if (geometry) changed.getModel().setVertex(0, new Vector3f(-2, -1, 0));
+                    else changed.getTransform().setTranslation(new Vector3f(2, 0, 0));
+                    Tab tab = view.tabs.getSelectionModel().getSelectedItem();
+                    view.add.fire();
+                    SceneDocument active = view.active();
+                    var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
+                    Event.fireEvent(tab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+                    assertTrue(cancel.isDone());
+                    assertTrue(cancel.join().getContentText().contains("changed.obj"));
+                    assertTrue(view.tabs.getTabs().contains(tab));
+                    assertSame(active, view.active());
+                    assertTrue(changed.hasUnsavedChanges());
+                    var discard = answerUnsavedDialog(view, ButtonType.OK);
+                    Event.fireEvent(tab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+                    assertTrue(discard.isDone());
+                    discard.join();
+                    assertFalse(view.tabs.getTabs().contains(tab));
+                    assertSame(active, view.active());
+                }
+            } finally {
+                closeView(view);
+            }
+            return null;
+        });
     }
 
     @Test

@@ -4,7 +4,6 @@ import com.cgvsu.error.ErrorDialogs;
 import com.cgvsu.error.ErrorReport;
 import com.cgvsu.io.SceneFileOperations;
 import com.cgvsu.model.Model;
-import com.cgvsu.render_engine.RenderEngine;
 import com.cgvsu.scene.ExportMode;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneWorkspace;
@@ -66,7 +65,6 @@ public class GuiController {
         if (!changed.isEmpty() && !confirmDiscard(changed, "close the window")) return false;
         if (geometryEditorController != null && geometryEditorController.hasEdits()) {
             geometryEditorController.discardAll();
-            sceneViewport.invalidate();
             refreshSceneControls();
         }
         return true;
@@ -83,6 +81,10 @@ public class GuiController {
         confirmation.setHeaderText("Unsaved changes");
         UiTheme.apply(confirmation);
         return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
+    }
+
+    private boolean requestCloseDocument(SceneDocument document) {
+        return !document.hasUnsavedChanges() || confirmDiscard(List.of(document), "close this tab");
     }
 
     public void dispose() {
@@ -108,25 +110,15 @@ public class GuiController {
     @FXML
     private void initialize() {
         sceneViewport = new SceneViewport(canvas, viewport, workspace, this::showRenderError);
-        transformPanelController.setOnChanged(() -> {
-            sceneViewport.invalidate();
-            sceneViewport.render();
-        });
+        transformPanelController.setOnChanged(sceneViewport::render);
         cameraInput = new CameraInput(viewport, workspace);
-        sceneSettingsController.attach(() -> {
-            sceneViewport.invalidate();
-            refreshSceneControls();
-        }, () -> {
+        sceneSettingsController.attach(this::refreshSceneControls, () -> {
             cameraInput.reset();
-            sceneViewport.invalidate();
             refreshSceneControls();
-        }, this::openTextureChooser, sceneViewport::aspectRatio);
-        geometryEditorController.attach(viewport, canvas, workspace, () -> {
-            sceneViewport.invalidate();
-            refreshSceneControls();
-        });
+        }, this::openTextureChooser);
+        geometryEditorController.attach(viewport, canvas, workspace, this::refreshSceneControls);
         sceneViewport.setEditor(geometryEditorController);
-        tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls);
+        tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls, this::requestCloseDocument);
         sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
             if (oldTab != newTab) cameraInput.reset();
         });
@@ -147,7 +139,7 @@ public class GuiController {
         loadModelMenuItem.setDisable(!state.canLoad());
         saveModelMenuItem.setDisable(!state.canSave());
         transformPanelController.showScene(active, !state.canTransform());
-        sceneSettingsController.showScene(active, RenderEngine.capabilities());
+        sceneSettingsController.showScene(active);
         geometryEditorController.refresh(state);
         emptySceneHint.setVisible(active.getModel() == null);
         emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Empty scene — load an OBJ model to begin");

@@ -10,6 +10,7 @@ import javafx.scene.control.Tooltip;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Adapts workspace selection and lifetime to a JavaFX tab bar.
@@ -18,14 +19,16 @@ final class SceneTabs {
     private final TabPane tabPane;
     private final SceneWorkspace workspace;
     private final Runnable changed;
+    private final Predicate<SceneDocument> requestClose;
     private final Map<SceneDocument, Tab> tabs = new HashMap<>();
     private final ChangeListener<Tab> selectionListener;
     private boolean synchronizing;
 
-    SceneTabs(TabPane tabPane, SceneWorkspace workspace, Runnable changed) {
+    SceneTabs(TabPane tabPane, SceneWorkspace workspace, Runnable changed, Predicate<SceneDocument> requestClose) {
         this.tabPane = tabPane;
         this.workspace = workspace;
         this.changed = changed;
+        this.requestClose = requestClose;
         selectionListener = (observable, previous, selected) -> {
             if (synchronizing || selected == null) return;
             workspace.select((SceneDocument) selected.getUserData());
@@ -44,7 +47,7 @@ final class SceneTabs {
         tab.setUserData(document);
         tab.setOnCloseRequest(event -> {
             event.consume();
-            if (workspace.getDocuments().size() > 1 && !document.isEditing()) {
+            if (workspace.getDocuments().size() > 1 && !document.isEditing() && requestClose.test(document)) {
                 workspace.close(document);
                 changed.run();
             }

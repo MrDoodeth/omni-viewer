@@ -79,13 +79,6 @@ public final class SceneDocument {
         activeCamera = cameras.get(Math.min(index, cameras.size() - 1));
     }
 
-    public void frameModel(float aspectRatio) {
-        if (model == null) throw new IllegalStateException("No model to frame.");
-        CameraFraming framing = calculateFraming(transform.applyTo(model), aspectRatio);
-        getCamera().setPose(framing.position(), framing.target());
-        getCamera().setAspectRatio(aspectRatio);
-    }
-
     public RenderSettings getRenderSettings() {
         return renderSettings;
     }

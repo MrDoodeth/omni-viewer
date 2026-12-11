@@ -46,13 +46,42 @@ class MeshTopologyTest {
     }
 
     @Test
-    void faceDeletionPreservesAllVertexAndAttributeLists() {
+    void faceDeletionRemovesOrphansAndRemapsSharedVerticesWhilePreservingAttributes() {
         Model model = mesh();
         MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0, 2));
-        assertEquals(5, model.getVertexCount());
+        assertEquals(3, model.getVertexCount());
         assertEquals(1, model.getTextureVertexCount());
         assertEquals(1, model.getNormalCount());
-        assertEquals(List.of(0, 2, 3), model.getPolygon(0).getVertexIndices());
+        assertEquals(List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
+        assertEquals(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 1, 0), new Vector3f(0, 1, 0)), model.getVertices());
+    }
+
+    @Test
+    void sequentialAdjacentFaceDeletionRemovesNewOrphansButKeepsPreexistingLooseVertices() {
+        Model model = mesh();
+        Vector3f loose = new Vector3f(9, 9, 9);
+        model.addVertex(loose);
+        MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0));
+        assertEquals(5, model.getVertexCount()); // Only vertex 1 became unused.
+        assertEquals(loose, model.getVertex(4));
+        MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0));
+        assertEquals(4, model.getVertexCount()); // The old vertex 0 became unused now.
+        assertEquals(List.of(0, 1, 2), model.getPolygon(0).getVertexIndices());
+        MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0));
+        assertEquals(List.of(loose), model.getVertices());
+        assertEquals(0, model.getPolygonCount());
+    }
+
+    @Test
+    void deletingAllFacesLeavesEmptyGeometryAndSharedCornerAttributesRemainValid() {
+        Model model = mesh();
+        MeshTopology.delete(model, Set.of(), Set.of(), Set.of(1, 2));
+        assertEquals(3, model.getVertexCount());
+        assertEquals(List.of(0, 0, 0), model.getPolygon(0).getTextureVertexIndices());
+        assertEquals(List.of(0, 0, 0), model.getPolygon(0).getNormalIndices());
+        MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0));
+        assertEquals(0, model.getVertexCount());
+        assertEquals(0, model.getPolygonCount());
     }
 
     @Test

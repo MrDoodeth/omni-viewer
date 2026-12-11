@@ -1,15 +1,11 @@
 package com.cgvsu.ui;
 
 import com.cgvsu.render_engine.RenderEngine;
-import com.cgvsu.render_engine.RenderStateTracker;
 import com.cgvsu.render_engine.ViewportFrame;
 import com.cgvsu.scene.SceneWorkspace;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import javafx.animation.AnimationTimer;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.StackPane;
-import javafx.util.Duration;
 
 import java.util.function.Consumer;
 
@@ -19,17 +15,12 @@ import java.util.function.Consumer;
 final class SceneViewport {
     private final Canvas canvas;
     private final SceneWorkspace workspace;
-    private final RenderStateTracker renderState = new RenderStateTracker();
-    private final Timeline timeline;
+    private final AnimationTimer timer;
     private GeometryEditor editor;
     private final Consumer<RuntimeException> onError;
 
     void setEditor(GeometryEditor editor) {
         this.editor = editor;
-    }
-
-    void invalidate() {
-        renderState.invalidate();
     }
 
     SceneViewport(Canvas canvas, StackPane viewport, SceneWorkspace workspace, Consumer<RuntimeException> onError) {
@@ -38,38 +29,44 @@ final class SceneViewport {
         this.onError = onError;
         canvas.widthProperty().bind(viewport.widthProperty());
         canvas.heightProperty().bind(viewport.heightProperty());
-        timeline = new Timeline(new KeyFrame(Duration.millis(15), event -> render()));
-        timeline.setCycleCount(Animation.INDEFINITE);
-        timeline.play();
+        timer = new AnimationTimer() {
+            private long lastFrame;
+
+            @Override
+            public void handle(long now) {
+                if (now - lastFrame < 1_000_000_000L / 60) return;
+                lastFrame = now;
+                render();
+            }
+        };
+        timer.start();
     }
 
     void render() {
         try {
             drawFrame();
+            timer.start();
         } catch (RuntimeException exception) {
-            // Do not repeatedly redraw the same failed frame on every timer tick.
-            renderState.markRendered(workspace.getActiveDocument(), canvas.getWidth(), canvas.getHeight());
+            // Resume on the next successful explicit render, without repeating error dialogs each frame.
+            timer.stop();
             onError.accept(exception);
         }
     }
 
     private void drawFrame() {
         double width = canvas.getWidth(), height = canvas.getHeight();
-        if (width <= 0 || height <= 0) {
-            renderState.invalidate();
-            return;
-        }
+        if (width <= 0 || height <= 0) return;
         var document = workspace.getActiveDocument();
-        if (!renderState.needsRender(document, width, height)) return;
         canvas.getGraphicsContext2D().clearRect(0, 0, width, height);
         var model = editor == null ? document.getModel() : editor.displayedModel();
         ViewportFrame frame = ViewportFrame.capture(document, model, width, height);
         if (model != null) {
-            canvas.getGraphicsContext2D().setStroke(UiTheme.WIREFRAME);
-            RenderEngine.render(canvas.getGraphicsContext2D(), frame);
+            int wireframeRgb = ((int) Math.round(UiTheme.WIREFRAME.getRed() * 255) << 16)
+                    | ((int) Math.round(UiTheme.WIREFRAME.getGreen() * 255) << 8)
+                    | (int) Math.round(UiTheme.WIREFRAME.getBlue() * 255);
+            RenderEngine.render(canvas.getGraphicsContext2D(), frame, wireframeRgb);
         }
         if (editor != null) editor.draw(canvas.getGraphicsContext2D(), frame);
-        renderState.markRendered(document, width, height);
     }
 
     float aspectRatio() {
@@ -77,7 +74,7 @@ final class SceneViewport {
     }
 
     void dispose() {
-        timeline.stop();
+        timer.stop();
         canvas.widthProperty().unbind();
         canvas.heightProperty().unbind();
     }

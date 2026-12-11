@@ -19,10 +19,6 @@ public class RenderEngine {
     private static final Raster raster = new Raster();
     private static float[][] depthBuffer = new float[0][0];
 
-    public static RenderCapabilities capabilities() {
-        return new RenderCapabilities(true, true, true);
-    }
-
     /**
      * Compatibility overloads keep their original wireframe-only behavior.
      */
@@ -47,7 +43,7 @@ public class RenderEngine {
     /**
      * Shared column-vector frame: geometry, picking, model transform and the active camera agree.
      */
-    public static void render(GraphicsContext graphics, ViewportFrame frame) {
+    public static void render(GraphicsContext graphics, ViewportFrame frame, int wireframeRgb) {
         int width = (int) frame.width(), height = (int) frame.height();
         if (frame.model() == null || width <= 0 || height <= 0) return;
         var mesh = preparedMeshes.prepare(frame.model());
@@ -96,7 +92,7 @@ public class RenderEngine {
                     var a = segment.get(0).project(width, height);
                     var b = segment.get(1).project(width, height);
                     if (a != null && b != null) {
-                        drawLineBresenham(pixels, depth, a, b, 0x000000);
+                        drawLineBresenham(pixels, depth, a, b, wireframeRgb);
                     }
                 }
             }

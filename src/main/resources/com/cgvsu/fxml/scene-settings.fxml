@@ -38,8 +38,6 @@
                     <Button fx:id="addCamera" id="addCamera" text="Add" onAction="#onAddCamera"/>
                     <Button fx:id="deleteCamera" id="deleteCamera" text="Delete" onAction="#onDeleteCamera"/>
                 </HBox>
-                <Button fx:id="frameModel" id="frameModel" text="Frame Model" onAction="#onFrameModel"
-                        maxWidth="Infinity"/>
             </VBox>
         </content>
     </TitledPane>

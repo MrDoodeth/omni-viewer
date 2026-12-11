@@ -52,7 +52,9 @@ class ModelExportTest {
         Path file = directory.resolve("faces.obj");
         ObjWriter.writeFile(file, model);
         assertEquals(1, ObjReader.readFile(file).getPolygonCount());
-        MeshTopology.delete(model, Set.of(0, 1, 2, 3), Set.of(), Set.of());
+        assertEquals(3, ObjReader.readFile(file).getVertexCount());
+        MeshTopology.delete(model, Set.of(), Set.of(), Set.of(0));
+        assertEquals(0, model.getVertexCount());
         ObjWriter.writeFile(directory.resolve("empty.obj"), model);
         assertFalse(Files.readString(directory.resolve("empty.obj")).contains("f "));
     }

@@ -49,21 +49,6 @@ class ScenePresentationTest {
     }
 
     @Test
-    void framingUsesTransformedGeometryAndOnlyMovesActiveCamera() {
-        var scene = loaded();
-        var first = scene.getActiveCamera();
-        var originalPosition = first.camera().getPosition();
-        scene.addCamera();
-        scene.getTransform().setTranslation(new Vector3f(10, 20, 30));
-        scene.frameModel(2);
-        assertEquals(new Vector3f(11, 21, 30), scene.getCamera().getTarget());
-        assertEquals(originalPosition, first.camera().getPosition());
-        assertEquals(2, scene.getCamera().getProjectionMatrix().at(1, 1) / scene.getCamera().getProjectionMatrix().at(0, 0), 1e-5);
-        assertEquals(0, scene.getModel().getVertex(0).x);
-        assertEquals(new Vector3f(10, 20, 30), scene.getTransform().getTranslation());
-    }
-
-    @Test
     void settingsAndTexturesAreLocalDisplayStateNotObjChanges() {
         var scene = loaded();
         var settings = new RenderSettings(true, true, true, 0x123456);

@@ -25,7 +25,7 @@
         <ToggleButton fx:id="faces" id="selectFaces" text="Faces" toggleGroup="$selectionModes"
                       disable="true" onAction="#onSelectFaces">
             <tooltip>
-                <Tooltip text="X removes selected faces; vertices remain"/>
+                <Tooltip text="X removes selected faces and vertices left unused by their removal"/>
             </tooltip>
         </ToggleButton>
         <Button fx:id="apply" id="applyGeometry" text="Apply" styleClass="primary"
