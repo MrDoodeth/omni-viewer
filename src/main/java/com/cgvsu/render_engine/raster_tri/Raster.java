@@ -1,5 +1,6 @@
 package com.cgvsu.render_engine.raster_tri;
 
+import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.render_engine.Lighting;
 import com.cgvsu.render_engine.Texture;
@@ -10,8 +11,9 @@ import javafx.scene.image.PixelWriter;
 /**
  * CPU scanline rasterization with barycentric depth and perspective-correct attributes.
  */
+// TODO: see if it's possible to rewrite this
 public class Raster {
-    private static final Vector3f ZERO = new Vector3f(0, 0, 0);
+    private static final Vector3f ZERO = Vector3f.zero();
 
     public void drawSolidTriangle(PixelWriter writer, float[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
         drawTriangle(writer, depth, solid(a), solid(b), solid(c), new RenderSettings(false, false, false, rgb), null, ZERO);
@@ -78,13 +80,11 @@ public class Raster {
     }
 
     private static boolean finite(RasterVertex p) {
-        return p != null && Double.isFinite(p.x()) && Double.isFinite(p.y()) && Double.isFinite(p.z())
-                && Double.isFinite(p.reciprocalW()) && p.reciprocalW() > 0 && finite(p.position()) && finite(p.normal())
-                && (p.uv() == null || Double.isFinite(p.uv().x) && Double.isFinite(p.uv().y));
-    }
-
-    private static boolean finite(Vector3f p) {
-        return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z);
+        return Vector3f.checkFinite(new Vector3f(p.x(), p.y(), p.z()))
+                && Double.isFinite(p.reciprocalW()) && p.reciprocalW() > 0
+                && Vector3f.checkFinite(p.position())
+                && Vector3f.checkFinite(p.normal())
+                && (p.uv() == null || Vector2f.checkFinite(p.uv()));
     }
     /**
      * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.

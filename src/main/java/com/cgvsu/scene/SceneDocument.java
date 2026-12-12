@@ -202,16 +202,14 @@ public final class SceneDocument {
         }
     }
 
-    private static CameraFraming calculateFraming(Model model, float aspectRatio) {
+    private static CameraFraming calculateFraming(Model model, double aspectRatio) {
         if (model.getVertexCount() == 0) throw new IllegalArgumentException("Cannot frame a model without vertices.");
-        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0)
+        if (!Double.isFinite(aspectRatio) || aspectRatio <= 0)
             throw new IllegalArgumentException("Invalid viewport aspect ratio.");
-        double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
-        double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
+        double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
         for (var vertex : model.getVertices()) {
-            if (vertex == null || !Double.isFinite(vertex.x) || !Double.isFinite(vertex.y) || !Double.isFinite(vertex.z)) {
-                throw new IllegalArgumentException("Model coordinates must be finite.");
-            }
+            Vector3f.throwIfNonFinite(vertex, "Model vertices");
             minX = Math.min(minX, vertex.x);
             maxX = Math.max(maxX, vertex.x);
             minY = Math.min(minY, vertex.y);

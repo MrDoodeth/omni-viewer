@@ -20,6 +20,20 @@ public class Vector {
         return new Vector(values);
     }
 
+    public static boolean checkFinite(Vector vector) {
+        if (vector == null) return false;
+        for (double v : vector.values) {
+            if (!Double.isFinite(v)) return false;
+        }
+        return true;
+    }
+
+    public static void throwIfNonFinite(Vector vector, String name) {
+        if (!Vector.checkFinite(vector)) {
+            throw new InvalidVectorException(name + " must have finite coordinates.");
+        }
+    }
+
     public double at(int i) {
         return values[i];
     }

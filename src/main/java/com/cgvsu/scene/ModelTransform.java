@@ -32,15 +32,18 @@ public final class ModelTransform {
     }
 
     public void setScale(Vector3f value) {
-        scale = requireFinite(value);
+        Vector3f.throwIfNonFinite(value, "Scale vector");
+        scale = value;
     }
 
     public void setRotation(Vector3f value) {
-        rotation = requireFinite(value);
+        Vector3f.throwIfNonFinite(value, "Rotation vector");
+        rotation = value;
     }
 
     public void setTranslation(Vector3f value) {
-        translation = requireFinite(value);
+        Vector3f.throwIfNonFinite(value, "Translation vector");
+        translation = value;
     }
 
     public Matrix4f toMatrix() {
@@ -95,12 +98,5 @@ public final class ModelTransform {
         scale = new Vector3f(1, 1, 1);
         rotation = Vector3f.zero();
         translation = Vector3f.zero();
-    }
-
-    private static Vector3f requireFinite(Vector3f value) {
-        if (value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
-            throw new IllegalArgumentException("Transform coordinates must be finite.");
-        }
-        return value;
     }
 }

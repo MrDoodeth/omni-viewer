@@ -2,6 +2,7 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.math.Vector4f;
 import com.cgvsu.render_engine.raster_tri.RasterVertex;
 
 /**
@@ -10,13 +11,10 @@ import com.cgvsu.render_engine.raster_tri.RasterVertex;
 public record ClipVertex(double x, double y, double z, double w,
                          Vector3f position, Vector3f normal, Vector2f uv) {
     public boolean finite() {
-        return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) && Double.isFinite(w)
-                && finite(position) && finite(normal)
-                && (uv == null || Double.isFinite(uv.x) && Double.isFinite(uv.y));
-    }
-
-    private static boolean finite(Vector3f v) {
-        return v != null && Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
+        return Vector4f.checkFinite(new Vector4f(x, y, z, w))
+                && Vector3f.checkFinite(position)
+                && Vector3f.checkFinite(normal)
+                && (uv == null || Vector2f.checkFinite(uv));
     }
 
     public ClipVertex withUv(Vector2f value) {

@@ -1,5 +1,6 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Vector2f;
 import com.cgvsu.scene.TextureData;
 
 import java.util.Objects;
@@ -19,8 +20,7 @@ public class Texture {
     }
 
     public int sampleBilinear(double u, double v) {
-        if (!Double.isFinite(u) || !Double.isFinite(v))
-            throw new IllegalArgumentException("UV coordinates must be finite.");
+        Vector2f.throwIfNonFinite(new Vector2f(u, v), "UV coordinates");
         u = Math.clamp(u, 0, 1);
         v = Math.clamp(v, 0, 1);
         double x = u * (width - 1);

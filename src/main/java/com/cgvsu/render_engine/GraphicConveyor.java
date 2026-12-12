@@ -19,12 +19,12 @@ public class GraphicConveyor {
      * Input vectors are never modified. Zero scale is allowed (a collapsed model).
      */
     public static Matrix4f rotateScaleTranslate(Vector3f scale, Vector3f rotation, Vector3f translation) {
-        requireFinite(scale, "Scale");
-        requireFinite(rotation, "Rotation");
-        requireFinite(translation, "Translation");
-        float cx = (float) Math.cos(rotation.x), sx = (float) Math.sin(rotation.x);
-        float cy = (float) Math.cos(rotation.y), sy = (float) Math.sin(rotation.y);
-        float cz = (float) Math.cos(rotation.z), sz = (float) Math.sin(rotation.z);
+        Vector3f.throwIfNonFinite(scale, "Scale");
+        Vector3f.throwIfNonFinite(rotation, "Rotation");
+        Vector3f.throwIfNonFinite(translation, "Translation");
+        double cx = Math.cos(rotation.x), sx = Math.sin(rotation.x);
+        double cy = Math.cos(rotation.y), sy = Math.sin(rotation.y);
+        double cz = Math.cos(rotation.z), sz = Math.sin(rotation.z);
         Matrix4f translationMatrix = new Matrix4f(
                 1, 0, 0, translation.x,
                 0, 1, 0, translation.y,
@@ -67,9 +67,9 @@ public class GraphicConveyor {
     }
 
     public static Matrix4f lookAt(Vector3f eye, Vector3f target, Vector3f up) {
-        requireFinite(eye, "Eye");
-        requireFinite(target, "Target");
-        requireFinite(up, "Up");
+        Vector3f.throwIfNonFinite(eye, "Eye");
+        Vector3f.throwIfNonFinite(target, "Target");
+        Vector3f.throwIfNonFinite(up, "Up");
         Vector3f resultZ = target.subtract(eye);
         if (resultZ.lengthSquared() == 0) {
             throw new IllegalArgumentException("Eye and target must differ.");
@@ -101,21 +101,21 @@ public class GraphicConveyor {
      * The book uses a half horizontal FOV; this equivalent convention preserves the existing camera API.
      */
     public static Matrix4f perspective(
-            final float fov,
-            final float aspectRatio,
-            final float nearPlane,
-            final float farPlane) {
-        if (!Float.isFinite(fov) || fov <= 0 || fov >= Math.PI
-                || !Float.isFinite(aspectRatio) || aspectRatio <= 0
-                || !Float.isFinite(nearPlane) || !Float.isFinite(farPlane)
+            final double fov,
+            final double aspectRatio,
+            final double nearPlane,
+            final double farPlane) {
+        if (!Double.isFinite(fov) || fov <= 0 || fov >= Math.PI
+                || !Double.isFinite(aspectRatio) || aspectRatio <= 0
+                || !Double.isFinite(nearPlane) || !Double.isFinite(farPlane)
                 || nearPlane <= 0 || farPlane <= nearPlane) {
             throw new IllegalArgumentException("Invalid perspective parameters.");
         }
-        float tgA = (float) (1.0F / (Math.tan(fov * 0.5F)));
-        float m00 = tgA / aspectRatio;
-        float m22 = (farPlane + nearPlane) / (farPlane - nearPlane);
-        float m23 = 2 * (nearPlane * farPlane) / (nearPlane - farPlane);
-        float m32 = 1.0F;
+        double tgA = 1.0 / (Math.tan(fov * 0.5));
+        double m00 = tgA / aspectRatio;
+        double m22 = (farPlane + nearPlane) / (farPlane - nearPlane);
+        double m23 = 2 * (nearPlane * farPlane) / (nearPlane - farPlane);
+        double m32 = 1.0F;
         return new Matrix4f(
                 m00, 0,   0,   0,
                 0,   tgA, 0,   0,
@@ -125,19 +125,13 @@ public class GraphicConveyor {
     }
 
     public static Vector3f multiplyMatrix4ByVector3(final Matrix4f matrix, final Vector3f vertex) {
-        requireFinite(vertex, "Vertex");
+        Vector3f.throwIfNonFinite(vertex, "Vertex");
         Vector3f result = matrix.multiply(vertex);
-        requireFinite(result, "Transformed vertex");
+        Vector3f.throwIfNonFinite(result, "Transformed vertex");
         return result;
     }
 
-    public static void requireFinite(Vector3f vector, String name) {
-        if (vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {
-            throw new IllegalArgumentException(name + " must have finite coordinates.");
-        }
-    }
-
     public static Vector2f vertexToPoint(final Vector3f vertex, final int width, final int height) {
-        return new Vector2f((vertex.x + 1) * (width - 1) / 2.0F, (1 - vertex.y) * (height - 1) / 2.0F);
+        return new Vector2f((vertex.x + 1) * (width - 1) / 2.0, (1 - vertex.y) * (height - 1) / 2.0);
     }
 }

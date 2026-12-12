@@ -178,16 +178,12 @@ public final class Model {
     }
 
     private static Vector3f validateVector3(Vector3f value) {
-        if (value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
-            throw new IllegalArgumentException("3D coordinates must be finite and non-null.");
-        }
+        Vector3f.throwIfNonFinite(value, "3D coordinates");
         return value;
     }
 
     private static Vector2f validateVector2(Vector2f value) {
-        if (value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y)) {
-            throw new IllegalArgumentException("UV coordinates must be finite and non-null.");
-        }
+        Vector2f.throwIfNonFinite(value, "UV coordinates");
         return value;
     }
 

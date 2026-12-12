@@ -119,8 +119,8 @@ public class RenderEngine {
         clip = new Vector4f(matrix.multiply(clip));
         if (!Double.isFinite(clip.w) || clip.w <= 0) return null;
         Vector3f ndc = new Vector3f(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
-        if (!Double.isFinite(ndc.x) || !Double.isFinite(ndc.y) || !Double.isFinite(ndc.z)) return null;
+        if (!Vector3f.checkFinite(ndc)) return null;
         Vector2f point = vertexToPoint(ndc, width, height);
-        return Double.isFinite(point.x) && Double.isFinite(point.y) ? point : null;
+        return Vector2f.checkFinite(point) ? point : null;
     }
 }

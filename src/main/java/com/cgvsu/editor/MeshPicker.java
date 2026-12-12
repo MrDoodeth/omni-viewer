@@ -1,5 +1,7 @@
 package com.cgvsu.editor;
 
+import com.cgvsu.math.Vector2f;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 
 import com.cgvsu.math.Matrix4f;
@@ -83,7 +85,7 @@ public final class MeshPicker {
                 clip = new Vector4f(mvp.multiply(clip));
                 if (!(clip.w > 0) || !Double.isFinite(clip.w)) continue;
                 double x = clip.x / clip.w, y = clip.y / clip.w, z = clip.z / clip.w;
-                if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z))
+                if (Vector3f.checkFinite(new Vector3f(x, y, z)))
                     projected[i] = new Screen((x + 1) * (width - 1) / 2, (1 - y) * (height - 1) / 2, z);
             }
             for (int i = 0; i < faces.size(); i++) {
@@ -125,7 +127,7 @@ public final class MeshPicker {
         }
 
         public Hit pick(Mode mode, double x, double y) {
-            if (width <= 1 || height <= 1 || !Double.isFinite(x) || !Double.isFinite(y)
+            if (width <= 1 || height <= 1 || !Vector2f.checkFinite(new Vector2f(x, y))
                     || x < 0 || y < 0 || x >= width || y >= height) return null;
             if (mode == Mode.FACES) {
                 Hit best = null;

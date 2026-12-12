@@ -67,8 +67,8 @@ public class Camera {
      * Validates the complete pose before replacing either mutable vector.
      */
     public void setPose(Vector3f position, Vector3f target) {
-        GraphicConveyor.requireFinite(position, "Position");
-        GraphicConveyor.requireFinite(target, "Target");
+        Vector3f.throwIfNonFinite(position, "Position");
+        Vector3f.throwIfNonFinite(target, "Target");
         Vector3f direction = target.subtract(position);
         if (!Double.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
             throw new IllegalArgumentException("Camera direction must have finite nonzero length.");
