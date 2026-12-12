@@ -67,7 +67,7 @@ class CameraNavigationTest {
         assertThrows(IllegalArgumentException.class, () -> camera.setPosition(Vector3f.zero()));
         assertThrows(IllegalArgumentException.class, () -> camera.setTarget(new Vector3f(0, 0, 5)));
         assertThrows(IllegalArgumentException.class, () -> camera.setPose(Vector3f.zero(), new Vector3f(0, 1, 0)));
-        assertThrows(IllegalArgumentException.class, () -> camera.setPosition(new Vector3f(Float.NaN, 0, 0)));
+        assertThrows(IllegalArgumentException.class, () -> camera.setPosition(new Vector3f(Double.NaN, 0, 0)));
         assertThrows(IllegalArgumentException.class, () -> camera.setAspectRatio(0));
         assertEquals(new Vector3f(0, 0, 5), camera.getPosition());
         assertEquals(Vector3f.zero(), camera.getTarget());

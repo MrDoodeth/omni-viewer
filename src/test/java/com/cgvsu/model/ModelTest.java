@@ -39,7 +39,7 @@ class ModelTest {
         Polygon polygon = new Polygon(List.of(0, 1, 2), List.of(0, 0, 0), List.of(0, 0, 0));
         var polygons = new ArrayList<>(List.of(polygon));
         Model model = new Model(vertices, textures, normals, polygons);
-        vertices.set(0, new Vector3f(Float.NaN, 0, 0));
+        vertices.set(0, new Vector3f(Double.NaN, 0, 0));
         vertices.clear();
         textures.set(0, new Vector2f(99, 0));
         normals.set(0, new Vector3f(0, 0, 99));
@@ -155,7 +155,7 @@ class ModelTest {
     void rejectsNonFiniteCoordinatesAndFailedIndexUpdates() {
         Model model = triangle();
         long revision = model.getRevision();
-        for (float bad : new float[]{Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY}) {
+        for (double bad : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
             assertThrows(IllegalArgumentException.class, () -> model.addVertex(new Vector3f(bad, 0, 0)));
             assertThrows(IllegalArgumentException.class, () -> model.setVertex(0, new Vector3f(0, bad, 0)));
             assertThrows(IllegalArgumentException.class, () -> model.addTextureVertex(new Vector2f(0, bad)));

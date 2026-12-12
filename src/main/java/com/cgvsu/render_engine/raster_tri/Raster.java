@@ -15,7 +15,7 @@ import javafx.scene.image.PixelWriter;
 public class Raster {
     private static final Vector3f ZERO = Vector3f.zero();
 
-    public void drawSolidTriangle(PixelWriter writer, float[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
+    public void drawSolidTriangle(PixelWriter writer, double[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
         drawTriangle(writer, depth, solid(a), solid(b), solid(c), new RenderSettings(false, false, false, rgb), null, ZERO);
     }
 
@@ -23,7 +23,7 @@ public class Raster {
         return new RasterVertex(p.x, p.y, p.z, 1, ZERO, ZERO, null);
     }
 
-    public void drawTriangle(PixelWriter writer, float[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
+    public void drawTriangle(PixelWriter writer, double[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
                              RenderSettings settings, Texture texture, Vector3f light) {
         if (depth.length == 0 || depth[0].length == 0 || !finite(a) || !finite(b) || !finite(c)) return;
         double area = (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
@@ -53,8 +53,8 @@ public class Raster {
                 double alpha = 1 - beta - gamma;
                 if (alpha < -1e-10 || beta < -1e-10 || gamma < -1e-10) continue;
                 // NDC depth is affine in screen space, unlike UV, normals and world positions.
-                float z = (float) (alpha * a.z() + beta * b.z() + gamma * c.z());
-                if (!Float.isFinite(z) || z < -1 || z > 1 || z >= depth[x][y]) continue;
+                double z = alpha * a.z() + beta * b.z() + gamma * c.z();
+                if (!Double.isFinite(z) || z < -1 || z > 1 || z >= depth[x][y]) continue;
                 double wa = alpha * a.reciprocalW(), wb = beta * b.reciprocalW(), wc = gamma * c.reciprocalW();
                 double denominator = wa + wb + wc;
                 if (!Double.isFinite(denominator) || denominator <= 0) continue;
@@ -90,7 +90,7 @@ public class Raster {
      * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.
      * Employs an adaptive depth bias to eliminate Z-fighting artifacts.
      */
-    public static void drawLineBresenham(PixelWriter pw, float[][] depth,
+    public static void drawLineBresenham(PixelWriter pw, double[][] depth,
                                           RasterVertex a, RasterVertex b, int color) {
         int x0 = (int) Math.round(a.x());
         int y0 = (int) Math.round(a.y());
@@ -106,22 +106,22 @@ public class Raster {
         int steps = Math.max(dx, dy);
         if (steps == 0) return;
 
-        float z0 = (float) a.z();
-        float z1 = (float) b.z();
+        double z0 = a.z();
+        double z1 = b.z();
 
-        float dzTotal = Math.abs(z1 - z0);
+        double dzTotal = Math.abs(z1 - z0);
 
         int step = 0;
         while (true) {
-            float t = (float) step / steps;
-            float z = z0 + (z1 - z0) * t;
+            double t = (double) step / steps;
+            double z = z0 + (z1 - z0) * t;
 
             if (x0 >= 0 && x0 < depth.length && y0 >= 0 && y0 < depth[0].length) {
-                float currentDepth = depth[x0][y0];
+                double currentDepth = depth[x0][y0];
 
-                float tolerance = 1e-4f;
+                double tolerance = 1e-4f;
 
-                float stepDz = (steps > 0) ? (dzTotal / steps) : 0;
+                double stepDz = (steps > 0) ? (dzTotal / steps) : 0;
                 tolerance += stepDz * 1.5f;
 
                 tolerance += Math.abs(z) * 1e-5f;

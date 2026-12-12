@@ -7,18 +7,18 @@ public class Camera {
 
     private Vector3f position;
     private Vector3f target;
-    private final float fov;
-    private float aspectRatio;
-    private final float nearPlane;
-    private final float farPlane;
+    private final double fov;
+    private double aspectRatio;
+    private final double nearPlane;
+    private final double farPlane;
 
     public Camera(
             final Vector3f position,
             final Vector3f target,
-            final float fov,
-            final float aspectRatio,
-            final float nearPlane,
-            final float farPlane) {
+            final double fov,
+            final double aspectRatio,
+            final double nearPlane,
+            final double farPlane) {
         setPose(position, target);
         GraphicConveyor.perspective(fov, aspectRatio, nearPlane, farPlane);
         this.fov = fov;
@@ -35,8 +35,8 @@ public class Camera {
         setPose(position, target);
     }
 
-    public void setAspectRatio(final float aspectRatio) {
-        if (!Float.isFinite(aspectRatio) || aspectRatio <= 0)
+    public void setAspectRatio(final double aspectRatio) {
+        if (!Double.isFinite(aspectRatio) || aspectRatio <= 0)
             throw new IllegalArgumentException("Invalid aspect ratio.");
         this.aspectRatio = aspectRatio;
     }

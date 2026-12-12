@@ -3,27 +3,22 @@ package com.cgvsu.render_engine;
 import com.cgvsu.render_engine.raster_tri.Raster;
 import com.cgvsu.scene.TextureData;
 import javafx.scene.image.WritableImage;
-import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
-
-import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RasterIntegrationTest {
-    private static float[][] depth(int width, int height) {
-        float[][] result = new float[width][height];
-        for (var column : result) Arrays.fill(column, Float.POSITIVE_INFINITY);
+    private static double[][] depth(int width, int height) {
+        double[][] result = new double[width][height];
+        for (var column : result) Arrays.fill(column, Double.POSITIVE_INFINITY);
         return result;
     }
 
-    private static void triangle(Raster raster, WritableImage image, float[][] depth, float z, int color) {
+    private static void triangle(Raster raster, WritableImage image, double[][] depth, double z, int color) {
         raster.drawSolidTriangle(image.getPixelWriter(), depth, new Vector3f(0, 0, z), new Vector3f(7, 0, z), new Vector3f(0, 7, z), color);
     }
 
@@ -54,9 +49,9 @@ class RasterIntegrationTest {
         triangle(raster, image, depth, 2, 0xffffff);
         triangle(raster, image, depth, -2, 0xffffff);
         raster.drawSolidTriangle(image.getPixelWriter(), depth, new Vector3f(1, 1, 0), new Vector3f(2, 2, 0), new Vector3f(3, 3, 0), 0xffffff);
-        raster.drawSolidTriangle(image.getPixelWriter(), depth, new Vector3f(Float.NaN, 1, 0), new Vector3f(2, 2, 0), new Vector3f(3, 3, 0), 0xffffff);
+        raster.drawSolidTriangle(image.getPixelWriter(), depth, new Vector3f(Double.NaN, 1, 0), new Vector3f(2, 2, 0), new Vector3f(3, 3, 0), 0xffffff);
         assertEquals(0, image.getPixelReader().getArgb(1, 1));
-        assertEquals(Float.POSITIVE_INFINITY, depth[1][1]);
+        assertEquals(Double.POSITIVE_INFINITY, depth[1][1]);
     }
 
     @Test

@@ -10,7 +10,7 @@ import static com.cgvsu.render_engine.GraphicConveyor.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GraphicConveyorTest {
-    private static final float EPS = 1e-5f;
+    private static final double EPS = 1e-5f;
     private static final Vector3f ONE = new Vector3f(1, 1, 1);
     private static final Vector3f ZERO = Vector3f.zero();
 
@@ -41,7 +41,7 @@ class GraphicConveyorTest {
 
     @Test
     void rotationsFollowBookMatrices() {
-        float angle = (float) (Math.PI / 2);
+        double angle = Math.PI / 2;
         assertVector(new Vector3f(0, 0, -1), multiplyMatrix4ByVector3(
                 rotateScaleTranslate(ONE, new Vector3f(angle, 0, 0), ZERO), new Vector3f(0, 1, 0)));
         assertVector(new Vector3f(1, 0, 0), multiplyMatrix4ByVector3(
@@ -53,7 +53,7 @@ class GraphicConveyorTest {
     @Test
     void scaleThenRotateThenTranslate() {
         Matrix4f matrix = rotateScaleTranslate(new Vector3f(2, 3, 4),
-                new Vector3f(0, 0, (float) (Math.PI / 2)), new Vector3f(10, 20, 30));
+                new Vector3f(0, 0, Math.PI / 2), new Vector3f(10, 20, 30));
         assertVector(new Vector3f(16, 18, 42), multiplyMatrix4ByVector3(matrix, new Vector3f(1, 2, 3)));
     }
 
@@ -88,7 +88,7 @@ class GraphicConveyorTest {
 
     @Test
     void projectionUsesFullVerticalFovAndWidthOverHeightAspect() {
-        Matrix4f projection = perspective((float) (Math.PI / 2), 2, 1, 10);
+        Matrix4f projection = perspective((double) (Math.PI / 2), 2, 1, 10);
         assertVector(new Vector3f(1, 1, 1), multiplyMatrix4ByVector3(projection, new Vector3f(20, 10, 10)));
     }
 
@@ -111,7 +111,7 @@ class GraphicConveyorTest {
         assertThrows(IllegalArgumentException.class, () -> perspective(1, 1, 10, 1));
         assertThrows(IllegalArgumentException.class, () -> lookAt(ZERO, ZERO));
         assertThrows(IllegalArgumentException.class, () -> lookAt(ZERO, new Vector3f(0, 1, 0)));
-        assertThrows(IllegalArgumentException.class, () -> rotateScaleTranslate(new Vector3f(Float.NaN, 1, 1), ZERO, ZERO));
+        assertThrows(IllegalArgumentException.class, () -> rotateScaleTranslate(new Vector3f(Double.NaN, 1, 1), ZERO, ZERO));
         assertThrows(ArithmeticException.class, () -> multiplyMatrix4ByVector3(perspective(1, 1, 1, 10), ZERO));
     }
 
@@ -139,7 +139,7 @@ class GraphicConveyorTest {
         assertNotNull(up);
         assertEquals(500, origin.x, EPS);
         assertEquals(250, origin.y, EPS);
-        float expectedOffset = (float) (25 / Math.tan(.5));
+        double expectedOffset = 25 / Math.tan(.5);
         assertEquals(500 - expectedOffset, right.x, 1e-4f);
         assertEquals(250 - expectedOffset, up.y, 1e-4f);
     }

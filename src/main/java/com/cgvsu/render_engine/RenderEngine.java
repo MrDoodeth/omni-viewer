@@ -17,7 +17,7 @@ import static com.cgvsu.render_engine.raster_tri.Raster.drawLineBresenham;
 public class RenderEngine {
     private static final MeshPreparationCache preparedMeshes = new MeshPreparationCache();
     private static final Raster raster = new Raster();
-    private static float[][] depthBuffer = new float[0][0];
+    private static double[][] depthBuffer = new double[0][0];
 
     /**
      * Compatibility overloads keep their original wireframe-only behavior.
@@ -59,7 +59,7 @@ public class RenderEngine {
             projected[i] = new ClipVertex(row(mvp, 0, v), row(mvp, 1, v), row(mvp, 2, v), row(mvp, 3, v),
                     world, normalMatrix.apply(normals.get(i)), null);
         }
-        float[][] depth = depth(width, height);
+        double[][] depth = depth(width, height);
         Texture texture = frame.texture() == null ? null : new Texture(frame.texture());
         var pixels = graphics.getPixelWriter();
         for (var triangle : mesh.getTriangles()) {
@@ -99,19 +99,19 @@ public class RenderEngine {
         }
     }
 
-    private static float[][] depth(int width, int height) {
-        if (depthBuffer.length != width || depthBuffer[0].length != height) depthBuffer = new float[width][height];
-        for (var column : depthBuffer) Arrays.fill(column, Float.POSITIVE_INFINITY);
+    private static double[][] depth(int width, int height) {
+        if (depthBuffer.length != width || depthBuffer[0].length != height) depthBuffer = new double[width][height];
+        for (var column : depthBuffer) Arrays.fill(column, Double.POSITIVE_INFINITY);
         return depthBuffer;
     }
 
     private static Vector3f transformPosition(Matrix4f matrix, Vector3f v) {
-        return new Vector3f((float) row(matrix, 0, v), (float) row(matrix, 1, v), (float) row(matrix, 2, v));
+        return new Vector3f(row(matrix, 0, v), row(matrix, 1, v), row(matrix, 2, v));
     }
 
     private static double row(Matrix4f m, int row, Vector3f v) {
-        return (double) m.at(row, 0) * v.x + (double) m.at(row, 1) * v.y
-                + (double) m.at(row, 2) * v.z + m.at(row, 3);
+        return m.at(row, 0) * v.x + m.at(row, 1) * v.y
+                + m.at(row, 2) * v.z + m.at(row, 3);
     }
 
     static Vector2f projectVertex(Matrix4f matrix, Vector3f vertex, int width, int height) {

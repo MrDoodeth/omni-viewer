@@ -24,8 +24,8 @@ public record ClipVertex(double x, double y, double z, double w,
     public ClipVertex interpolate(ClipVertex other, double t) {
         return new ClipVertex(lerp(x, other.x, t), lerp(y, other.y, t), lerp(z, other.z, t), lerp(w, other.w, t),
                 lerp(position, other.position, t), lerp(normal, other.normal, t),
-                uv == null || other.uv == null ? null : new Vector2f((float) lerp(uv.x, other.uv.x, t),
-                        (float) lerp(uv.y, other.uv.y, t)));
+                uv == null || other.uv == null ? null : new Vector2f(lerp(uv.x, other.uv.x, t),
+                        lerp(uv.y, other.uv.y, t)));
     }
 
     private static double lerp(double a, double b, double t) {
@@ -33,7 +33,7 @@ public record ClipVertex(double x, double y, double z, double w,
     }
 
     private static Vector3f lerp(Vector3f a, Vector3f b, double t) {
-        return new Vector3f((float) lerp(a.x, b.x, t), (float) lerp(a.y, b.y, t), (float) lerp(a.z, b.z, t));
+        return new Vector3f(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
     }
 
     public RasterVertex project(int width, int height) {

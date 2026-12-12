@@ -20,9 +20,9 @@ class ShadingTest {
     private static final Vector3f ZERO = new Vector3f(0, 0, 0);
     private static final Vector3f NORMAL = new Vector3f(0, 0, 1);
 
-    private static float[][] depth() {
-        float[][] result = new float[8][8];
-        for (var column : result) Arrays.fill(column, Float.POSITIVE_INFINITY);
+    private static double[][] depth() {
+        double[][] result = new double[8][8];
+        for (var column : result) Arrays.fill(column, Double.POSITIVE_INFINITY);
         return result;
     }
 
