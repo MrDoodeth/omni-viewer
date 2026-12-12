@@ -59,11 +59,7 @@ public final class ModelTransform {
         for (Vector3f vertex : model.getVertices()) {
             vertices.add(GraphicConveyor.multiplyMatrix4ByVector3(matrix, vertex));
         }
-        Matrix3f linear = new Matrix3f(
-                matrix.at(0, 0), matrix.at(0, 1), matrix.at(0, 2),
-                matrix.at(1, 0), matrix.at(1, 1), matrix.at(1, 2),
-                matrix.at(2, 0), matrix.at(2, 1), matrix.at(2, 2)
-        );
+        Matrix3f linear = matrix.linear();
         boolean mirrored = linear.det() < 0;
         List<Vector3f> normals = new ArrayList<>(model.getNormalCount());
         try {

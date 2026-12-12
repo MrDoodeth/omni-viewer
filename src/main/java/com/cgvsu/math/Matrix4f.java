@@ -35,11 +35,10 @@ public class Matrix4f extends Matrix {
         return new Matrix4f(Matrix.identity(4));
     }
 
+    @Override
     public Matrix4f multiply(Matrix other) {
         if (other.rows != 4 || other.cols != 4) {
-            throw new MatrixMathException(
-                    "Можно умножить только матрицы 4х4"
-            );
+            throw new MatrixMathException("Можно умножить только матрицы 4х4");
         }
         return new Matrix4f(super.multiply(other));
     }

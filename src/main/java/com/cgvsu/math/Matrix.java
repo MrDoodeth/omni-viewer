@@ -18,6 +18,17 @@ public class Matrix {
         }
     }
 
+    public Matrix3f linear() {
+        if (this.rows < 3 || this.cols < 3) {
+            throw new MatrixMathException("Матрица должна иметь минимум 3 столбца и 3 строки");
+        }
+        return new Matrix3f(
+                this.at(0, 0), this.at(0, 1), this.at(0, 2),
+                this.at(1, 0), this.at(1, 1), this.at(1, 2),
+                this.at(2, 0), this.at(2, 1), this.at(2, 2)
+        );
+    }
+
     public double at(int y, int x) {
         return values[y][x];
     }
@@ -51,11 +62,11 @@ public class Matrix {
         return new Matrix(values);
     }
 
-    private Vector getRowAsVector(int y) {
+    public Vector getRowAsVector(int y) {
         return new Vector(this.values[y]);
     }
 
-    private Vector getColumnAsVector(int x) {
+    public Vector getColumnAsVector(int x) {
         double[] values = new double[this.rows];
         for (int y = 0; y < this.rows; y++) {
             values[y] = this.values[y][x];
@@ -89,6 +100,16 @@ public class Matrix {
             values[y] = this.getRowAsVector(y).dot(other);
         }
         return new Vector(values);
+    }
+
+    public Matrix3f divideByScalar(double other) {
+        double[][] values = new double[this.rows][this.cols];
+        for (int y = 0; y < values.length; y++) {
+            for (int x = 0; x < values[0].length; x++) {
+                values[y][x] = this.values[y][x] / other;
+            }
+        }
+        return new Matrix3f(new Matrix(values));
     }
 
     @Override
