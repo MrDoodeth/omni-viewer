@@ -5,10 +5,15 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
+import com.cgvsu.model.Polygon;
+import com.cgvsu.model.TriangulatedModel;
 import com.cgvsu.render_engine.raster_tri.Raster;
+import com.cgvsu.render_engine.raster_tri.RasterVertex;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.PixelWriter;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
 import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
@@ -46,51 +51,52 @@ public class RenderEngine {
     public static void render(GraphicsContext graphics, ViewportFrame frame, int wireframeRgb) {
         int width = (int) frame.width(), height = (int) frame.height();
         if (frame.model() == null || width <= 0 || height <= 0) return;
-        var mesh = preparedMeshes.prepare(frame.model());
-        var vertices = mesh.getVertices();
-        var normals = mesh.getNormals();
-        var modelMatrix = frame.modelMatrix();
-        var mvp = frame.modelViewProjection();
-        var normalMatrix = new NormalTransform(modelMatrix);
+        TriangulatedModel mesh = preparedMeshes.prepare(frame.model());//triangulate
+        List<Vector3f> vertices = mesh.getVertices();
+        List<Vector3f> normals = mesh.getNormals();
+        Matrix4f modelMatrix = frame.modelMatrix();
+        Matrix4f mvp = frame.modelViewProjection();
+        NormalTransform normalMatrix = new NormalTransform(modelMatrix);
         ClipVertex[] projected = new ClipVertex[vertices.size()];
         for (int i = 0; i < vertices.size(); i++) {
-            var v = vertices.get(i);
-            Vector3f world = transformPosition(modelMatrix, v);
+            Vector3f v = vertices.get(i);
+            Vector3f world = transformPosition(modelMatrix, v);//into world coordinates
             projected[i] = new ClipVertex(row(mvp, 0, v), row(mvp, 1, v), row(mvp, 2, v), row(mvp, 3, v),
                     world, normalMatrix.apply(normals.get(i)), null);
         }
-        float[][] depth = depth(width, height);
+        float[][] depth = depth(width, height);//z_buffer
         Texture texture = frame.texture() == null ? null : new Texture(frame.texture());
-        var pixels = graphics.getPixelWriter();
-        for (var triangle : mesh.getTriangles()) {
-            var corners = triangle.getVertexIndices();
-            var uvIndices = triangle.getTextureVertexIndices();
+        PixelWriter pixels = graphics.getPixelWriter();
+        for (Polygon triangle : mesh.getTriangles()) {
+            List<Integer> corners = triangle.getVertexIndices();
+            List<Integer> uvIndices = triangle.getTextureVertexIndices();
             ClipVertex[] points = new ClipVertex[3];
             for (int corner = 0; corner < 3; corner++) {
                 points[corner] = projected[corners.get(corner)];
                 if (uvIndices.size() == 3)
-                    points[corner] = points[corner].withUv(mesh.getTextureVertices().get(uvIndices.get(corner)));
+                    points[corner] = points[corner].withUv(mesh.getTextureVertices().get(uvIndices.get(corner)));//texture
             }
-            var polygon = HomogeneousClipper.triangle(points[0], points[1], points[2]);
+            List<ClipVertex> polygon = HomogeneousClipper.triangle(points[0], points[1], points[2]);//clip
             if (polygon.size() < 3) continue;
-            var a = polygon.getFirst().project(width, height);
+            RasterVertex a = polygon.getFirst().project(width, height);
             for (int i = 1; i < polygon.size() - 1; i++)
                 raster.drawTriangle(pixels, depth, a, polygon.get(i).project(width, height), polygon.get(i + 1).project(width, height),
                         frame.settings(), texture, frame.cameraPosition());
         }
 
         if (frame.settings().wireframe()) {
-            for (var polygon : frame.model().getPolygons()) {
-                var corners = polygon.getVertexIndices();
-                for (int i = 0; i < corners.size(); i++) {
-                    var start = projected[corners.get(i)];
-                    var end = projected[corners.get((i + 1) % corners.size())];
+            for (Polygon polygon : frame.model().getPolygons()) {
+                List<Integer> corners = polygon.getVertexIndices();
+                int size = corners.size();
+                for (int i = 0; i < size; i++) {
+                    ClipVertex start = projected[corners.get(i)];
+                    ClipVertex end = projected[corners.get((i + 1) % size)];
 
-                    var segment = HomogeneousClipper.line(start, end);
+                    List<ClipVertex> segment = HomogeneousClipper.line(start, end);
                     if (segment.isEmpty()) continue;
 
-                    var a = segment.get(0).project(width, height);
-                    var b = segment.get(1).project(width, height);
+                    RasterVertex a = segment.get(0).project(width, height);
+                    RasterVertex b = segment.get(1).project(width, height);
                     if (a != null && b != null) {
                         drawLineBresenham(pixels, depth, a, b, wireframeRgb);
                     }

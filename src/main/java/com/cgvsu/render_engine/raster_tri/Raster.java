@@ -33,8 +33,8 @@ public class Raster {
         for (int y = firstY; y <= lastY; y++) {
             double sampleY = y + .5, left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
             for (int edge = 0; edge < 3; edge++) {
-                var start = vertices[edge];
-                var end = vertices[(edge + 1) % 3];
+                RasterVertex start = vertices[edge];
+                RasterVertex end = vertices[(edge + 1) % 3];
                 if (start.y() == end.y() || sampleY < Math.min(start.y(), end.y()) || sampleY >= Math.max(start.y(), end.y()))
                     continue;
                 double t = (sampleY - start.y()) / (end.y() - start.y());
@@ -50,7 +50,6 @@ public class Raster {
                 double gamma = ((b.x() - a.x()) * (y + .5 - a.y()) - (b.y() - a.y()) * (x + .5 - a.x())) / area;
                 double alpha = 1 - beta - gamma;
                 if (alpha < -1e-10 || beta < -1e-10 || gamma < -1e-10) continue;
-                // NDC depth is affine in screen space, unlike UV, normals and world positions.
                 float z = (float) (alpha * a.z() + beta * b.z() + gamma * c.z());
                 if (!Float.isFinite(z) || z < -1 || z > 1 || z >= depth[x][y]) continue;
                 double wa = alpha * a.reciprocalW(), wb = beta * b.reciprocalW(), wc = gamma * c.reciprocalW();
@@ -86,12 +85,13 @@ public class Raster {
     private static boolean finite(Vector3f p) {
         return p != null && Float.isFinite(p.x) && Float.isFinite(p.y) && Float.isFinite(p.z);
     }
+
     /**
      * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.
      * Employs an adaptive depth bias to eliminate Z-fighting artifacts.
      */
     public static void drawLineBresenham(PixelWriter pw, float[][] depth,
-                                          RasterVertex a, RasterVertex b, int color) {
+                                         RasterVertex a, RasterVertex b, int color) {
         int x0 = (int) Math.round(a.x());
         int y0 = (int) Math.round(a.y());
         int x1 = (int) Math.round(b.x());
