@@ -25,27 +25,6 @@ public class RenderEngine {
     private static float[][] depthBuffer = new float[0][0];
 
     /**
-     * Compatibility overloads keep their original wireframe-only behavior.
-     */
-    public static void render(GraphicsContext graphics, Camera camera, Model mesh, int width, int height) {
-        render(graphics, camera, mesh, rotateScaleTranslate(), width, height);
-    }
-
-    public static void render(GraphicsContext graphics, Camera camera, Model mesh, Matrix4f modelMatrix, int width, int height) {
-        if (width <= 0 || height <= 0) return;
-        Matrix4f mvp = camera.getProjectionMatrix().multiply(camera.getViewMatrix()).multiply(modelMatrix);
-        var points = mesh.getVertices().stream().map(v -> projectVertex(mvp, v, width, height)).toList();
-        for (var polygon : mesh.getPolygons()) {
-            var indices = polygon.getVertexIndices();
-            for (int i = 0; i < indices.size(); i++) {
-                var a = points.get(indices.get(i));
-                var b = points.get(indices.get((i + 1) % indices.size()));
-                if (a != null && b != null) graphics.strokeLine(a.x, a.y, b.x, b.y);
-            }
-        }
-    }
-
-    /**
      * Shared column-vector frame: geometry, picking, model transform and the active camera agree.
      */
     public static void render(GraphicsContext graphics, ViewportFrame frame, int wireframeRgb) {
@@ -112,12 +91,12 @@ public class RenderEngine {
     }
 
     private static Vector3f transformPosition(Matrix4f matrix, Vector3f v) {
-        return new Vector3f((float) row(matrix, 0, v), (float) row(matrix, 1, v), (float) row(matrix, 2, v));
+        return new Vector3f(row(matrix, 0, v), row(matrix, 1, v), row(matrix, 2, v));
     }
 
-    private static double row(Matrix4f m, int row, Vector3f v) {
-        return (double) m.at(row, 0) * v.x + (double) m.at(row, 1) * v.y
-                + (double) m.at(row, 2) * v.z + m.at(row, 3);
+    private static float row(Matrix4f m, int row, Vector3f v) {
+        return  m.at(row, 0) * v.x +  m.at(row, 1) * v.y
+                +  m.at(row, 2) * v.z + m.at(row, 3);
     }
 
     static Vector2f projectVertex(Matrix4f matrix, Vector3f vertex, int width, int height) {

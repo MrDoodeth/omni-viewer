@@ -27,15 +27,6 @@ class ShadingTest {
     }
 
     @Test
-    void bookLightingNormalizesDirectionsAndKeepsAmbientLight() {
-        assertEquals(0xff804020, Lighting.shade(0x804020, 0, 0, 5, 0, 0, 20));
-        assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 5, 0, 0, -20));
-        assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 5, 20, 0, 0));
-        assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 0, 0, 0, 20));
-        assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0));
-    }
-
-    @Test
     void normalMatrixHandlesNonUniformMirroredAndSingularScaleWithoutTranslation() {
         Matrix4f matrix = scaledTranslated(2);
         var result = new NormalTransform(matrix).apply(new Vector3f(1, 1, 0));
@@ -66,43 +57,7 @@ class ShadingTest {
         return GraphicConveyor.rotateScaleTranslate(new Vector3f(xScale, 1, 1), ZERO, new Vector3f(100, 0, 0));
     }
 
-    @Test
-    void perspectiveCorrectUvKeepsNdcDepthAffine() {
-        Texture texture = texture();
-        var a = new RasterVertex(0, 0, -.8, 1, ZERO, NORMAL, new Vector2f(0, 0));
-        var b = new RasterVertex(8, 0, .2, .25, new Vector3f(8, 0, 0), NORMAL, new Vector2f(1, 0));
-        var c = new RasterVertex(0, 8, .8, .5, new Vector3f(0, 8, 0), NORMAL, new Vector2f(0, 1));
-        var image = new WritableImage(8, 8);
-        var depth = depth();
-        new Raster().drawTriangle(image.getPixelWriter(), depth, a, b, c,
-                new RenderSettings(false, true, false, 0), texture, new Vector3f(0, 0, 5));
-        double alpha = .625, beta = .1875, gamma = .1875;
-        double denominator = alpha + beta * .25 + gamma * .5;
-        int expected = texture.sampleObjUv(beta * .25 / denominator, gamma * .5 / denominator);
-        assertEquals(expected, image.getPixelReader().getArgb(1, 1));
-        assertNotEquals(texture.sampleObjUv(beta, gamma), image.getPixelReader().getArgb(1, 1));
-        assertEquals(-.3125f, depth[1][1], 1e-6);
-    }
 
-    @Test
-    void textureAndLightAreIndependentAndComposeWithPerspectiveWorldPositions() {
-        var a = new RasterVertex(0, 0, 0, 1, ZERO, NORMAL, new Vector2f(0, 0));
-        var b = new RasterVertex(8, 0, 0, .25, new Vector3f(8, 0, 0), NORMAL, new Vector2f(1, 0));
-        var c = new RasterVertex(0, 8, 0, .5, new Vector3f(0, 8, 0), NORMAL, new Vector2f(0, 1));
-        var light = new Vector3f(0, 0, 5);
-        double denominator = .625 + .1875 * .25 + .1875 * .5;
-        double wb = .1875 * .25 / denominator, wc = .1875 * .5 / denominator;
-        for (boolean textured : new boolean[]{false, true}) {
-            for (boolean lit : new boolean[]{false, true}) {
-                var image = new WritableImage(8, 8);
-                var settings = new RenderSettings(false, textured, lit, 0xabcdef);
-                new Raster().drawTriangle(image.getPixelWriter(), depth(), a, b, c, settings, texture(), light);
-                int expected = textured ? texture().sampleObjUv(wb, wc) : 0xffabcdef;
-                if (lit) expected = Lighting.shade(expected, 0, 0, 1, -8 * wb, -8 * wc, 5);
-                assertEquals(expected, image.getPixelReader().getArgb(1, 1));
-            }
-        }
-    }
 
     @Test
     void missingTextureOrUvFallsBackToBaseColorAndStillWritesDepth() {

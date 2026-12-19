@@ -16,9 +16,9 @@ public final class HomogeneousClipper {
         for (int plane = 0; plane < 6 && !polygon.isEmpty(); plane++) {
             List<ClipVertex> next = new ArrayList<>();
             ClipVertex previous = polygon.getLast();
-            double previousDistance = distance(previous, plane);
+            float previousDistance = distance(previous, plane);
             for (ClipVertex current : polygon) {
-                double currentDistance = distance(current, plane);
+                float currentDistance = distance(current, plane);
                 if ((previousDistance >= 0) != (currentDistance >= 0))
                     next.add(previous.interpolate(current, previousDistance / (previousDistance - currentDistance)));
                 if (currentDistance >= 0) next.add(current);
@@ -33,7 +33,7 @@ public final class HomogeneousClipper {
     public static List<ClipVertex> line(ClipVertex a, ClipVertex b) {
         if (a == null || b == null || !a.finite() || !b.finite()) return List.of();
         for (int plane = 0; plane < 6; plane++) {
-            double da = distance(a, plane), db = distance(b, plane);
+            float da = distance(a, plane), db = distance(b, plane);
             if (da < 0 && db < 0) return List.of();
             if ((da >= 0) != (db >= 0)) {
                 ClipVertex intersection = a.interpolate(b, da / (da - db));
@@ -44,7 +44,7 @@ public final class HomogeneousClipper {
         return List.of(a, b);
     }
 
-    private static double distance(ClipVertex vertex, int plane) {
+    private static float distance(ClipVertex vertex, int plane) {
         return switch (plane) {
             case 0 -> vertex.w() + vertex.x();
             case 1 -> vertex.w() - vertex.x();
