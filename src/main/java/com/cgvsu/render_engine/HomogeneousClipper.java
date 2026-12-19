@@ -45,7 +45,7 @@ public final class HomogeneousClipper {
     }
 
     private static float distance(ClipVertex vertex, int plane) {
-        return switch (plane) {
+        return (float) switch (plane) {
             case 0 -> vertex.w() + vertex.x();
             case 1 -> vertex.w() - vertex.x();
             case 2 -> vertex.w() + vertex.y();

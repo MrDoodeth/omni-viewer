@@ -15,7 +15,7 @@ import javafx.scene.paint.Color;
 public class Raster {
     private static final Vector3f ZERO = new Vector3f(0, 0, 0);
 
-    public void drawSolidTriangle(PixelWriter writer, float[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
+    public void drawSolidTriangle(PixelWriter writer, double[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
         drawTriangle(writer, depth, solid(a), solid(b), solid(c), new RenderSettings(false, false, false, rgb), null, ZERO);
     }
 
@@ -23,39 +23,39 @@ public class Raster {
         return new RasterVertex(p.x, p.y, p.z, 1, ZERO, ZERO, null);
     }
 
-    public void drawTriangle(PixelWriter writer, float[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
+    public void drawTriangle(PixelWriter writer, double[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
                              RenderSettings settings, Texture texture, Vector3f light) {
         if (depth.length == 0 || depth[0].length == 0 || !finite(a) || !finite(b) || !finite(c)) return;
-        float area = (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
-        if (area == 0 || !Float.isFinite(area)) return;
+        double area = (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
+        if (area == 0 || !Double.isFinite(area)) return;
 
         boolean textured = settings.texture() && texture != null && a.uv() != null && b.uv() != null && c.uv() != null;
         int firstY = Math.max(0, (int) Math.ceil(Math.min(a.y(), Math.min(b.y(), c.y())) - .5));
         int lastY = Math.min(depth[0].length - 1, (int) Math.floor(Math.max(a.y(), Math.max(b.y(), c.y())) - .5));
         RasterVertex[] vertices = {a, b, c};
         for (int y = firstY-2; y <= lastY+2; y++) {
-            float sampleY = (float) (y + .5), left = Float.POSITIVE_INFINITY, right = Float.NEGATIVE_INFINITY;
+            double sampleY = (double) (y + .5), left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
             for (int edge = 0; edge < 3; edge++) {
                 RasterVertex start = vertices[edge];
                 RasterVertex end = vertices[(edge + 1) % 3];
                 if (start.y() == end.y() || sampleY < Math.min(start.y(), end.y()) || sampleY >= Math.max(start.y(), end.y()))
                     continue;
-                float t = (sampleY - start.y()) / (end.y() - start.y());
-                float x = start.x() * (1 - t) + end.x() * t;
+                double t = (sampleY - start.y()) / (end.y() - start.y());
+                double x = start.x() * (1 - t) + end.x() * t;
                 left = Math.min(left, x);
                 right = Math.max(right, x);
             }
-            if (!Float.isFinite(left) || !Float.isFinite(right)) continue;
+            if (!Double.isFinite(left) || !Double.isFinite(right)) continue;
             int firstX = Math.max(0, (int) Math.ceil(left - .5));
             int lastX = Math.min(depth.length - 1, (int) Math.floor(right - .5));
             for (int x = firstX-2; x <= lastX+2; x++) {
                 BarycentricCoords bc = BarycentricCoords.of(x, y, a.getCoords(), b.getCoords(), c.getCoords());
                 if (bc.alpha() < -1e-10 || bc.beta() < -1e-10 || bc.gamma() < -1e-10) continue;
-                float z = interpolate(bc, a.z(), b.z(), c.z());
-                if (!Float.isFinite(z) || z < -1 || z > 1 || z > depth[x][y]) continue;
+                double z = interpolate(bc, a.z(), b.z(), c.z());
+                if (!Double.isFinite(z) || z < -1 || z > 1 || z > depth[x][y]) continue;
                 bc.reciprocalWChange(a.reciprocalW(), b.reciprocalW(), c.reciprocalW());
-                float len = bc.len();
-                if (!Float.isFinite(len) || len <= 0) continue;
+                double len = bc.len();
+                if (!Double.isFinite(len) || len <= 0) continue;
                 bc.normalize();
                 int color = settings.baseColorRgb();
                 if (textured) {
@@ -75,25 +75,25 @@ public class Raster {
     }
 
     private static boolean finite(RasterVertex p) {
-        return p != null && Float.isFinite(p.x()) && Float.isFinite(p.y()) && Float.isFinite(p.z())
-                && Float.isFinite(p.reciprocalW()) && p.reciprocalW() > 0 && finite(p.position()) && finite(p.normal())
-                && (p.uv() == null || Float.isFinite(p.uv().x) && Float.isFinite(p.uv().y));
+        return p != null && Double.isFinite(p.x()) && Double.isFinite(p.y()) && Double.isFinite(p.z())
+                && Double.isFinite(p.reciprocalW()) && p.reciprocalW() > 0 && finite(p.position()) && finite(p.normal())
+                && (p.uv() == null || Double.isFinite(p.uv().x) && Double.isFinite(p.uv().y));
     }
 
     private static boolean finite(Vector3f p) {
-        return p != null && Float.isFinite(p.x) && Float.isFinite(p.y) && Float.isFinite(p.z);
+        return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z);
     }
 
     /**
      * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.
      * Employs an adaptive depth bias to eliminate Z-fighting artifacts.
      */
-    public static void drawLineBresenham(PixelWriter pw, float[][] depth,
+    public static void drawLineBresenham(PixelWriter pw, double[][] depth,
                                          RasterVertex a, RasterVertex b, int color) {
-        int x0 = Math.round(a.x());
-        int y0 = Math.round(a.y());
-        int x1 = Math.round(b.x());
-        int y1 = Math.round(b.y());
+        int x0 = (int) Math.round(a.x());
+        int y0 = (int) Math.round(a.y());
+        int x1 = (int) Math.round(b.x());
+        int y1 = (int) Math.round(b.y());
 
         int dx = Math.abs(x1 - x0);
         int dy = Math.abs(y1 - y0);
@@ -104,22 +104,22 @@ public class Raster {
         int steps = Math.max(dx, dy);
         if (steps == 0) return;
 
-        float z0 = a.z();
-        float z1 = b.z();
+        double z0 = a.z();
+        double z1 = b.z();
 
-        float dzTotal = Math.abs(z1 - z0);
+        double dzTotal = Math.abs(z1 - z0);
 
         int step = 0;
         while (true) {
-            float t = (float) step / steps;
-            float z = z0 + (z1 - z0) * t;
+            double t = (double) step / steps;
+            double z = z0 + (z1 - z0) * t;
 
             if (x0 >= 0 && x0 < depth.length && y0 >= 0 && y0 < depth[0].length) {
-                float currentDepth = depth[x0][y0];
+                double currentDepth = depth[x0][y0];
 
-                float tolerance = 1e-4f;
+                double tolerance = 1e-4f;
 
-                float stepDz = (steps > 0) ? (dzTotal / steps) : 0;
+                double stepDz = (steps > 0) ? (dzTotal / steps) : 0;
                 tolerance += stepDz * 1.5f;
 
                 tolerance += Math.abs(z) * 1e-5f;
@@ -144,7 +144,7 @@ public class Raster {
             step++;
         }
     }
-    private float interpolate(BarycentricCoords bc, float a1, float a2, float a3){
+    private double interpolate(BarycentricCoords bc, double a1, double a2, double a3){
         return (bc.alpha()*a1+bc.beta()*a2+bc.gamma()*a3);
     }
     private Vector2f interpolatePoints2(Vector2f a, Vector2f b, Vector2f c, BarycentricCoords bc){
@@ -153,24 +153,24 @@ public class Raster {
         return new Vector2f(x, y);
     }
     private Vector3f interpolatePoints3(Vector3f a, Vector3f b, Vector3f c, BarycentricCoords bc){
-        float x =  (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
-        float y =  (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
-        float z = (bc.alpha()*a.z+ bc.beta()*b.z+bc.gamma()*c.z);
-        return new Vector3f(x, y, z);
+        double x =  (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
+        double y =  (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
+        double z = (bc.alpha()*a.z+ bc.beta()*b.z+bc.gamma()*c.z);
+        return new Vector3f((float) x, (float) y, (float) z);
     }
-    private Color mulColByNum(Color color, float num){
+    private Color mulColByNum(Color color, double num){
         return Color.rgb((int) (color.getRed()*num*255), (int) (color.getGreen()*num*255), (int) (color.getBlue()*num*255));
     }
 
-    private float linearInterpolate(float x1, float x2, float t) {
+    private double linearInterpolate(double x1, double x2, double t) {
         return x1 + (x2 - x1) * Math.clamp(t, 0, 1);
     }
 
-    private Color colorInterpolate(Color c1, Color c2, float t) {
+    private Color colorInterpolate(Color c1, Color c2, double t) {
         return Color.rgb(
-                (int) (linearInterpolate((float) c1.getRed(), (float) c2.getRed(), t) * 255),
-                (int) (linearInterpolate((float) c1.getGreen(), (float) c2.getGreen(), t) * 255),
-                (int) (linearInterpolate((float) c1.getBlue(), (float) c2.getBlue(), t) * 255)
+                (int) (linearInterpolate((double) c1.getRed(), (double) c2.getRed(), t) * 255),
+                (int) (linearInterpolate((double) c1.getGreen(), (double) c2.getGreen(), t) * 255),
+                (int) (linearInterpolate((double) c1.getBlue(), (double) c2.getBlue(), t) * 255)
         );
     }
 
@@ -185,7 +185,7 @@ public class Raster {
         );
     }
 
-    private Color withOpacity(Color color, float opacity) {
+    private Color withOpacity(Color color, double opacity) {
         return Color.rgb(
                 (int) (color.getRed() * 255),
                 (int) (color.getGreen() * 255),
