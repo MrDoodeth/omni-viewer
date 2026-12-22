@@ -6,8 +6,13 @@ import com.cgvsu.scene.SceneLight;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+
+import java.math.BigDecimal;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 public final class LightsPanel {
     private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
@@ -35,11 +40,13 @@ public final class LightsPanel {
     private SceneLight selected;
     private Runnable changed;
     private boolean updating;
+    private final Map<TextField, String> displayedValues = new IdentityHashMap<>();
 
     @FXML
     private void initialize() {
         for (TextField field : new TextField[]{intensity, positionX, positionY, positionZ}) {
             field.setOnAction(event -> applyNumber(field, false));
+            field.addEventFilter(ScrollEvent.SCROLL, event -> scroll(field, event));
             field.focusedProperty().addListener((o, was, focused) -> {
                 if (was && !focused) applyNumber(field, true);
             });
@@ -80,11 +87,11 @@ public final class LightsPanel {
         boolean wasUpdating = updating;
         updating = true;
         try {
-            intensity.setText(Double.toString(selected.getIntensity()));
+            showNumber(intensity, selected.getIntensity());
             var position = selected.getPosition();
-            positionX.setText(Double.toString(position.x));
-            positionY.setText(Double.toString(position.y));
-            positionZ.setText(Double.toString(position.z));
+            showNumber(positionX, position.x);
+            showNumber(positionY, position.y);
+            showNumber(positionZ, position.z);
             for (var field : new TextField[]{intensity, positionX, positionY, positionZ}) {
                 field.pseudoClassStateChanged(INVALID, false);
                 if (field != intensity) field.setDisable(selected.isFollowCamera());
@@ -94,8 +101,43 @@ public final class LightsPanel {
         }
     }
 
+    private void showNumber(TextField field, double value) {
+        String text = DecimalDisplay.format(value);
+        displayedValues.put(field, text);
+        field.setText(text);
+    }
+
+    private double valueOf(TextField field) {
+        if (field == intensity) return selected.getIntensity();
+        var position = selected.getPosition();
+        return field == positionX ? position.x : field == positionY ? position.y : position.z;
+    }
+
+    private void scroll(TextField field, ScrollEvent event) {
+        if (!field.isFocused() || field.isDisabled() || updating || selected == null
+                || event.isControlDown() || event.isAltDown() || event.isMetaDown()
+                || event.isInertia() || event.isDirect()) return;
+        double delta = event.getDeltaY() != 0 ? event.getDeltaY() : event.isShiftDown() ? event.getDeltaX() : 0;
+        if (!Double.isFinite(delta) || delta == 0) return;
+        event.consume();
+        try {
+            double value = field.getText().equals(displayedValues.get(field))
+                    ? valueOf(field) : Double.parseDouble(field.getText().trim());
+            if (!Double.isFinite(value)) throw new NumberFormatException();
+            BigDecimal step = BigDecimal.valueOf(event.isShiftDown() ? 1 : .1);
+            BigDecimal next = BigDecimal.valueOf(value).add(delta > 0 ? step : step.negate());
+            if (field == intensity) next = next.max(BigDecimal.ZERO).min(BigDecimal.TEN);
+            if (!Double.isFinite(next.doubleValue())) throw new NumberFormatException();
+            field.setText(next.stripTrailingZeros().toPlainString());
+            applyNumber(field, false);
+        } catch (NumberFormatException failure) {
+            field.pseudoClassStateChanged(INVALID, true);
+        }
+    }
+
     private void applyNumber(TextField field, boolean revert) {
         if (updating || selected == null || field.isDisabled()) return;
+        if (field.getText().equals(displayedValues.get(field))) return;
         try {
             double value = Double.parseDouble(field.getText().trim());
             if (!Double.isFinite(value)) throw new IllegalArgumentException();

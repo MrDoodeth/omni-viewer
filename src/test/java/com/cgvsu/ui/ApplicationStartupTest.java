@@ -16,6 +16,7 @@ import javafx.concurrent.WorkerStateEvent;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -185,11 +187,11 @@ class ApplicationStartupTest {
                 var second = view.add(TRIANGLE);
                 view.select(first);
                 assertSame(first, view.active());
-                assertEquals("2.0", view.<TextField>node("positionX").getText());
+                assertEquals("2.00", view.<TextField>node("positionX").getText());
                 assertEquals("first.png", view.<Label>node("textureName").getText());
                 assertTrue(view.<CheckBox>node("renderTexture").isSelected());
                 view.select(second);
-                assertEquals("0.0", view.<TextField>node("positionX").getText());
+                assertEquals("0.00", view.<TextField>node("positionX").getText());
                 assertEquals("No texture", view.<Label>node("textureName").getText());
                 assertTrue(view.<CheckBox>node("renderTexture").isDisabled());
             }
@@ -706,7 +708,7 @@ class ApplicationStartupTest {
     @Test
     void fxmlPanelsRemainStandaloneAndLayoutResizes() throws Exception {
         onFx(() -> {
-            for (String file : List.of("models", "lights", "geometry-editor", "transform-panel", "scene-settings", "export-options")) {
+            for (String file : List.of("models", "lights", "cameras", "geometry-editor", "transform-panel", "scene-settings", "export-options")) {
                 FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/" + file + ".fxml"));
                 assertNotNull(loader.load());
                 assertNotNull(loader.getController());
@@ -739,6 +741,190 @@ class ApplicationStartupTest {
                 }
                 assertEquals(2.1, object.getTransform().getScale().x);
                 assertEquals(1, object.getTransform().getScale().y);
+            }
+            return null;
+        });
+    }
+
+    private static List<String> panelTitles(Parent container) {
+        List<String> titles = new ArrayList<>();
+        for (var child : container.getChildrenUnmodifiable()) {
+            if (child instanceof TitledPane pane) titles.add(pane.getText());
+            else if (child instanceof Parent nested) titles.addAll(panelTitles(nested));
+        }
+        return titles;
+    }
+
+    private static void wheel(TextField field, double dx, double dy, boolean shift, boolean control,
+                              boolean direct, boolean inertia) {
+        Event.fireEvent(field, new ScrollEvent(ScrollEvent.SCROLL, 0, 0, 0, 0,
+                shift, control, false, false, direct, inertia, dx, dy, dx, dy,
+                ScrollEvent.HorizontalTextScrollUnits.NONE, 0, ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+    }
+
+    @Test
+    void decimalFieldsShowTwoPlacesWithoutLosingStoredPrecision() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var object = view.add(TRIANGLE);
+                var transform = view.<TextField>node("positionX");
+                transform.requestFocus();
+                transform.setText("1.23456789012345");
+                Event.fireEvent(transform, new ActionEvent());
+                assertEquals("1.23", transform.getText());
+                assertEquals(1.23456789012345, object.getTransform().getTranslation().x);
+                view.<TextField>node("positionY").requestFocus();
+                assertEquals(1.23456789012345, object.getTransform().getTranslation().x);
+                transform.requestFocus();
+                wheel(transform, 0, 40, false, false, false, false);
+                assertEquals("1.33", transform.getText());
+                assertEquals(1.33456789012345, object.getTransform().getTranslation().x, 1e-14);
+
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                var x = view.<TextField>node("lightX");
+                x.requestFocus();
+                x.setText("2.3456789012345");
+                Event.fireEvent(x, new ActionEvent());
+                assertEquals("2.35", x.getText());
+                view.<TextField>node("lightY").requestFocus();
+                assertEquals(2.3456789012345, light.getPosition().x);
+                x.requestFocus();
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals("2.45", x.getText());
+                assertEquals(2.4456789012345, light.getPosition().x, 1e-14);
+                assertEquals("1.00", view.<TextField>node("lightIntensity").getText());
+                assertEquals("0.00", view.<TextField>node("rotationX").getText());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void activeModelOverlayFollowsSelectionAndDoesNotInterceptMouse() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var label = view.<Label>node("activeModelOverlay");
+                assertFalse(label.isVisible());
+                assertTrue(label.isMouseTransparent());
+                var first = view.add(TRIANGLE);
+                assertTrue(label.isVisible());
+                assertEquals("Active: " + first.getDisplayName(), label.getText());
+                var second = view.add(TRIANGLE);
+                assertEquals("Active: " + second.getDisplayName(), label.getText());
+                view.select(first);
+                assertEquals("Active: " + first.getDisplayName(), label.getText());
+                view.button("removeModel");
+                assertEquals("Active: " + second.getDisplayName(), label.getText());
+                view.button("removeModel");
+                assertFalse(label.isVisible());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void sidebarGroupsModelSettingsBeforeLightsAndCamerasWithoutFooterOrModelCaption() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                BorderPane root = (BorderPane) view.stage.getScene().getRoot();
+                assertNull(root.getBottom());
+                assertNull(view.node("activeModelName"));
+                var sidebar = (Parent) ((ScrollPane) root.getRight()).getContent();
+                assertEquals(List.of("Models", "Transform", "Texture", "Rendering", "Lights", "Cameras"), panelTitles(sidebar));
+                var sceneGroup = (javafx.scene.layout.VBox) sidebar.getChildrenUnmodifiable().getLast();
+                assertEquals(0, sceneGroup.getPadding().getTop());
+                view.add(TRIANGLE);
+                assertNull(view.node("activeModelName"));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void focusedLightCoordinatesStepWithWheelAndShiftIncludingHorizontalScroll() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                for (String id : List.of("lightX", "lightY", "lightZ")) {
+                    var field = view.<TextField>node(id);
+                    field.requestFocus();
+                    field.setText("0");
+                    Event.fireEvent(field, new ActionEvent());
+                    wheel(field, 0, 40, false, false, false, false);
+                    assertEquals(.1, Double.parseDouble(field.getText()));
+                    wheel(field, 40, 0, true, false, false, false);
+                    assertEquals(1.1, Double.parseDouble(field.getText()));
+                    wheel(field, 0, -40, false, false, false, false);
+                    assertEquals(1, Double.parseDouble(field.getText()));
+                }
+                assertEquals(new Vector3f(1, 1, 1), light.getPosition());
+                var x = view.<TextField>node("lightX");
+                x.requestFocus();
+                x.setText("-2");
+                Event.fireEvent(x, new ActionEvent());
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals(-1.9, light.getPosition().x);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void lightIntensityWheelClampsAtZeroAndTenAndKeepsInvalidInput() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var light = view.scene().getLights().getFirst();
+                var field = view.<TextField>node("lightIntensity");
+                field.requestFocus();
+                wheel(field, 0, 40, false, false, false, false);
+                assertEquals(1.1, light.getIntensity());
+                wheel(field, 0, 40, true, false, false, false);
+                assertEquals(2.1, light.getIntensity());
+                field.setText("9.95");
+                Event.fireEvent(field, new ActionEvent());
+                wheel(field, 0, 40, false, false, false, false);
+                assertEquals(10, light.getIntensity());
+                wheel(field, 0, 40, true, false, false, false);
+                assertEquals(10, light.getIntensity());
+                field.setText("0.05");
+                Event.fireEvent(field, new ActionEvent());
+                wheel(field, 0, -40, false, false, false, false);
+                assertEquals(0, light.getIntensity());
+                wheel(field, 0, -40, true, false, false, false);
+                assertEquals(0, light.getIntensity());
+                field.setText("NaN");
+                wheel(field, 0, 40, false, false, false, false);
+                assertEquals("NaN", field.getText());
+                assertEquals(0, light.getIntensity());
+                assertTrue(field.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("invalid")));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void lightWheelIgnoresUnfocusedDisabledAndModifiedOrTouchScroll() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                var x = view.<TextField>node("lightX");
+                var intensity = view.<TextField>node("lightIntensity");
+                intensity.requestFocus();
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals(0, light.getPosition().x);
+                x.requestFocus();
+                wheel(x, 0, 40, false, true, false, false);
+                wheel(x, 0, 40, false, false, true, false);
+                wheel(x, 0, 40, false, false, false, true);
+                assertEquals(0, light.getPosition().x);
+                view.<CheckBox>node("lightFollowCamera").fire();
+                assertTrue(x.isDisabled());
+                var position = light.getPosition();
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals(position, light.getPosition());
             }
             return null;
         });

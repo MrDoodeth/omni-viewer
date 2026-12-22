@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.canvas.Canvas?>
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.*?>
@@ -33,6 +33,11 @@
                 <StackPane fx:id="viewport" styleClass="scene-viewport" minWidth="0" minHeight="0">
                     <!-- Canvas follows viewport size; its previous size must not constrain the layout. -->
                     <Canvas fx:id="canvas" managed="false"/>
+                    <Label fx:id="activeModelOverlay" id="activeModelOverlay" visible="false"
+                           mouseTransparent="true" maxWidth="220" textOverrun="ELLIPSIS"
+                           StackPane.alignment="TOP_LEFT" styleClass="active-model-overlay">
+                        <StackPane.margin><Insets top="10" left="10"/></StackPane.margin>
+                    </Label>
                     <Label fx:id="emptySceneHint" text="Load an OBJ model"
                            mouseTransparent="true"
                            styleClass="empty-scene-hint"/>
@@ -46,26 +51,18 @@
             <content>
                 <VBox spacing="4" minWidth="0">
                     <fx:include fx:id="models" source="models.fxml"/>
-                    <Label fx:id="activeModelName" id="activeModelName" wrapText="true" styleClass="caption"/>
                     <TitledPane text="Transform" animated="false">
                         <content>
                             <fx:include fx:id="transformPanel" source="transform-panel.fxml"/>
                         </content>
                     </TitledPane>
                     <fx:include fx:id="sceneSettings" source="scene-settings.fxml"/>
-                    <fx:include fx:id="lights" source="lights.fxml"/>
+                    <VBox spacing="4" minWidth="0">
+                        <fx:include fx:id="lights" source="lights.fxml"/>
+                        <fx:include fx:id="cameras" source="cameras.fxml"/>
+                    </VBox>
                 </VBox>
             </content>
         </ScrollPane>
     </right>
-    <bottom>
-        <HBox alignment="CENTER_LEFT" spacing="4"
-              styleClass="status-bar">
-            <padding>
-                <Insets top="2" right="4" bottom="2" left="4"/>
-            </padding>
-            <Label text="WASD move · Q/E down/up · RMB look · Wheel move · X delete in Edit Mode"
-                   wrapText="true" styleClass="caption"/>
-        </HBox>
-    </bottom>
 </BorderPane>

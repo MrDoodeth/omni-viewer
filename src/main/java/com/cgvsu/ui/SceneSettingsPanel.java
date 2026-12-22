@@ -1,7 +1,6 @@
 package com.cgvsu.ui;
 
 import com.cgvsu.scene.RenderSettings;
-import com.cgvsu.scene.SceneCamera;
 import com.cgvsu.scene.SceneDocument;
 import com.cgvsu.scene.SceneModel;
 import javafx.fxml.FXML;
@@ -27,29 +26,19 @@ public final class SceneSettingsPanel {
     private Button loadTexture;
     @FXML
     private Button removeTexture;
-    @FXML
-    private ComboBox<SceneCamera> cameras;
-    @FXML
-    private Button addCamera;
-    @FXML
-    private Button deleteCamera;
-    private SceneDocument document;
     private SceneModel model;
     private Runnable changed;
-    private Runnable cameraChanged;
     private Runnable openTexture;
     private boolean updating;
 
-    void attach(Runnable changed, Runnable cameraChanged, Runnable openTexture) {
+    void attach(Runnable changed, Runnable openTexture) {
         this.changed = changed;
-        this.cameraChanged = cameraChanged;
         this.openTexture = openTexture;
     }
 
     void showScene(SceneDocument scene) {
         updating = true;
         try {
-            document = scene;
             model = scene.getActiveModel();
             var settings = model == null ? RenderSettings.DEFAULT : model.getRenderSettings();
             wireframe.setSelected(settings.wireframe());
@@ -72,11 +61,6 @@ public final class SceneSettingsPanel {
             textureName.setTooltip(image == null ? null : new Tooltip(image.path().toString()));
             loadTexture.setDisable(!available);
             removeTexture.setDisable(!available || image == null);
-            cameras.getItems().setAll(scene.getCameras());
-            cameras.getSelectionModel().select(scene.getActiveCamera());
-            cameras.setDisable(false);
-            addCamera.setDisable(false);
-            deleteCamera.setDisable(scene.getCameras().size() == 1);
         } finally {
             updating = false;
         }
@@ -104,25 +88,5 @@ public final class SceneSettingsPanel {
         changed.run();
     }
 
-    @FXML
-    private void onSelectCamera() {
-        if (updating || document == null || cameras.isDisabled() || cameras.getValue() == null) return;
-        document.selectCamera(cameras.getValue());
-        cameraChanged.run();
-    }
-
-    @FXML
-    private void onAddCamera() {
-        if (addCamera.isDisabled()) return;
-        document.addCamera();
-        cameraChanged.run();
-    }
-
-    @FXML
-    private void onDeleteCamera() {
-        if (deleteCamera.isDisabled()) return;
-        document.removeActiveCamera();
-        cameraChanged.run();
-    }
 
 }

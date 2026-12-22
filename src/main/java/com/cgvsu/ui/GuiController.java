@@ -34,11 +34,13 @@ public class GuiController {
     @FXML
     private Label emptySceneHint;
     @FXML
+    private Label activeModelOverlay;
+    @FXML
     private ModelsPanel modelsController;
     @FXML
     private LightsPanel lightsController;
     @FXML
-    private Label activeModelName;
+    private CamerasPanel camerasController;
     @FXML
     private MenuItem loadModelMenuItem;
     @FXML
@@ -116,10 +118,11 @@ public class GuiController {
             sceneViewport.render();
         });
         cameraInput = new CameraInput(viewport, scene);
-        sceneSettingsController.attach(this::refreshSceneControls, () -> {
+        sceneSettingsController.attach(this::refreshSceneControls, this::openTextureChooser);
+        camerasController.attach(scene, () -> {
             cameraInput.reset();
             refreshSceneControls();
-        }, this::openTextureChooser);
+        });
         geometryEditorController.attach(viewport, canvas, scene, sceneViewport::depthAt, this::refreshSceneControls);
         sceneViewport.setEditor(geometryEditorController);
         modelsController.attach(scene, () -> {
@@ -148,13 +151,15 @@ public class GuiController {
 
     void refreshSceneControls() {
         SceneModel active = scene.getActiveModel();
+        activeModelOverlay.setText(active == null ? "" : "Active: " + active.getDisplayName());
+        activeModelOverlay.setVisible(active != null);
         SceneUiState state = SceneUiState.capture(active);
         modelsController.refresh(fileOperations != null && fileOperations.isLoading());
         loadModelMenuItem.setDisable(fileOperations != null && fileOperations.isLoading());
         saveModelMenuItem.setDisable(scene.getModels().stream().noneMatch(model -> SceneUiState.capture(model).canSave()));
-        activeModelName.setText(active == null ? "No model selected" : active.getDisplayName());
         transformPanelController.showModel(active, !state.canTransform());
         sceneSettingsController.showScene(scene);
+        camerasController.refresh();
         geometryEditorController.refresh(state);
         emptySceneHint.setVisible(scene.getModels().stream().noneMatch(SceneModel::isVisible));
         emptySceneHint.setText(fileOperations != null && fileOperations.isLoading() ? "Loading model…"

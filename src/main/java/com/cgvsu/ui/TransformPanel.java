@@ -39,6 +39,7 @@ public final class TransformPanel {
     private TextField positionZ;
     private Runnable changed;
     private TextField[][] fields;
+    private String[][] displayedValues = new String[3][3];
     private SceneModel document;
     private Model model;
     private boolean updating;
@@ -83,7 +84,10 @@ public final class TransformPanel {
                 model = selectedModel;
                 for (int group = 0; group < 3; group++) {
                     for (int axis = 0; axis < 3; axis++) {
-                        if (selected == null) fields[group][axis].clear();
+                        if (selected == null) {
+                            fields[group][axis].clear();
+                            displayedValues[group][axis] = null;
+                        }
                         else showValue(group, axis);
                     }
                 }
@@ -105,7 +109,8 @@ public final class TransformPanel {
         event.consume(); // Step the value instead of scrolling the surrounding panel.
         String nextText;
         try {
-            double value = Double.parseDouble(field.getText().trim());
+            double value = field.getText().equals(displayedValues[group][axis])
+                    ? displayedValue(group, axis) : Double.parseDouble(field.getText().trim());
             if (!Double.isFinite(value)) throw new NumberFormatException();
             BigDecimal step = BigDecimal.valueOf(group == 1 ? 1 : .1);
             if (event.isShiftDown()) step = step.multiply(BigDecimal.TEN);
@@ -125,6 +130,7 @@ public final class TransformPanel {
     private void apply(int group, int axis, boolean revertOnFailure) {
         if (updating || document == null || model == null || container.isDisabled()) return;
         TextField field = fields[group][axis];
+        if (field.getText().equals(displayedValues[group][axis])) return;
         double value;
         try {
             value = Double.parseDouble(field.getText().trim());
@@ -167,11 +173,16 @@ public final class TransformPanel {
     }
 
     private void showValue(int group, int axis) {
+        String text = DecimalDisplay.format(displayedValue(group, axis));
+        displayedValues[group][axis] = text;
+        fields[group][axis].setText(text);
+        fields[group][axis].pseudoClassStateChanged(INVALID, false);
+    }
+
+    private double displayedValue(int group, int axis) {
         Vector3f vector = vectorFor(group, document.getTransform());
         double value = axis == 0 ? vector.x : axis == 1 ? vector.y : vector.z;
-        double displayed = group == 1 ? Math.toDegrees(value) : value;
-        fields[group][axis].setText(Double.toString(displayed));
-        fields[group][axis].pseudoClassStateChanged(INVALID, false);
+        return group == 1 ? Math.toDegrees(value) : value;
     }
 
     @FXML
