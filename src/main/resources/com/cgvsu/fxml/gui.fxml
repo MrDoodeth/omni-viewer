@@ -9,14 +9,8 @@
     <top>
         <MenuBar>
             <Menu mnemonicParsing="false" text="File">
-                <MenuItem fx:id="newSceneMenuItem" mnemonicParsing="false" onAction="#onNewSceneMenuItemClick"
-                          text="New Scene">
-                    <accelerator>
-                        <KeyCodeCombination alt="UP" control="UP" meta="UP" shift="UP" shortcut="DOWN" code="N"/>
-                    </accelerator>
-                </MenuItem>
                 <MenuItem fx:id="loadModelMenuItem" mnemonicParsing="false" onAction="#onOpenModelMenuItemClick"
-                          text="Load Model">
+                          text="Add Model…">
                     <accelerator>
                         <KeyCodeCombination alt="UP" control="DOWN" meta="UP" shift="UP" shortcut="UP" code="F"/>
                     </accelerator>
@@ -47,16 +41,19 @@
         </BorderPane>
     </center>
     <right>
-        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="220" minWidth="180"
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefWidth="260" minWidth="220"
                     styleClass="transform-scroll">
             <content>
                 <VBox spacing="4" minWidth="0">
+                    <fx:include fx:id="models" source="models.fxml"/>
+                    <Label fx:id="activeModelName" id="activeModelName" wrapText="true" styleClass="caption"/>
                     <TitledPane text="Transform" animated="false">
                         <content>
                             <fx:include fx:id="transformPanel" source="transform-panel.fxml"/>
                         </content>
                     </TitledPane>
                     <fx:include fx:id="sceneSettings" source="scene-settings.fxml"/>
+                    <fx:include fx:id="lights" source="lights.fxml"/>
                 </VBox>
             </content>
         </ScrollPane>
@@ -67,12 +64,8 @@
             <padding>
                 <Insets top="2" right="4" bottom="2" left="4"/>
             </padding>
-            <Button fx:id="newSceneButton" text="+" accessibleText="New scene" onAction="#onNewSceneMenuItemClick"
-                    styleClass="new-scene-button"/>
-            <TabPane fx:id="sceneTabs" side="BOTTOM" tabClosingPolicy="ALL_TABS" tabMinWidth="100"
-                     minHeight="36" prefHeight="36" maxHeight="36" HBox.hgrow="ALWAYS"/>
-            <!--            <Label text="Click viewport · WASD move · Q/E down/up · RMB look · wheel move · Shift fast"-->
-            <!--                   styleClass="caption"/>-->
+            <Label text="WASD move · Q/E down/up · RMB look · Wheel move · X delete in Edit Mode"
+                   wrapText="true" styleClass="caption"/>
         </HBox>
     </bottom>
 </BorderPane>

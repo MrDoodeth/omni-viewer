@@ -10,15 +10,15 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SceneEditingTest {
-    private SceneDocument loaded() {
-        SceneDocument scene = new SceneWorkspace().getActiveDocument();
-        scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("a.obj"), 1);
+    private SceneModel loaded() {
+        SceneModel scene = new SceneModel("Model 1");
+        scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("a.obj"));
         return scene;
     }
 
     @Test
     void cancelDiscardsDraftWithoutLockingLiveGeometry() {
-        SceneDocument scene = loaded();
+        SceneModel scene = loaded();
         Model live = scene.getModel();
         try (var edit = scene.beginEditing()) {
             edit.getDraft().setVertex(0, new Vector3f(2, 0, 0));
@@ -33,7 +33,7 @@ class SceneEditingTest {
 
     @Test
     void commitAppliesDetachedGeometryAndClosesSession() {
-        SceneDocument scene = loaded();
+        SceneModel scene = loaded();
         Model live = scene.getModel();
         var edit = scene.beginEditing();
         Model draft = edit.getDraft();
@@ -51,16 +51,16 @@ class SceneEditingTest {
 
     @Test
     void editingRequiresLoadedIdleSceneAndPreventsReplacement() {
-        SceneDocument scene = new SceneWorkspace().getActiveDocument();
+        SceneModel scene = new SceneModel("Model 1");
         assertThrows(IllegalStateException.class, scene::beginEditing);
         scene = loaded();
         scene.setBusy(true);
         assertThrows(IllegalStateException.class, scene::beginEditing);
         scene.setBusy(false);
-        SceneDocument selected = scene;
+        SceneModel selected = scene;
         try (var edit = scene.beginEditing()) {
             assertThrows(IllegalStateException.class,
-                    () -> selected.installModel(selected.getModel(), Path.of("other.obj"), 1));
+                    () -> selected.installModel(selected.getModel(), Path.of("other.obj")));
         }
     }
 }

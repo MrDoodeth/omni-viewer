@@ -74,8 +74,8 @@ class ObjReaderValidationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "v 1 2", "v 1 2 3 4 5", "v NaN 0 0", "v Infinity 0 0", "v 1e100 0 0", "v a 0 0",
-            "v 1 2 3 0", "v 1 2 3 NaN", "v 3e38 0 0 1e-20",
+            "v 1 2", "v 1 2 3 4 5", "v NaN 0 0", "v Infinity 0 0", "v 1e400 0 0", "v a 0 0",
+            "v 1 2 3 0", "v 1 2 3 NaN", "v 3e308 0 0 1e-20",
             "v 0 0 0 1 NaN 0", "v 0 0 0 1 1 1 Infinity",
             "vt", "vt 0 0 0 0", "vt NaN 0", "vt 0 0 Infinity",
             "vn 0 1", "vn 0 0 1 2", "vn 0 Infinity 0"
@@ -93,6 +93,17 @@ class ObjReaderValidationTest {
         assertEquals(3, model.getVertex(0).z);
         assertEquals(0, model.getTextureVertex(0).y);
         assertEquals(-1, model.getTextureVertex(1).y); // UVs need not belong to [0, 1].
+    }
+
+    @Test
+    void preservesDoublePrecisionAcrossImportAndExport() {
+        var model = ObjReader.read("v 1.23456789012345 0 0\nv 1e100 0 0\nv 0 1 0\nvt .123456789012345 .987654321098765\nf 1/1 2/1 3/1");
+        assertEquals(1.23456789012345, model.getVertex(0).x);
+        assertEquals(1e100, model.getVertex(1).x);
+        assertEquals(.123456789012345, model.getTextureVertex(0).x);
+        var restored = ObjReader.read(com.cgvsu.objwriter.ObjWriter.write(model));
+        assertEquals(model.getVertices(), restored.getVertices());
+        assertEquals(model.getTextureVertices(), restored.getTextureVertices());
     }
 
     @Test

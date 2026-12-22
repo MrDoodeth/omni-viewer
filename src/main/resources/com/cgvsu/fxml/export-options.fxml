@@ -10,8 +10,11 @@
     </buttonTypes>
     <content>
         <VBox spacing="12" styleClass="settings-section">
+            <Label text="Model"/>
+            <ComboBox fx:id="models" id="exportModelSelector" maxWidth="Infinity" accessibleText="Model to export"/>
             <CheckBox fx:id="applyTransforms" id="applyExportTransforms" selected="true"
                       text="Apply model transformation"/>
+            <Label fx:id="status" id="exportStatus" wrapText="true"/>
         </VBox>
     </content>
 </DialogPane>

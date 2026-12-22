@@ -13,7 +13,7 @@ class ObjReaderTest {
     public void testParseVertex01() {
         ArrayList<String> wordsInLineWithoutToken = new ArrayList<>(Arrays.asList("1.01", "1.02", "1.03"));
         Vector3f result = ObjReader.parseVertex(wordsInLineWithoutToken, 5);
-        Vector3f expectedResult = new Vector3f(1.01f, 1.02f, 1.03f);
+        Vector3f expectedResult = new Vector3f(1.01, 1.02, 1.03);
         Assertions.assertTrue(result.equals(expectedResult));
     }
 
@@ -30,7 +30,7 @@ class ObjReaderTest {
         ArrayList<String> wordsInLineWithoutToken = new ArrayList<>(Arrays.asList("ab", "o", "ba"));
         ObjReaderException exception = Assertions.assertThrows(ObjReaderException.class,
                 () -> ObjReader.parseVertex(wordsInLineWithoutToken, 10));
-        Assertions.assertEquals("Error parsing OBJ file on line: 10. Failed to parse float value.", exception.getMessage());
+        Assertions.assertEquals("Error parsing OBJ file on line: 10. Failed to parse numeric value.", exception.getMessage());
     }
 
     @Test

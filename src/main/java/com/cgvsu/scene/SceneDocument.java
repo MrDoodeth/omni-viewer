@@ -1,6 +1,5 @@
 package com.cgvsu.scene;
 
-import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.Camera;
@@ -8,44 +7,62 @@ import com.cgvsu.render_engine.Camera;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
- * Independent scene document, with no dependency on JavaFX widgets.
- * Mutations belong to the UI thread; background file operations return data to it.
+ * One scene: independent model objects, shared cameras and lights. UI-thread owned.
  */
 public final class SceneDocument {
-    private final String name;
+    private final List<SceneModel> models = new ArrayList<>();
     private final List<SceneCamera> cameras = new ArrayList<>();
+    private final List<SceneLight> lights = new ArrayList<>();
+    private SceneModel activeModel;
     private SceneCamera activeCamera;
+    private int nextModelNumber = 1;
     private int nextCameraNumber = 1;
-    private final ModelTransform transform = new ModelTransform();
-    private Model model;
-    private Path modelPath;
-    private boolean busy;
-    private EditSession editing;
-    private long exportedRevision;
-    private Matrix4f exportedTransform;
-    private RenderSettings renderSettings = RenderSettings.DEFAULT;
-    private TextureData texture;
+    private int nextLightNumber = 1;
 
-    SceneDocument(String name) {
-        this.name = Objects.requireNonNull(name);
+    public SceneDocument() {
         activeCamera = new SceneCamera("Camera " + nextCameraNumber++,
-                new Camera(new Vector3f(0, 0, 100), Vector3f.zero(), 1, 1, .01f, 100000));
+                new Camera(new Vector3f(0, 0, 100), Vector3f.zero(), 1, 1, .01, 100000));
         cameras.add(activeCamera);
+        addLight().setFollowCamera(true);
     }
 
-    public String getName() {
-        return name;
+    public List<SceneModel> getModels() {
+        return List.copyOf(models);
     }
 
-    public Model getModel() {
-        return model;
+    public SceneModel getActiveModel() {
+        return activeModel;
     }
 
-    public Path getModelPath() {
-        return modelPath;
+    public boolean contains(SceneModel model) {
+        return models.contains(model);
+    }
+
+    public SceneModel addModel(Model geometry, Path path, double aspectRatio) {
+        // Frame only the first successful import. Adding objects preserves world coordinates and view.
+        Camera pose = models.isEmpty() ? framedCamera(geometry, aspectRatio) : null;
+        SceneModel added = new SceneModel("Model " + nextModelNumber++);
+        added.installModel(geometry, path);
+        if (pose != null) getCamera().setPose(pose.getPosition(), pose.getTarget());
+        models.add(added);
+        activeModel = added;
+        return added;
+    }
+
+    public void selectModel(SceneModel model) {
+        if (!contains(model)) throw new IllegalArgumentException("Model does not belong to this scene.");
+        activeModel = model;
+    }
+
+    public void removeModel(SceneModel model) {
+        int index = models.indexOf(model);
+        if (index < 0) throw new IllegalArgumentException("Model does not belong to this scene.");
+        if (model.isEditing()) throw new IllegalStateException("Close the edit session before removing the model.");
+        models.remove(index);
+        if (activeModel == model)
+            activeModel = models.isEmpty() ? null : models.get(Math.min(index, models.size() - 1));
     }
 
     public Camera getCamera() {
@@ -61,15 +78,14 @@ public final class SceneDocument {
     }
 
     public SceneCamera addCamera() {
-        SceneCamera added = new SceneCamera("Camera " + nextCameraNumber++, getCamera().copy());
-        cameras.add(added);
-        activeCamera = added;
-        return added;
+        activeCamera = new SceneCamera("Camera " + nextCameraNumber++, getCamera().copy());
+        cameras.add(activeCamera);
+        return activeCamera;
     }
 
-    public void selectCamera(SceneCamera selected) {
-        if (!cameras.contains(selected)) throw new IllegalArgumentException("Camera does not belong to this scene.");
-        activeCamera = selected;
+    public void selectCamera(SceneCamera camera) {
+        if (!cameras.contains(camera)) throw new IllegalArgumentException("Camera does not belong to this scene.");
+        activeCamera = camera;
     }
 
     public void removeActiveCamera() {
@@ -79,137 +95,27 @@ public final class SceneDocument {
         activeCamera = cameras.get(Math.min(index, cameras.size() - 1));
     }
 
-    public RenderSettings getRenderSettings() {
-        return renderSettings;
+    public List<SceneLight> getLights() {
+        return List.copyOf(lights);
     }
 
-    public void setRenderSettings(RenderSettings value) {
-        renderSettings = Objects.requireNonNull(value);
+    public SceneLight addLight() {
+        SceneLight light = new SceneLight("Light " + nextLightNumber++, getCamera().getPosition());
+        lights.add(light);
+        return light;
     }
 
-    public TextureData getTexture() {
-        return texture;
+    public void removeLight(SceneLight light) {
+        if (!lights.remove(light)) throw new IllegalArgumentException("Light does not belong to this scene.");
     }
 
-    public void setTexture(TextureData value) {
-        if (model == null) throw new IllegalStateException("Load a model before attaching a texture.");
-        texture = Objects.requireNonNull(value);
-    }
-
-    public void removeTexture() {
-        texture = null;
-        renderSettings = new RenderSettings(renderSettings.wireframe(), false,
-                renderSettings.lighting(), renderSettings.baseColorRgb());
-    }
-
-    public boolean hasTextureCoordinates() {
-        if (model == null || model.getTextureVertexCount() == 0 || model.getPolygonCount() == 0) return false;
-        return model.getPolygons().stream().allMatch(p -> p.getTextureVertexIndices().size() == p.getVertexIndices().size());
-    }
-
-    public ModelTransform getTransform() {
-        return transform;
-    }
-
-    public boolean isBusy() {
-        return busy;
-    }
-
-    public void setBusy(boolean busy) {
-        this.busy = busy;
-    }
-
-    public boolean isEditing() {
-        return editing != null;
-    }
-
-    public boolean hasUnsavedChanges() {
-        return model != null && (model.getRevision() != exportedRevision
-                || !transform.toMatrix().equals(exportedTransform));
-    }
-
-    /**
-     * Remember the state actually written, not any later changes to the live model.
-     */
-    public void markExported(long revision, Matrix4f matrix) {
-        exportedRevision = revision;
-        exportedTransform = new Matrix4f(matrix);
-    }
-
-    public String getDisplayName() {
-        return modelPath == null ? name : name + " — " + modelPath.getFileName();
-    }
-
-    /**
-     * Installs loaded geometry only after framing succeeds, leaving old state intact on failure.
-     */
-    public void installModel(Model loaded, Path path, float aspectRatio) {
-        if (isEditing()) throw new IllegalStateException("Finish editing before loading a model.");
-        Objects.requireNonNull(loaded, "Model");
-        Path absolutePath = Objects.requireNonNull(path, "Path").toAbsolutePath().normalize();
-        CameraFraming framing = calculateFraming(loaded, aspectRatio);
-        getCamera().setPose(framing.position(), framing.target());
-        model = loaded;
-        modelPath = absolutePath;
-        transform.reset();
-        removeTexture();
-        markExported(model.getRevision(), transform.toMatrix());
-    }
-
-    /**
-     * Edit a detached draft; commit applies all validated geometry atomically.
-     */
-    public EditSession beginEditing() {
-        if (model == null) throw new IllegalStateException("An empty scene cannot be edited.");
-        if (busy || isEditing())
-            throw new IllegalStateException("Scene is already editing or performing a file operation.");
-        Model draft = new Model(model.getVertices(), model.getTextureVertices(), model.getNormals(), model.getPolygons());
-        editing = new EditSession(draft);
-        return editing;
-    }
-
-    public final class EditSession implements AutoCloseable {
-        private final Model draft;
-        private boolean closed;
-
-        private EditSession(Model draft) {
-            this.draft = draft;
-        }
-
-        public Model getDraft() {
-            requireOpen();
-            return draft;
-        }
-
-        public void commit() {
-            requireOpen();
-            model.setGeometry(draft.getVertices(), draft.getTextureVertices(), draft.getNormals(), draft.getPolygons());
-            close();
-        }
-
-        private void requireOpen() {
-            if (closed || editing != this) throw new IllegalStateException("Edit session is already closed.");
-        }
-
-        /**
-         * Closing without commit cancels the draft.
-         */
-        @Override
-        public void close() {
-            if (closed) return;
-            closed = true;
-            if (editing == this) editing = null;
-        }
-    }
-
-    private static CameraFraming calculateFraming(Model model, double aspectRatio) {
+    private static Camera framedCamera(Model model, double aspectRatio) {
         if (model.getVertexCount() == 0) throw new IllegalArgumentException("Cannot frame a model without vertices.");
         if (!Double.isFinite(aspectRatio) || aspectRatio <= 0)
             throw new IllegalArgumentException("Invalid viewport aspect ratio.");
-        double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
-        double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
+        double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
+        double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
         for (var vertex : model.getVertices()) {
-            Vector3f.throwIfNonFinite(vertex, "Model vertices");
             minX = Math.min(minX, vertex.x);
             maxX = Math.max(maxX, vertex.x);
             minY = Math.min(minY, vertex.y);
@@ -217,18 +123,9 @@ public final class SceneDocument {
             minZ = Math.min(minZ, vertex.z);
             maxZ = Math.max(maxZ, vertex.z);
         }
-        double x = (minX + maxX) / 2, y = (minY + maxY) / 2, z = (minZ + maxZ) / 2;
+        Vector3f target = new Vector3f(minX / 2 + maxX / 2, minY / 2 + maxY / 2, minZ / 2 + maxZ / 2);
         double size = Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ));
         double distance = Math.max(.1, size * 1.8 / Math.clamp(aspectRatio, .1, 1));
-        Vector3f target = new Vector3f(x, y, z);
-        Vector3f position = new Vector3f(x, y, z + distance);
-        Vector3f direction = target.subtract(position);
-        if (!Double.isFinite(position.z) || !Double.isFinite(direction.lengthSquared()) || direction.lengthSquared() == 0) {
-            throw new IllegalArgumentException("Model coordinates are too large for the current camera precision.");
-        }
-        return new CameraFraming(target, position);
-    }
-
-    private record CameraFraming(Vector3f target, Vector3f position) {
+        return new Camera(new Vector3f(target.x, target.y, target.z + distance), target, 1, aspectRatio, .01, 100000);
     }
 }

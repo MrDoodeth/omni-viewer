@@ -5,7 +5,7 @@ import com.cgvsu.editor.MeshPicker;
 import com.cgvsu.model.Model;
 import com.cgvsu.render_engine.ViewportFrame;
 import com.cgvsu.scene.SceneDocument;
-import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.scene.SceneModel;
 import com.cgvsu.ui.state.SceneUiState;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
@@ -23,9 +23,10 @@ import javafx.scene.layout.StackPane;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.DoubleBinaryOperator;
 
 /**
- * Viewport tools and detached edit sessions, retained independently for each tab.
+ * Viewport tools and detached edit sessions, retained independently for each object.
  */
 public final class GeometryEditor {
     @FXML
@@ -42,11 +43,12 @@ public final class GeometryEditor {
     private ToggleButton edges;
     @FXML
     private ToggleButton faces;
-    private SceneWorkspace workspace;
+    private SceneDocument scene;
+    private DoubleBinaryOperator sceneDepth;
     private StackPane viewport;
     private Canvas canvas;
     private Runnable changed;
-    private final Map<SceneDocument, MeshEditState> edits = new HashMap<>();
+    private final Map<SceneModel, MeshEditState> edits = new HashMap<>();
     private Map<MeshPicker.Mode, ToggleButton> modeButtons;
     private final EventHandler<MouseEvent> click = this::clicked;
     private final EventHandler<KeyEvent> key = this::keyPressed;
@@ -58,8 +60,9 @@ public final class GeometryEditor {
                 MeshPicker.Mode.FACES, faces);
     }
 
-    void attach(StackPane viewport, Canvas canvas, SceneWorkspace workspace, Runnable changed) {
-        this.workspace = workspace;
+    void attach(StackPane viewport, Canvas canvas, SceneDocument scene, DoubleBinaryOperator sceneDepth, Runnable changed) {
+        this.scene = scene;
+        this.sceneDepth = sceneDepth;
         this.viewport = viewport;
         this.canvas = canvas;
         this.changed = changed;
@@ -70,7 +73,7 @@ public final class GeometryEditor {
     @FXML
     private void onBeginEditing() {
         if (uiState == null || !uiState.canBeginEditing()) return;
-        SceneDocument document = workspace.getActiveDocument();
+        SceneModel document = scene.getActiveModel();
         edits.put(document, new MeshEditState(document));
         changed.run();
         viewport.requestFocus();
@@ -111,12 +114,12 @@ public final class GeometryEditor {
     }
 
     private MeshEditState active() {
-        return edits.get(workspace.getActiveDocument());
+        return edits.get(scene.getActiveModel());
     }
 
-    Model displayedModel() {
-        MeshEditState edit = active();
-        return edit == null ? workspace.getActiveDocument().getModel() : edit.model();
+    Model displayedModel(SceneModel object) {
+        MeshEditState edit = edits.get(object);
+        return edit == null ? object.getModel() : edit.model();
     }
 
     boolean hasEdits() {
@@ -143,20 +146,20 @@ public final class GeometryEditor {
         if (edit == null || uiState == null || !uiState.canEditGeometry()) return;
         if (commit) edit.apply();
         else edit.close();
-        edits.remove(workspace.getActiveDocument());
+        edits.remove(scene.getActiveModel());
         changed.run();
         viewport.requestFocus();
     }
 
     private MeshPicker.Frame frame(MeshEditState edit) {
-        var document = workspace.getActiveDocument();
-        ViewportFrame viewportFrame = ViewportFrame.capture(document, edit.model(), canvas.getWidth(), canvas.getHeight());
-        return edit.frame(viewportFrame.modelViewProjection(), viewportFrame.width(), viewportFrame.height());
+        var object = scene.getActiveModel();
+        ViewportFrame viewportFrame = ViewportFrame.capture(scene, object, edit.model(), canvas.getWidth(), canvas.getHeight());
+        return edit.picker().frame(viewportFrame.modelViewProjection(), viewportFrame.width(), viewportFrame.height(), sceneDepth);
     }
 
     private void clicked(MouseEvent event) {
         MeshEditState edit = active();
-        if (edit == null || uiState == null || !uiState.canEditGeometry()
+        if (edit == null || !scene.getActiveModel().isVisible() || uiState == null || !uiState.canEditGeometry()
                 || event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()) return;
         Point2D point = canvas.sceneToLocal(event.getSceneX(), event.getSceneY());
@@ -169,7 +172,7 @@ public final class GeometryEditor {
 
     private void keyPressed(KeyEvent event) {
         MeshEditState edit = active();
-        if (edit == null || uiState == null || !uiState.canEditGeometry()
+        if (edit == null || !scene.getActiveModel().isVisible() || uiState == null || !uiState.canEditGeometry()
                 || !viewport.isFocused() || event.getCode() != KeyCode.X
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShiftDown()) return;
         event.consume();
@@ -181,26 +184,46 @@ public final class GeometryEditor {
         MeshEditState edit = active();
         if (edit == null) return;
         var picker = edit.picker();
-        var frame = edit.frame(viewportFrame.modelViewProjection(), viewportFrame.width(), viewportFrame.height());
+        var frame = edit.picker().frame(viewportFrame.modelViewProjection(), viewportFrame.width(), viewportFrame.height(), sceneDepth);
         var selectedHits = edit.selected();
         graphics.save();
         try {
             graphics.setFill(UiTheme.FACE_SELECTION);
-            graphics.setFillRule(javafx.scene.shape.FillRule.EVEN_ODD);
             for (var hit : selectedHits) {
                 if (hit.mode() != MeshPicker.Mode.FACES) continue;
                 var points = frame.face(hit.index());
                 if (points.isEmpty()) continue;
-                graphics.fillPolygon(points.stream().mapToDouble(MeshPicker.Screen::x).toArray(),
-                        points.stream().mapToDouble(MeshPicker.Screen::y).toArray(), points.size());
+                // Scan the original clipped polygon, not an auxiliary triangle mesh.
+                int minX = Math.max(0, (int) Math.floor(points.stream().mapToDouble(MeshPicker.Screen::x).min().orElse(0)));
+                int maxX = Math.min((int) viewportFrame.width() - 1, (int) Math.ceil(points.stream().mapToDouble(MeshPicker.Screen::x).max().orElse(0)));
+                int minY = Math.max(0, (int) Math.floor(points.stream().mapToDouble(MeshPicker.Screen::y).min().orElse(0)));
+                int maxY = Math.min((int) viewportFrame.height() - 1, (int) Math.ceil(points.stream().mapToDouble(MeshPicker.Screen::y).max().orElse(0)));
+                for (int y = minY; y <= maxY; y++) {
+                    int run = -1;
+                    for (int x = minX; x <= maxX + 1; x++) {
+                        boolean visible = x <= maxX && frame.containsFace(hit.index(), x + .5, y + .5)
+                                && frame.faceDepth(hit.index(), x + .5, y + .5) <= sceneDepth.applyAsDouble(x + .5, y + .5) + 1e-5;
+                        if (visible && run < 0) run = x;
+                        if (!visible && run >= 0) {
+                            graphics.fillRect(run, y, x - run, 1);
+                            run = -1;
+                        }
+                    }
+                }
             }
-            graphics.setStroke(UiTheme.SELECTION);
-            graphics.setLineWidth(3);
+            graphics.setFill(UiTheme.SELECTION);
             for (var edge : picker.edges()) {
                 if (!selectedHits.contains(MeshPicker.Hit.edge(edge))) continue;
-                var a = frame.vertex(edge.a());
-                var b = frame.vertex(edge.b());
-                if (a != null && b != null) graphics.strokeLine(a.x(), a.y(), b.x(), b.y());
+                var segment = frame.edge(edge);
+                if (segment.size() != 2) continue;
+                var a = segment.getFirst();
+                var b = segment.getLast();
+                int steps = Math.max(1, (int) Math.ceil(Math.max(Math.abs(a.x() - b.x()), Math.abs(a.y() - b.y()))));
+                for (int i = 0; i <= steps; i++) {
+                    double t = (double) i / steps;
+                    var p = new MeshPicker.Screen(a.x() + t * (b.x() - a.x()), a.y() + t * (b.y() - a.y()), a.depth() + t * (b.depth() - a.depth()));
+                    if (frame.visible(p)) graphics.fillRect(p.x() - 1, p.y() - 1, 3, 3);
+                }
             }
             if (edit.mode() == MeshPicker.Mode.VERTICES) {
                 for (int i = 0; i < picker.vertexCount(); i++) {
@@ -220,6 +243,11 @@ public final class GeometryEditor {
     void discardAll() {
         for (MeshEditState edit : edits.values()) edit.close();
         edits.clear();
+    }
+
+    void discard(SceneModel model) {
+        MeshEditState edit = edits.remove(model);
+        if (edit != null) edit.close();
     }
 
     void dispose() {

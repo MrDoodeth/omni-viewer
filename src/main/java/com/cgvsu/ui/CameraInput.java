@@ -2,7 +2,7 @@ package com.cgvsu.ui;
 
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.render_engine.CameraNavigation;
-import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.scene.SceneDocument;
 import javafx.animation.AnimationTimer;
 import javafx.beans.value.ChangeListener;
 import javafx.event.EventHandler;
@@ -19,7 +19,7 @@ import java.util.EnumSet;
 final class CameraInput {
     private static final double LOOK_SENSITIVITY = .004;
     private final StackPane viewport;
-    private final SceneWorkspace workspace;
+    private final SceneDocument scene;
     private final EnumSet<KeyCode> keys = EnumSet.noneOf(KeyCode.class);
     private final EventHandler<KeyEvent> keyPressed = this::keyPressed;
     private final EventHandler<KeyEvent> keyReleased = this::keyReleased;
@@ -37,9 +37,9 @@ final class CameraInput {
     private double lastX, lastY;
     private long lastTick;
 
-    CameraInput(StackPane viewport, SceneWorkspace workspace) {
+    CameraInput(StackPane viewport, SceneDocument scene) {
         this.viewport = viewport;
-        this.workspace = workspace;
+        this.scene = scene;
         viewport.setFocusTraversable(true);
         viewport.addEventHandler(KeyEvent.KEY_PRESSED, keyPressed);
         viewport.addEventHandler(KeyEvent.KEY_RELEASED, keyReleased);
@@ -102,14 +102,14 @@ final class CameraInput {
         float up = (keys.contains(KeyCode.E) ? 1 : 0) - (keys.contains(KeyCode.Q) ? 1 : 0);
         float distance = (float) (movementSpeed() * seconds * (keys.contains(KeyCode.SHIFT) ? 3 : 1));
         try {
-            CameraNavigation.move(workspace.getActiveDocument().getCamera(), forward, right, up, distance);
+            CameraNavigation.move(scene.getCamera(), forward, right, up, distance);
         } catch (IllegalArgumentException exception) {
             reset();
         } // Precision limits: keep last valid pose.
     }
 
     private double movementSpeed() {
-        var camera = workspace.getActiveDocument().getCamera();
+        var camera = scene.getCamera();
         Vector3f direction = camera.getForwardDirection();
         return Math.clamp(direction.length() * .6, .1, 10000);
     }
@@ -130,7 +130,7 @@ final class CameraInput {
         lastX = event.getSceneX();
         lastY = event.getSceneY();
         try {
-            CameraNavigation.rotate(workspace.getActiveDocument().getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY);
+            CameraNavigation.rotate(scene.getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY);
         } catch (IllegalArgumentException exception) {
             reset();
         }
@@ -146,7 +146,7 @@ final class CameraInput {
         float forward = event.getDeltaY() > 0 ? 1 : -1;
         float distance = (float) (movementSpeed() * Math.min(Math.abs(event.getDeltaY()) / 400, 2));
         try {
-            CameraNavigation.move(workspace.getActiveDocument().getCamera(), forward, 0, 0, distance);
+            CameraNavigation.move(scene.getCamera(), forward, 0, 0, distance);
         } catch (IllegalArgumentException exception) {
             reset();
         }

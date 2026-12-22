@@ -5,10 +5,12 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
+import com.cgvsu.model.TriangulatedModel;
 import com.cgvsu.render_engine.raster_tri.Raster;
 import javafx.scene.canvas.GraphicsContext;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
 import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
@@ -44,8 +46,26 @@ public class RenderEngine {
      * Shared column-vector frame: geometry, picking, model transform and the active camera agree.
      */
     public static void render(GraphicsContext graphics, ViewportFrame frame, int wireframeRgb) {
-        int width = (int) frame.width(), height = (int) frame.height();
-        if (frame.model() == null || width <= 0 || height <= 0) return;
+        renderScene(graphics, List.of(frame), (int) frame.width(), (int) frame.height(), wireframeRgb);
+    }
+
+    /**
+     * A single depth clear, all surfaces first, then all polygon outlines.
+     */
+    public static double[][] renderScene(GraphicsContext graphics, List<ViewportFrame> frames,
+                                         int width, int height, int wireframeRgb) {
+        if (width <= 0 || height <= 0) return new double[0][0];
+        double[][] depth = depth(width, height);
+        var meshes = frames.stream().filter(frame -> frame.model() != null).map(RenderEngine::prepare).toList();
+        for (var mesh : meshes) drawSurface(graphics, mesh, depth);
+        for (var mesh : meshes) drawWireframe(graphics, mesh, depth, wireframeRgb);
+        return depth;
+    }
+
+    private record Prepared(ViewportFrame frame, TriangulatedModel mesh, ClipVertex[] projected) {
+    }
+
+    private static Prepared prepare(ViewportFrame frame) {
         var mesh = preparedMeshes.prepare(frame.model());
         var vertices = mesh.getVertices();
         var normals = mesh.getNormals();
@@ -59,7 +79,14 @@ public class RenderEngine {
             projected[i] = new ClipVertex(row(mvp, 0, v), row(mvp, 1, v), row(mvp, 2, v), row(mvp, 3, v),
                     world, normalMatrix.apply(normals.get(i)), null);
         }
-        double[][] depth = depth(width, height);
+        return new Prepared(frame, mesh, projected);
+    }
+
+    private static void drawSurface(GraphicsContext graphics, Prepared prepared, double[][] depth) {
+        var frame = prepared.frame();
+        var mesh = prepared.mesh();
+        var projected = prepared.projected();
+        int width = depth.length, height = depth[0].length;
         Texture texture = frame.texture() == null ? null : new Texture(frame.texture());
         var pixels = graphics.getPixelWriter();
         for (var triangle : mesh.getTriangles()) {
@@ -76,9 +103,15 @@ public class RenderEngine {
             var a = polygon.getFirst().project(width, height);
             for (int i = 1; i < polygon.size() - 1; i++)
                 raster.drawTriangle(pixels, depth, a, polygon.get(i).project(width, height), polygon.get(i + 1).project(width, height),
-                        frame.settings(), texture, frame.cameraPosition());
+                        frame.settings(), texture, frame.lights());
         }
+    }
 
+    private static void drawWireframe(GraphicsContext graphics, Prepared prepared, double[][] depth, int wireframeRgb) {
+        var frame = prepared.frame();
+        var projected = prepared.projected();
+        var pixels = graphics.getPixelWriter();
+        int width = depth.length, height = depth[0].length;
         if (frame.settings().wireframe()) {
             for (var polygon : frame.model().getPolygons()) {
                 var corners = polygon.getVertexIndices();

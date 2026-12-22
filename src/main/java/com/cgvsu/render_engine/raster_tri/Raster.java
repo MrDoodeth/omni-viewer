@@ -7,6 +7,8 @@ import com.cgvsu.render_engine.Texture;
 import com.cgvsu.scene.RenderSettings;
 import javafx.scene.image.PixelWriter;
 
+import java.util.List;
+
 
 /**
  * CPU scanline rasterization with barycentric depth and perspective-correct attributes.
@@ -25,6 +27,11 @@ public class Raster {
 
     public void drawTriangle(PixelWriter writer, double[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
                              RenderSettings settings, Texture texture, Vector3f light) {
+        drawTriangle(writer, depth, a, b, c, settings, texture, List.of(new Lighting.Point(light, 0xffffff, 1)));
+    }
+
+    public void drawTriangle(PixelWriter writer, double[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
+                             RenderSettings settings, Texture texture, List<Lighting.Point> lights) {
         if (depth.length == 0 || depth[0].length == 0 || !finite(a) || !finite(b) || !finite(c)) return;
         double area = (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
         if (area == 0 || !Double.isFinite(area)) return;
@@ -71,7 +78,7 @@ public class Raster {
                     double px = wa * a.position().x + wb * b.position().x + wc * c.position().x;
                     double py = wa * a.position().y + wb * b.position().y + wc * c.position().y;
                     double pz = wa * a.position().z + wb * b.position().z + wc * c.position().z;
-                    color = Lighting.shade(color, nx, ny, nz, light.x - px, light.y - py, light.z - pz);
+                    color = Lighting.shade(color, nx, ny, nz, px, py, pz, lights);
                 }
                 writer.setArgb(x, y, 0xff000000 | color); // The assignment uses opaque RGB, not alpha blending.
                 depth[x][y] = z;
@@ -80,18 +87,19 @@ public class Raster {
     }
 
     private static boolean finite(RasterVertex p) {
-        return Vector3f.checkFinite(new Vector3f(p.x(), p.y(), p.z()))
+        return p != null && Vector3f.checkFinite(new Vector3f(p.x(), p.y(), p.z()))
                 && Double.isFinite(p.reciprocalW()) && p.reciprocalW() > 0
                 && Vector3f.checkFinite(p.position())
                 && Vector3f.checkFinite(p.normal())
                 && (p.uv() == null || Vector2f.checkFinite(p.uv()));
     }
+
     /**
      * Draws a line using Bresenham's algorithm, taking the Z-buffer into account.
      * Employs an adaptive depth bias to eliminate Z-fighting artifacts.
      */
     public static void drawLineBresenham(PixelWriter pw, double[][] depth,
-                                          RasterVertex a, RasterVertex b, int color) {
+                                         RasterVertex a, RasterVertex b, int color) {
         int x0 = (int) Math.round(a.x());
         int y0 = (int) Math.round(a.y());
         int x1 = (int) Math.round(b.x());

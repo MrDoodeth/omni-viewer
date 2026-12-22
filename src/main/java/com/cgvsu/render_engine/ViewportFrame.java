@@ -5,8 +5,10 @@ import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.RenderSettings;
 import com.cgvsu.scene.SceneDocument;
+import com.cgvsu.scene.SceneModel;
 import com.cgvsu.scene.TextureData;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -21,10 +23,11 @@ public final class ViewportFrame {
     private final double height;
     private final RenderSettings settings;
     private final TextureData texture;
+    private final List<Lighting.Point> lights;
 
     private ViewportFrame(Model model, Matrix4f modelMatrix, Matrix4f modelViewProjection, Vector3f cameraPosition,
                           double width, double height,
-                          RenderSettings settings, TextureData texture) {
+                          RenderSettings settings, TextureData texture, List<Lighting.Point> lights) {
         this.model = model;
         this.modelMatrix = modelMatrix;
         this.modelViewProjection = modelViewProjection;
@@ -33,19 +36,28 @@ public final class ViewportFrame {
         this.height = height;
         this.settings = settings;
         this.texture = texture;
+        this.lights = lights;
     }
 
-    public static ViewportFrame capture(SceneDocument document, Model model, double width, double height) {
+    public static ViewportFrame capture(SceneDocument document, SceneModel object, Model model, double width, double height) {
         Objects.requireNonNull(document, "document");
         if (!Double.isFinite(width) || !Double.isFinite(height) || width < 0 || height < 0)
             throw new IllegalArgumentException("Viewport dimensions must be finite and non-negative.");
-        if (width > 0 && height > 0) document.getCamera().setAspectRatio((float) (width / height));
-        Matrix4f modelMatrix = document.getTransform().toMatrix();
+        Objects.requireNonNull(object, "object");
+        if (width > 0 && height > 0) document.getCamera().setAspectRatio(width / height);
+        Matrix4f modelMatrix = object.getTransform().toMatrix();
         Matrix4f mvp = document.getCamera().getProjectionMatrix()
                 .multiply(document.getCamera().getViewMatrix())
                 .multiply(modelMatrix);
         return new ViewportFrame(model, modelMatrix, mvp, document.getCamera().getPosition(), width, height,
-                document.getRenderSettings(), document.getTexture());
+                object.getRenderSettings(), object.getTexture(), document.getLights().stream()
+                .filter(light -> light.isEnabled() && light.getIntensity() > 0)
+                .map(light -> new Lighting.Point(light.isFollowCamera() ? document.getCamera().getPosition() : light.getPosition(),
+                        light.getColorRgb(), light.getIntensity())).toList());
+    }
+
+    public List<Lighting.Point> lights() {
+        return lights;
     }
 
     public Model model() {

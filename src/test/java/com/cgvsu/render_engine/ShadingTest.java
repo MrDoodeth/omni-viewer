@@ -1,5 +1,6 @@
 package com.cgvsu.render_engine;
 
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.render_engine.raster_tri.Raster;
@@ -9,9 +10,9 @@ import com.cgvsu.scene.TextureData;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.Test;
 
-import com.cgvsu.math.Matrix4f;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -33,6 +34,41 @@ class ShadingTest {
         assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 5, 20, 0, 0));
         assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 0, 0, 0, 20));
         assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0));
+    }
+
+    @Test
+    void coloredLightsMixPerChannelAndSaturateWithoutOverflow() {
+        var position = new Vector3f(0, 0, 5);
+        var red = new Lighting.Point(position, 0xff0000, 1);
+        var blue = new Lighting.Point(position, 0x0000ff, 1);
+        assertEquals(0xffff8080, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0, List.of(red)));
+        assertEquals(0xffff80ff, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0, List.of(red, blue)));
+        assertEquals(0xffff80ff, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0, List.of(blue, red)));
+        assertEquals(0xffffffff, Lighting.shade(0xffffff, 0, 0, 1, 0, 0, 0,
+                List.of(new Lighting.Point(position, 0xffffff, 10))));
+    }
+
+    @Test
+    void noLightsOrZeroIntensityKeepsOnlyAmbientAndDoesNotTintBase() {
+        assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 1, 0, 0, 0, List.of()));
+        assertEquals(0xff402010, Lighting.shade(0x804020, 0, 0, 1, 0, 0, 0,
+                List.of(new Lighting.Point(new Vector3f(0, 0, 5), 0xff0000, 0))));
+        assertEquals(0xff808080, Lighting.shade(0xffffff, 0, 0, 0, 0, 0, 0,
+                List.of(new Lighting.Point(new Vector3f(0, 0, 5), 0xff0000, 1))));
+    }
+
+    @Test
+    void coloredLightingIsAppliedToTextureOnlyWhenLightingEnabled() {
+        var a = new RasterVertex(0, 0, 0, 1, ZERO, NORMAL, new Vector2f(1, 0));
+        var b = new RasterVertex(8, 0, 0, 1, ZERO, NORMAL, new Vector2f(1, 0));
+        var c = new RasterVertex(0, 8, 0, 1, ZERO, NORMAL, new Vector2f(1, 0));
+        var lights = List.of(new Lighting.Point(new Vector3f(0, 0, 5), 0xff0000, 1));
+        for (boolean lit : new boolean[]{false, true}) {
+            var image = new WritableImage(8, 8);
+            new Raster().drawTriangle(image.getPixelWriter(), depth(), a, b, c,
+                    new RenderSettings(false, true, lit, 0), texture(), lights);
+            assertEquals(lit ? 0xffff8080 : 0xffffffff, image.getPixelReader().getArgb(1, 1));
+        }
     }
 
     @Test

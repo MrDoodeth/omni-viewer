@@ -3,8 +3,7 @@ package com.cgvsu.editor;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
-import com.cgvsu.scene.SceneDocument;
-import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.scene.SceneModel;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -13,17 +12,17 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeshEditStateTest {
-    private SceneDocument scene() {
-        SceneDocument scene = new SceneWorkspace().getActiveDocument();
+    private SceneModel scene() {
+        SceneModel scene = new SceneModel("Model 1");
         Model model = new Model(List.of(new Vector3f(0, 0, 0), new Vector3f(1, 0, 0), new Vector3f(0, 1, 0)),
                 List.of(), List.of(), List.of(new Polygon(List.of(0, 1, 2))));
-        scene.installModel(model, Path.of("triangle.obj"), 1);
+        scene.installModel(model, Path.of("triangle.obj"));
         return scene;
     }
 
     @Test
     void selectionAndModeTransitionsAreIndependentOfJavaFx() {
-        SceneDocument scene = scene();
+        SceneModel scene = scene();
         try (MeshEditState edit = new MeshEditState(scene)) {
             var vertex = MeshPicker.Hit.vertex(0);
             edit.select(vertex, false);
@@ -39,7 +38,7 @@ class MeshEditStateTest {
 
     @Test
     void deletionChangesOnlyDraftUntilApply() {
-        SceneDocument scene = scene();
+        SceneModel scene = scene();
         Model live = scene.getModel();
         try (MeshEditState edit = new MeshEditState(scene)) {
             edit.select(MeshPicker.Hit.vertex(0), false);

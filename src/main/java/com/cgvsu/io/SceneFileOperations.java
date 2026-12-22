@@ -8,7 +8,7 @@ import com.cgvsu.objwriter.ObjWriter;
 import com.cgvsu.objwriter.ObjWriterException;
 import com.cgvsu.scene.ExportMode;
 import com.cgvsu.scene.SceneDocument;
-import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.scene.SceneModel;
 import com.cgvsu.scene.TextureData;
 import javafx.concurrent.Task;
 
@@ -18,37 +18,78 @@ import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 
 /**
- * Background import/export of detached data, with callbacks for the originating tab.
+ * Background import/export of detached data, tied to the originating object, not UI selection.
  */
 public final class SceneFileOperations {
     @FunctionalInterface
     public interface ErrorHandler {
-        void accept(String title, SceneDocument scene, Path path, Throwable error);
+        void accept(String title, SceneModel model, Path path, Throwable error);
     }
 
-    private final SceneWorkspace workspace;
+    private final SceneDocument scene;
     private final DoubleSupplier aspectRatio;
     private final Runnable stateChanged;
     private final ErrorHandler errorHandler;
     private boolean disposed;
+    private boolean loading;
 
-    public SceneFileOperations(SceneWorkspace workspace, DoubleSupplier aspectRatio, Runnable stateChanged, ErrorHandler errorHandler) {
-        this.workspace = workspace;
+    public SceneFileOperations(SceneDocument scene, DoubleSupplier aspectRatio, Runnable stateChanged, ErrorHandler errorHandler) {
+        this.scene = scene;
         this.aspectRatio = aspectRatio;
         this.stateChanged = stateChanged;
         this.errorHandler = errorHandler;
     }
 
-    public Task<Model> load(SceneDocument scene, Path file) {
-        return run(scene, "Cannot load model", file, () -> ObjReader.readFile(file),
-                model -> scene.installModel(model, file, (float) aspectRatio.getAsDouble()));
+    public boolean isLoading() {
+        return loading;
     }
 
-    public Task<Path> save(SceneDocument scene, Path file) {
+    public Task<Model> load(Path file) {
+        if (disposed || loading) throw new IllegalStateException("A model import is already running.");
+        Task<Model> task = new Task<>() {
+            @Override
+            protected Model call() throws Exception {
+                return ObjReader.readFile(file);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            loading = false;
+            if (disposed) return;
+            try {
+                scene.addModel(task.getValue(), file, aspectRatio.getAsDouble());
+            } catch (RuntimeException failure) {
+                errorHandler.accept("Cannot load model", null, file, failure);
+            } finally {
+                stateChanged.run();
+            }
+        });
+        task.setOnFailed(event -> {
+            loading = false;
+            if (disposed) return;
+            stateChanged.run();
+            ErrorReport.rethrowFatal(task.getException());
+            errorHandler.accept("Cannot load model", null, file, task.getException());
+        });
+        task.setOnCancelled(event -> {
+            loading = false;
+            if (!disposed) stateChanged.run();
+        });
+        loading = true;
+        try {
+            stateChanged.run();
+            Thread.ofVirtual().name("obj-import").start(task);
+        } catch (RuntimeException failure) {
+            loading = false;
+            throw failure;
+        }
+        return task;
+    }
+
+    public Task<Path> save(SceneModel scene, Path file) {
         return save(scene, file, ExportMode.APPLY_TRANSFORMS);
     }
 
-    public Task<TextureData> loadTexture(SceneDocument scene, Path file) {
+    public Task<TextureData> loadTexture(SceneModel scene, Path file) {
         requireAvailable(scene);
         Model model = scene.getModel();
         if (model == null) throw new IllegalStateException("Load a model before attaching a texture.");
@@ -57,7 +98,7 @@ public final class SceneFileOperations {
         });
     }
 
-    public Task<Path> save(SceneDocument scene, Path file, ExportMode mode) {
+    public Task<Path> save(SceneModel scene, Path file, ExportMode mode) {
         requireAvailable(scene);
         java.util.Objects.requireNonNull(mode, "mode");
         if (scene.getModel() == null) throw new IllegalStateException("An empty scene cannot be exported.");
@@ -83,12 +124,12 @@ public final class SceneFileOperations {
         }); // Export does not change the source path or bake the live transform twice.
     }
 
-    private void requireAvailable(SceneDocument scene) {
-        if (disposed || !workspace.contains(scene) || scene.isBusy() || scene.isEditing())
+    private void requireAvailable(SceneModel model) {
+        if (disposed || !scene.contains(model) || model.isBusy() || model.isEditing())
             throw new IllegalStateException("Scene is not available for a file operation.");
     }
 
-    private <T> Task<T> run(SceneDocument scene, String title, Path file, Callable<T> operation, Consumer<T> success) {
+    private <T> Task<T> run(SceneModel scene, String title, Path file, Callable<T> operation, Consumer<T> success) {
         requireAvailable(scene);
         Task<T> task = new Task<>() {
             @Override
@@ -98,7 +139,7 @@ public final class SceneFileOperations {
         };
         task.setOnSucceeded(event -> {
             scene.setBusy(false);
-            if (disposed || !workspace.contains(scene)) return;
+            if (disposed || !this.scene.contains(scene)) return;
             try {
                 success.accept(task.getValue());
             } catch (RuntimeException failure) {
@@ -109,14 +150,14 @@ public final class SceneFileOperations {
         });
         task.setOnFailed(event -> {
             scene.setBusy(false);
-            if (disposed || !workspace.contains(scene)) return;
+            if (disposed || !this.scene.contains(scene)) return;
             stateChanged.run();
             ErrorReport.rethrowFatal(task.getException());
             errorHandler.accept(title, scene, file, task.getException());
         });
         task.setOnCancelled(event -> {
             scene.setBusy(false);
-            if (!disposed && workspace.contains(scene)) stateChanged.run();
+            if (!disposed && this.scene.contains(scene)) stateChanged.run();
         });
         scene.setBusy(true);
         try {

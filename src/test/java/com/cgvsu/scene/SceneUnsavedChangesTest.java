@@ -3,33 +3,33 @@ package com.cgvsu.scene;
 import com.cgvsu.editor.MeshEditState;
 import com.cgvsu.editor.MeshPicker;
 import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
-import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SceneUnsavedChangesTest {
-    private SceneDocument loaded() {
-        SceneDocument scene = new SceneWorkspace().getActiveDocument();
-        scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("model.obj"), 1);
+    private SceneModel loaded() {
+        SceneModel scene = new SceneModel("Model 1");
+        scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("model.obj"));
         return scene;
     }
 
     @Test
     void loadingAndCameraMovementDoNotCreateUnsavedChanges() {
-        assertFalse(new SceneWorkspace().getActiveDocument().hasUnsavedChanges());
-        SceneDocument scene = loaded();
+        assertFalse(new SceneModel("Empty").hasUnsavedChanges());
+        SceneModel scene = loaded();
         assertFalse(scene.hasUnsavedChanges());
-        scene.getCamera().translate(new Vector3f(1, 2, 3));
+        new SceneDocument().getCamera().translate(new Vector3f(1, 2, 3));
         assertFalse(scene.hasUnsavedChanges());
     }
 
     @Test
     void scaleRotationAndTranslationAreTrackedAndReturningToBaselineIsClean() {
-        SceneDocument scene = loaded();
+        SceneModel scene = loaded();
         scene.getTransform().setScale(new Vector3f(2, 1, 1));
         assertTrue(scene.hasUnsavedChanges());
         scene.getTransform().reset();
@@ -45,7 +45,7 @@ class SceneUnsavedChangesTest {
 
     @Test
     void cancelledAndUnchangedDraftsStayCleanButAppliedDeletionIsDirty() {
-        SceneDocument scene = loaded();
+        SceneModel scene = loaded();
         try (MeshEditState edit = new MeshEditState(scene)) {
             edit.select(MeshPicker.Hit.face(0), false);
             edit.deleteSelection();
@@ -65,7 +65,7 @@ class SceneUnsavedChangesTest {
 
     @Test
     void exportBaselineTracksOnlyTheWrittenStateAndCopiesTheMatrix() {
-        SceneDocument scene = loaded();
+        SceneModel scene = loaded();
         scene.getTransform().setTranslation(new Vector3f(3, 0, 0));
         Matrix4f matrix = scene.getTransform().toMatrix();
         long revision = scene.getModel().getRevision();
@@ -80,12 +80,12 @@ class SceneUnsavedChangesTest {
 
     @Test
     void successfulReplacementStartsCleanButFailedReplacementPreservesDirtyState() {
-        SceneDocument scene = loaded();
+        SceneModel scene = loaded();
         scene.getTransform().setTranslation(new Vector3f(1, 0, 0));
-        assertThrows(IllegalArgumentException.class,
-                () -> scene.installModel(new com.cgvsu.model.Model(), Path.of("bad.obj"), 1));
+        assertThrows(NullPointerException.class,
+                () -> scene.installModel(null, Path.of("bad.obj")));
         assertTrue(scene.hasUnsavedChanges());
-        scene.installModel(loaded().getModel(), Path.of("new.obj"), 1);
+        scene.installModel(loaded().getModel(), Path.of("new.obj"));
         assertFalse(scene.hasUnsavedChanges());
     }
 }

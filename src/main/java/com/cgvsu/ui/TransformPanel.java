@@ -1,20 +1,19 @@
 package com.cgvsu.ui;
 
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.ModelTransform;
-import com.cgvsu.scene.SceneDocument;
+import com.cgvsu.scene.SceneModel;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.TextField;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.VBox;
 
-import com.cgvsu.math.Vector3f;
 import java.math.BigDecimal;
-import java.util.Locale;
 
 /**
- * Edits only the selected scene's transform, without modifying local mesh vertices.
+ * Edits only the active object's transform, without modifying local mesh vertices.
  */
 public final class TransformPanel {
     private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
@@ -40,7 +39,7 @@ public final class TransformPanel {
     private TextField positionZ;
     private Runnable changed;
     private TextField[][] fields;
-    private SceneDocument document;
+    private SceneModel document;
     private Model model;
     private boolean updating;
 
@@ -50,7 +49,7 @@ public final class TransformPanel {
 
     @FXML
     private void initialize() {
-        fields = new TextField[][] {
+        fields = new TextField[][]{
                 {scaleX, scaleY, scaleZ},
                 {rotationX, rotationY, rotationZ},
                 {positionX, positionY, positionZ}
@@ -74,8 +73,8 @@ public final class TransformPanel {
     /**
      * Switches the bound scene or refreshes after its model is replaced.
      */
-    void showScene(SceneDocument selected, boolean locked) {
-        Model selectedModel = selected.getModel();
+    void showModel(SceneModel selected, boolean locked) {
+        Model selectedModel = selected == null ? null : selected.getModel();
         boolean rebind = document != selected || model != selectedModel;
         if (rebind) {
             updating = true;
@@ -83,7 +82,10 @@ public final class TransformPanel {
                 document = selected;
                 model = selectedModel;
                 for (int group = 0; group < 3; group++) {
-                    for (int axis = 0; axis < 3; axis++) showValue(group, axis);
+                    for (int axis = 0; axis < 3; axis++) {
+                        if (selected == null) fields[group][axis].clear();
+                        else showValue(group, axis);
+                    }
                 }
             } finally {
                 updating = false;
@@ -103,13 +105,13 @@ public final class TransformPanel {
         event.consume(); // Step the value instead of scrolling the surrounding panel.
         String nextText;
         try {
-            float value = Float.parseFloat(field.getText().trim());
-            if (!Float.isFinite(value)) throw new NumberFormatException();
+            double value = Double.parseDouble(field.getText().trim());
+            if (!Double.isFinite(value)) throw new NumberFormatException();
             BigDecimal step = BigDecimal.valueOf(group == 1 ? 1 : .1);
             if (event.isShiftDown()) step = step.multiply(BigDecimal.TEN);
             if (delta < 0) step = step.negate();
-            BigDecimal next = new BigDecimal(Float.toString(value)).add(step);
-            if (!Float.isFinite(next.floatValue())) throw new NumberFormatException();
+            BigDecimal next = new BigDecimal(Double.toString(value)).add(step);
+            if (!Double.isFinite(next.doubleValue())) throw new NumberFormatException();
             nextText = next.stripTrailingZeros().toPlainString();
         } catch (NumberFormatException exception) {
             // Preserve invalid input for correction, never replace it with an arbitrary value.
@@ -123,12 +125,12 @@ public final class TransformPanel {
     private void apply(int group, int axis, boolean revertOnFailure) {
         if (updating || document == null || model == null || container.isDisabled()) return;
         TextField field = fields[group][axis];
-        float value;
+        double value;
         try {
-            value = Float.parseFloat(field.getText().trim());
-            if (!Float.isFinite(value)) throw new NumberFormatException();
-            if (group == 1) value = (float) Math.toRadians(value);
-            if (!Float.isFinite(value)) throw new NumberFormatException();
+            value = Double.parseDouble(field.getText().trim());
+            if (!Double.isFinite(value)) throw new NumberFormatException();
+            if (group == 1) value = Math.toRadians(value);
+            if (!Double.isFinite(value)) throw new NumberFormatException();
         } catch (NumberFormatException exception) {
             field.pseudoClassStateChanged(INVALID, true);
             if (revertOnFailure) {
@@ -168,9 +170,7 @@ public final class TransformPanel {
         Vector3f vector = vectorFor(group, document.getTransform());
         double value = axis == 0 ? vector.x : axis == 1 ? vector.y : vector.z;
         double displayed = group == 1 ? Math.toDegrees(value) : value;
-        // Remove float-to-radian conversion noise without imposing a fixed display precision.
-        String text = group == 1 ? String.format(Locale.ROOT, "%.7g", displayed) : Double.toString(value);
-        fields[group][axis].setText(text);
+        fields[group][axis].setText(Double.toString(displayed));
         fields[group][axis].pseudoClassStateChanged(INVALID, false);
     }
 

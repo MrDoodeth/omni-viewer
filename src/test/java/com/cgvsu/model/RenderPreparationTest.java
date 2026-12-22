@@ -121,11 +121,11 @@ class RenderPreparationTest {
         var cache = new MeshPreparationCache();
         var first = cache.prepare(source);
         assertSame(first, cache.prepare(source));
-        var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
-        scene.installModel(source, java.nio.file.Path.of("model.obj"), 1);
+        var scene = new com.cgvsu.scene.SceneDocument();
+        var object = scene.addModel(source, java.nio.file.Path.of("model.obj"), 1);
         scene.getCamera().translate(new Vector3f(2, 0, 0));
-        scene.getTransform().setTranslation(new Vector3f(3, 0, 0));
-        assertSame(first, cache.prepare(scene.getModel()));
+        object.getTransform().setTranslation(new Vector3f(3, 0, 0));
+        assertSame(first, cache.prepare(object.getModel()));
         var draft = new Model(source.getVertices(), source.getTextureVertices(), source.getNormals(), source.getPolygons());
         assertEquals(source.getRevision(), draft.getRevision());
         assertNotSame(first, cache.prepare(draft));

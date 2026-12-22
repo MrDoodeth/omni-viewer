@@ -1,12 +1,12 @@
 package com.cgvsu.editor;
 
+import com.cgvsu.math.Matrix4f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
 import com.cgvsu.render_engine.GraphicConveyor;
 import org.junit.jupiter.api.Test;
 
-import com.cgvsu.math.Matrix4f;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -144,5 +144,35 @@ class MeshPickerTest {
         var frame = new MeshPicker(model).frame(identity(), 201, 201);
         assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 75, 125));
         assertEquals(MeshPicker.Hit.face(1), frame.pick(MeshPicker.Mode.FACES, 125, 125));
+    }
+
+    @Test
+    void visiblePartOfFaceAndEdgesCrossingNearPlaneRemainSelectable() {
+        Model model = triangle();
+        model.setVertex(2, new Vector3f(0, .5, -2));
+        var frame = new MeshPicker(model).frame(identity(), 201, 201);
+        assertEquals(4, frame.face(0).size());
+        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 125));
+        assertEquals(MeshPicker.Hit.edge(new MeshTopology.Edge(0, 2)), frame.pick(MeshPicker.Mode.EDGES, 62.5, 125));
+        assertNull(frame.pick(MeshPicker.Mode.FACES, 100, 60));
+    }
+
+    @Test
+    void sceneDepthPreventsSelectingAndHighlightingGeometryBehindAnotherObject() {
+        var frame = new MeshPicker(triangle()).frame(identity(), 201, 201, (x, y) -> -.5);
+        assertNull(frame.pick(MeshPicker.Mode.FACES, 100, 100));
+        assertNull(frame.pick(MeshPicker.Mode.EDGES, 100, 150));
+        assertNull(frame.pick(MeshPicker.Mode.VERTICES, 50, 150));
+        assertFalse(frame.visibleVertex(0));
+    }
+
+    @Test
+    void clippingThroughCameraPlaneDoesNotDiscardWholePolygon() {
+        Model model = new Model(List.of(new Vector3f(-.5, -.5, 1), new Vector3f(.5, -.5, 1),
+                new Vector3f(0, .5, -.1)), List.of(), List.of(), List.of(new Polygon(List.of(0, 1, 2))));
+        var projection = GraphicConveyor.perspective(1, 1, .01, 100);
+        var frame = new MeshPicker(model).frame(projection, 201, 201);
+        assertFalse(frame.face(0).isEmpty());
+        assertEquals(MeshPicker.Hit.face(0), frame.pick(MeshPicker.Mode.FACES, 100, 100));
     }
 }
