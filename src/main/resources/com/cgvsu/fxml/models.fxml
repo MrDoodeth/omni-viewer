@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<TitledPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.ModelsPanel"
+            text="Models" animated="false">
+    <content>
+        <VBox spacing="8" styleClass="settings-section">
+            <ListView fx:id="models" id="modelSelector" prefHeight="120" minHeight="70" accessibleText="Active model"/>
+            <HBox spacing="6">
+                <Button fx:id="addModel" id="addModel" text="Add…" onAction="#onAdd"/>
+                <Button fx:id="removeModel" id="removeModel" text="Remove" onAction="#onRemove"/>
+            </HBox>
+            <CheckBox fx:id="visible" id="modelVisible" text="Visible" onAction="#onVisible"/>
+        </VBox>
+    </content>
+</TitledPane>

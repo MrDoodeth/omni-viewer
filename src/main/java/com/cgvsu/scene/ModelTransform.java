@@ -32,15 +32,18 @@ public final class ModelTransform {
     }
 
     public void setScale(Vector3f value) {
-        scale = requireFinite(value);
+        Vector3f.throwIfNonFinite(value, "Scale vector");
+        scale = value;
     }
 
     public void setRotation(Vector3f value) {
-        rotation = requireFinite(value);
+        Vector3f.throwIfNonFinite(value, "Rotation vector");
+        rotation = value;
     }
 
     public void setTranslation(Vector3f value) {
-        translation = requireFinite(value);
+        Vector3f.throwIfNonFinite(value, "Translation vector");
+        translation = value;
     }
 
     public Matrix4f toMatrix() {
@@ -56,29 +59,17 @@ public final class ModelTransform {
         for (Vector3f vertex : model.getVertices()) {
             vertices.add(GraphicConveyor.multiplyMatrix4ByVector3(matrix, vertex));
         }
-        Matrix3f linear = new Matrix3f(
-                matrix.at(0, 0), matrix.at(0, 1), matrix.at(0, 2),
-                matrix.at(1, 0), matrix.at(1, 1), matrix.at(1, 2),
-                matrix.at(2, 0), matrix.at(2, 1), matrix.at(2, 2)
-        );
+        Matrix3f linear = matrix.linear();
         boolean mirrored = linear.det() < 0;
         List<Vector3f> normals = new ArrayList<>(model.getNormalCount());
         try {
             linear = new Matrix3f(linear.inverted().transpose());
             for (Vector3f normal : model.getNormals()) {
                 Vector3f transformed = linear.multiply(normal);
-                double length = Math.sqrt(
-                          (double) transformed.x * transformed.x
-                        + (double) transformed.y * transformed.y
-                        + (double) transformed.z * transformed.z
-                );
+                double length = transformed.length();
                 if (!Double.isFinite(length))
                     throw new IllegalArgumentException("Transformed normal is not finite.");
-                normals.add(length == 0 ? Vector3f.zero() : new Vector3f(
-                        (float) (transformed.x / length),
-                        (float) (transformed.y / length),
-                        (float) (transformed.z / length)
-                ));
+                normals.add(length == 0 ? Vector3f.zero() : transformed.divide(length));
             }
         } catch (ArithmeticException collapsed) {
             normals = List.of();
@@ -103,12 +94,5 @@ public final class ModelTransform {
         scale = new Vector3f(1, 1, 1);
         rotation = Vector3f.zero();
         translation = Vector3f.zero();
-    }
-
-    private static Vector3f requireFinite(Vector3f value) {
-        if (value == null || !Float.isFinite(value.x) || !Float.isFinite(value.y) || !Float.isFinite(value.z)) {
-            throw new IllegalArgumentException("Transform coordinates must be finite.");
-        }
-        return value;
     }
 }

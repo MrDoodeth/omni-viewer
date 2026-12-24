@@ -128,10 +128,10 @@ public final class ObjReader {
             checkCount(words, 3, 7, "vertex", lineNumber);
             throw new ObjReaderException("Unsupported vertex arguments (expected xyz, xyzw, xyzrgb or xyzrgba).", lineNumber);
         }
-        float x = parseFinite(words.get(0), lineNumber);
-        float y = parseFinite(words.get(1), lineNumber);
-        float z = parseFinite(words.get(2), lineNumber);
-        float w = words.size() == 4 ? parseFinite(words.get(3), lineNumber) : 1;
+        double x = parseFinite(words.get(0), lineNumber);
+        double y = parseFinite(words.get(1), lineNumber);
+        double z = parseFinite(words.get(2), lineNumber);
+        double w = words.size() == 4 ? parseFinite(words.get(3), lineNumber) : 1;
         if (words.size() >= 6) {
             for (int i = 3; i < words.size(); i++) parseFinite(words.get(i), lineNumber);
         }
@@ -139,7 +139,7 @@ public final class ObjReader {
         x /= w;
         y /= w;
         z /= w;
-        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
             throw new ObjReaderException("Vertex coordinates overflow after division by weight.", lineNumber);
         }
         return new Vector3f(x, y, z);
@@ -147,8 +147,8 @@ public final class ObjReader {
 
     protected static Vector2f parseTextureVertex(List<String> words, int lineNumber) {
         checkCount(words, 1, 3, "texture vertex", lineNumber);
-        float u = parseFinite(words.get(0), lineNumber);
-        float v = words.size() >= 2 ? parseFinite(words.get(1), lineNumber) : 0;
+        double u = parseFinite(words.get(0), lineNumber);
+        double v = words.size() >= 2 ? parseFinite(words.get(1), lineNumber) : 0;
         // The in-memory model uses 2D UVs; validate and discard the third component.
         if (words.size() == 3) parseFinite(words.get(2), lineNumber);
         return new Vector2f(u, v);
@@ -165,13 +165,13 @@ public final class ObjReader {
         if (words.size() > max) throw new ObjReaderException("Too many " + kind + " arguments.", lineNumber);
     }
 
-    private static float parseFinite(String value, int lineNumber) {
+    private static double parseFinite(String value, int lineNumber) {
         try {
-            float number = Float.parseFloat(value);
-            if (!Float.isFinite(number)) throw new NumberFormatException();
+            double number = Double.parseDouble(value);
+            if (!Double.isFinite(number)) throw new NumberFormatException();
             return number;
         } catch (NumberFormatException exception) {
-            throw new ObjReaderException("Failed to parse float value.", lineNumber);
+            throw new ObjReaderException("Failed to parse numeric value.", lineNumber);
         }
     }
 

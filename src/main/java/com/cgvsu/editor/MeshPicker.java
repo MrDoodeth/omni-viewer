@@ -1,15 +1,16 @@
 package com.cgvsu.editor;
 
-import com.cgvsu.model.Model;
-
 import com.cgvsu.math.Matrix4f;
+import com.cgvsu.math.Vector2f;
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
+import com.cgvsu.model.Model;
 import com.cgvsu.model.Polygon;
+import com.cgvsu.render_engine.ClipVertex;
+import com.cgvsu.render_engine.HomogeneousClipper;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
+import java.util.function.DoubleBinaryOperator;
 
 /**
  * Direct screen-space selection of vertices, edges and planar polygons.
@@ -65,33 +66,71 @@ public final class MeshPicker {
     }
 
     public Frame frame(Matrix4f mvp, double width, double height) {
-        return new Frame(mvp, width, height);
+        return frame(mvp, width, height, null);
+    }
+
+    public Frame frame(Matrix4f mvp, double width, double height, DoubleBinaryOperator sceneDepth) {
+        return new Frame(mvp, width, height, sceneDepth);
     }
 
     public final class Frame {
         private final double width, height;
         private final Screen[] projected;
         private final List<Surface> surfaces = new ArrayList<>();
+        private final Surface[] surfacesByFace = new Surface[faces.size()];
+        private final Map<MeshTopology.Edge, List<Screen>> segments = new HashMap<>();
+        private final DoubleBinaryOperator sceneDepth;
 
-        private Frame(Matrix4f mvp, double width, double height) {
+        private Frame(Matrix4f mvp, double width, double height, DoubleBinaryOperator sceneDepth) {
             this.width = width;
             this.height = height;
+            this.sceneDepth = sceneDepth;
             projected = new Screen[vertices.size()];
+            ClipVertex[] clips = new ClipVertex[vertices.size()];
             for (int i = 0; i < projected.length; i++) {
                 var vertex = vertices.get(i);
                 Vector4f clip = new Vector4f(vertex.x, vertex.y, vertex.z, 1);
                 clip = new Vector4f(mvp.multiply(clip));
-                if (!(clip.w > 0) || !Float.isFinite(clip.w)) continue;
-                double x = clip.x / (double) clip.w, y = clip.y / (double) clip.w, z = clip.z / (double) clip.w;
-                if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z))
+                clips[i] = new ClipVertex(clip.x, clip.y, clip.z, clip.w, Vector3f.zero(), Vector3f.zero(), null);
+                if (!(clip.w > 0) || !Double.isFinite(clip.w)) continue;
+                double x = clip.x / clip.w, y = clip.y / clip.w, z = clip.z / clip.w;
+                if (Vector3f.checkFinite(new Vector3f(x, y, z)))
                     projected[i] = new Screen((x + 1) * (width - 1) / 2, (1 - y) * (height - 1) / 2, z);
             }
             for (int i = 0; i < faces.size(); i++) {
-                List<Screen> points = faces.get(i).stream().map(index -> projected[index]).toList();
-                if (points.stream().anyMatch(p -> !inDepth(p))) continue;
+                List<Screen> points = HomogeneousClipper.polygon(faces.get(i).stream().map(index -> clips[index]).toList())
+                        .stream().map(this::screen).toList();
+                if (points.size() < 3 || points.stream().anyMatch(Objects::isNull)) continue;
                 Surface surface = surface(i, points);
-                if (surface != null) surfaces.add(surface);
+                if (surface != null) {
+                    surfaces.add(surface);
+                    surfacesByFace[i] = surface;
+                }
             }
+            for (var edge : edges) {
+                var points = HomogeneousClipper.line(clips[edge.a()], clips[edge.b()]).stream().map(this::screen).toList();
+                if (points.size() == 2 && points.stream().noneMatch(Objects::isNull)) segments.put(edge, points);
+            }
+        }
+
+        private Screen screen(ClipVertex v) {
+            if (v.w() <= 0) return null;
+            return new Screen((v.x() / v.w() + 1) * (width - 1) / 2,
+                    (1 - v.y() / v.w()) * (height - 1) / 2, v.z() / v.w());
+        }
+
+        public List<Screen> edge(MeshTopology.Edge edge) {
+            return segments.getOrDefault(edge, List.of());
+        }
+
+        public double faceDepth(int index, double x, double y) {
+            var surface = surfacesByFace[index];
+            return surface == null ? Double.POSITIVE_INFINITY : surface.depth(x, y);
+        }
+
+        public boolean containsFace(int index, double x, double y) {
+            var surface = surfacesByFace[index];
+            return surface != null && contains(surface.points, x, y);
         }
 
         public Screen vertex(int index) {
@@ -103,20 +142,21 @@ public final class MeshPicker {
         }
 
         public List<Screen> face(int index) {
-            for (Surface surface : surfaces) if (surface.face == index) return surface.points;
-            return List.of();
+            var surface = surfacesByFace[index];
+            return surface == null ? List.of() : surface.points;
         }
 
         public boolean visibleVertex(int index) {
             return visible(projected[index]);
         }
 
-        private boolean visible(Screen point) {
+        public boolean visible(Screen point) {
             if (!inDepth(point)) return false;
             return point.depth <= nearestDepth(point.x, point.y) + 1e-5;
         }
 
         private double nearestDepth(double x, double y) {
+            if (sceneDepth != null) return sceneDepth.applyAsDouble(x, y);
             double nearest = Double.POSITIVE_INFINITY;
             for (Surface surface : surfaces) {
                 if (contains(surface.points, x, y)) nearest = Math.min(nearest, surface.depth(x, y));
@@ -125,14 +165,15 @@ public final class MeshPicker {
         }
 
         public Hit pick(Mode mode, double x, double y) {
-            if (width <= 1 || height <= 1 || !Double.isFinite(x) || !Double.isFinite(y)
+            if (width <= 1 || height <= 1 || !Vector2f.checkFinite(new Vector2f(x, y))
                     || x < 0 || y < 0 || x >= width || y >= height) return null;
             if (mode == Mode.FACES) {
                 Hit best = null;
                 double depth = Double.POSITIVE_INFINITY;
                 for (Surface surface : surfaces) {
                     double candidate = surface.depth(x, y);
-                    if (candidate < depth && contains(surface.points, x, y)) {
+                    if (candidate < depth && (sceneDepth == null || candidate <= sceneDepth.applyAsDouble(x, y) + 1e-5)
+                            && contains(surface.points, x, y)) {
                         best = Hit.face(surface.face);
                         depth = candidate;
                     }
@@ -154,8 +195,9 @@ public final class MeshPicker {
                 }
             } else {
                 for (var edge : edges) {
-                    Screen a = projected[edge.a()], b = projected[edge.b()];
-                    if (!inDepth(a) || !inDepth(b)) continue;
+                    var segment = segments.get(edge);
+                    if (segment == null) continue;
+                    Screen a = segment.getFirst(), b = segment.getLast();
                     double t = segmentParameter(a, b, x, y);
                     Screen point = new Screen(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y),
                             a.depth + t * (b.depth - a.depth));

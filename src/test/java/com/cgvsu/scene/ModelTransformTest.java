@@ -13,7 +13,7 @@ class ModelTransformTest {
     void constructsColumnVectorModelMatrixWithoutMutatingGeometry() {
         ModelTransform transform = new ModelTransform();
         transform.setScale(new Vector3f(2, 3, 4));
-        transform.setRotation(new Vector3f(0, 0, (float) (Math.PI / 2)));
+        transform.setRotation(new Vector3f(0, 0, Math.PI / 2));
         transform.setTranslation(new Vector3f(10, 20, 30));
         Vector3f point = new Vector3f(1, 2, 3);
         Vector3f result = GraphicConveyor.multiplyMatrix4ByVector3(transform.toMatrix(), point);
@@ -29,9 +29,8 @@ class ModelTransformTest {
         Vector3f input = new Vector3f(2, 3, 4);
         transform.setScale(input);
         assertEquals(new Vector3f(2, 3, 4), transform.getScale());
-        var matrix = transform.toMatrix();
         assertEquals(2, transform.toMatrix().at(0, 0));
-        assertThrows(IllegalArgumentException.class, () -> transform.setTranslation(new Vector3f(Float.NaN, 0, 0)));
+        assertThrows(IllegalArgumentException.class, () -> transform.setTranslation(new Vector3f(Double.NaN, 0, 0)));
     }
 
     @Test

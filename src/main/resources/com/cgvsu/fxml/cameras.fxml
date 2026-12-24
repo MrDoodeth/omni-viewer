@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<TitledPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.CamerasPanel"
+            text="Cameras" animated="false">
+    <content>
+        <VBox spacing="8" styleClass="settings-section">
+            <ComboBox fx:id="cameras" id="cameraSelector" maxWidth="Infinity" onAction="#onSelectCamera"
+                      accessibleText="Active camera"/>
+            <HBox spacing="6">
+                <Button id="addCamera" text="Add" onAction="#onAddCamera"/>
+                <Button fx:id="deleteCamera" id="deleteCamera" text="Delete" onAction="#onDeleteCamera"/>
+            </HBox>
+        </VBox>
+    </content>
+</TitledPane>

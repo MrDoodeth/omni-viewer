@@ -13,7 +13,7 @@ class VectorTest {
     }
 
     @Test void copiesConstructorArray() {
-        float[] coords = {1, 2};
+        double[] coords = {1, 2};
         Vector v = new Vector(coords);
         coords[0] = 99;
         assertEquals(1, v.at(0));

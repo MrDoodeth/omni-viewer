@@ -1,25 +1,31 @@
 package com.cgvsu.ui;
 
 import com.cgvsu.app.Simple3DViewer;
+import com.cgvsu.editor.MeshPicker;
 import com.cgvsu.error.ErrorDialogs;
 import com.cgvsu.error.ErrorReport;
 import com.cgvsu.io.SceneFileOperations;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.objreader.ObjReader;
-import com.cgvsu.scene.SceneDocument;
+import com.cgvsu.render_engine.RenderEngine;
+import com.cgvsu.render_engine.ViewportFrame;
+import com.cgvsu.scene.*;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.concurrent.WorkerStateEvent;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -28,15 +34,21 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * End-to-end wiring of the shared scene, object panels and asynchronous file operations.
+ */
 @EnabledIfEnvironmentVariable(named = "DISPLAY", matches = ".+")
 class ApplicationStartupTest {
     private static final String TRIANGLE = "v -1 -1 0\nv 1 -1 0\nv 0 1 0\nf 1 2 3\n";
+    private static final String UV_TRIANGLE = "v -1 -1 0\nv 1 -1 0\nv 0 1 0\nvt 0 0\nf 1/1 2/1 3/1\n";
 
     @BeforeAll
     static void startToolkit() throws Exception {
@@ -65,14 +77,38 @@ class ApplicationStartupTest {
         return result.get(20, TimeUnit.SECONDS);
     }
 
-    private record View(Stage stage, GuiController controller, TabPane tabs, Button add, MenuItem save) {
-        SceneDocument active() {
-            return (SceneDocument) tabs.getSelectionModel().getSelectedItem().getUserData();
+    private record View(Stage stage, GuiController controller) implements AutoCloseable {
+        SceneDocument scene() {
+            return controller.getSceneDocument();
+        }
+
+        SceneModel active() {
+            return scene().getActiveModel();
         }
 
         @SuppressWarnings("unchecked")
         <T> T node(String id) {
             return (T) stage.getScene().getRoot().lookup("#" + id);
+        }
+
+        SceneModel add(String geometry) {
+            var model = scene().addModel(ObjReader.read(geometry), Path.of("model.obj"), 1);
+            controller.refreshSceneControls();
+            return model;
+        }
+
+        void select(SceneModel model) {
+            this.<ListView<SceneModel>>node("modelSelector").getSelectionModel().select(model);
+        }
+
+        void button(String id) {
+            this.<Button>node(id).fire();
+        }
+
+        @Override
+        public void close() {
+            controller.dispose();
+            stage.close();
         }
     }
 
@@ -80,176 +116,931 @@ class ApplicationStartupTest {
         FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/gui.fxml"));
         BorderPane root = loader.load();
         Stage stage = new Stage();
-        stage.setScene(new Scene(root, 1000, 700));
+        stage.setScene(new Scene(root, 1100, 800));
         stage.show();
         root.applyCss();
         root.layout();
-        return new View(stage, loader.getController(), (TabPane) loader.getNamespace().get("sceneTabs"),
-                (Button) loader.getNamespace().get("newSceneButton"),
-                (MenuItem) loader.getNamespace().get("saveModelMenuItem"));
+        return new View(stage, loader.getController());
     }
 
-    private static void closeView(View view) {
-        view.controller.dispose();
-        view.stage.close();
+    private static CompletableFuture<Void> observe(Task<?> task) {
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        task.addEventHandler(WorkerStateEvent.WORKER_STATE_SUCCEEDED, e -> done.complete(null));
+        task.addEventHandler(WorkerStateEvent.WORKER_STATE_FAILED, e -> done.completeExceptionally(task.getException()));
+        return done;
+    }
+
+    private static void answerDialog(View view, ButtonType answer) {
+        Platform.runLater(() -> {
+            var window = Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == view.stage).findFirst().orElseThrow();
+            var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
+            ((Button) pane.lookupButton(answer)).fire();
+        });
+    }
+
+    private static void press(View view, KeyCode code) {
+        StackPane viewport = view.node("viewport");
+        viewport.requestFocus();
+        Event.fireEvent(viewport, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
+    }
+
+    private static void click(View view, double x, double y) {
+        click(view, x, y, false);
+    }
+
+    private static void click(View view, double x, double y, boolean shift) {
+        Canvas canvas = view.node("canvas");
+        var p = canvas.localToScene(x, y);
+        Event.fireEvent(canvas, new MouseEvent(MouseEvent.MOUSE_CLICKED, p.getX(), p.getY(), p.getX(), p.getY(),
+                MouseButton.PRIMARY, 1, shift, false, false, false, false, false, false, false, false, true,
+                new PickResult(canvas, x, y)));
     }
 
     @Test
-    void fileMenuKeepsOnlyModelCommandsWhileTextureLoadingStaysInWorkspace() throws Exception {
+    void startsEmptyWithoutAnyTabOrNewSceneCommand() throws Exception {
         onFx(() -> {
-            View view = openView();
-            try {
-                MenuBar menuBar = (MenuBar) view.stage.getScene().getRoot().lookup(".menu-bar");
-                Menu file = menuBar.getMenus().getFirst();
-                assertEquals(3, file.getItems().size());
-                assertTrue(file.getItems().stream().noneMatch(item -> item.getText().toLowerCase().contains("texture")));
-                assertNotNull(view.<Button>node("loadTexture"));
-            } finally {
-                closeView(view);
+            try (var view = openView()) {
+                assertNull(view.active());
+                assertTrue(view.scene().getModels().isEmpty());
+                assertTrue(view.stage.getScene().getRoot().lookupAll(".tab-pane").isEmpty());
+                assertNotNull(view.node("modelSelector"));
+                assertNotNull(view.node("lightSelector"));
+                assertTrue(view.<Label>node("emptySceneHint").isVisible());
+                BorderPane root = (BorderPane) view.stage.getScene().getRoot();
+                var menu = ((MenuBar) root.getTop()).getMenus().getFirst();
+                assertEquals(2, menu.getItems().size());
+                assertTrue(menu.getItems().get(1).isDisable());
+                assertNotNull(menu.getItems().get(1).getAccelerator());
             }
             return null;
         });
     }
 
     @Test
-    void viewportWireframeUsesThemeColorAndCanBeHidden() throws Exception {
+    void modelsPanelSelectsIndependentTransformsAndTextureSettings() throws Exception {
         onFx(() -> {
-            View view = openView();
-            try {
-                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("wireframe.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                Canvas canvas = view.node("canvas");
-                for (boolean visible : new boolean[]{true, false}) {
-                    CheckBox wireframe = view.node("renderWireframe");
-                    if (wireframe.isSelected() != visible) wireframe.fire();
-                    var image = canvas.snapshot(null, null);
-                    int count = 0;
-                    for (int y = 0; y < (int) image.getHeight(); y++) {
-                        for (int x = 0; x < (int) image.getWidth(); x++) {
-                            if (image.getPixelReader().getColor(x, y).equals(UiTheme.WIREFRAME)) count++;
-                        }
-                    }
-                    if (visible) assertTrue(count > 0, "Polygon contours must use the theme color");
-                    else assertEquals(0, count);
-                }
-            } finally {
-                closeView(view);
+            try (var view = openView()) {
+                var first = view.add(UV_TRIANGLE);
+                first.getTransform().setTranslation(new Vector3f(2, 0, 0));
+                first.setTexture(new TextureData(Path.of("first.png"), 1, 1, new int[]{0xffff0000}));
+                first.setRenderSettings(new RenderSettings(true, true, true, 0xabcdef));
+                var second = view.add(TRIANGLE);
+                view.select(first);
+                assertSame(first, view.active());
+                assertEquals("2.00", view.<TextField>node("positionX").getText());
+                assertEquals("first.png", view.<Label>node("textureName").getText());
+                assertTrue(view.<CheckBox>node("renderTexture").isSelected());
+                view.select(second);
+                assertEquals("0.00", view.<TextField>node("positionX").getText());
+                assertEquals("No texture", view.<Label>node("textureName").getText());
+                assertTrue(view.<CheckBox>node("renderTexture").isDisabled());
             }
             return null;
         });
     }
 
     @Test
-    void sceneSettingsExposeOnlyImplementedRenderFeaturesAndResetTransforms() throws Exception {
+    void visibilityAndRemovalDoNotDeleteOtherObjectsOrCameras() throws Exception {
         onFx(() -> {
-            View view = openView();
-            try {
-                assertTrue(view.<Button>node("loadTexture").isDisabled());
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                var second = view.add(TRIANGLE);
+                view.<CheckBox>node("modelVisible").fire();
+                assertFalse(second.isVisible());
+                assertTrue(first.isVisible());
+                view.button("removeModel");
+                assertSame(first, view.active());
+                view.button("removeModel");
+                assertNull(view.active());
+                assertEquals(1, view.scene().getCameras().size());
+                assertTrue(view.<Label>node("emptySceneHint").isVisible());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void changedModelRemovalAsksBeforeDiscarding() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var model = view.add(TRIANGLE);
+                model.getTransform().setTranslation(new Vector3f(2, 0, 0));
+                answerDialog(view, ButtonType.CANCEL);
+                view.button("removeModel");
+                assertSame(model, view.active());
+                answerDialog(view, ButtonType.OK);
+                view.button("removeModel");
+                assertNull(view.active());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void camerasAreSharedAcrossObjectSelectionAndLastCannotBeRemoved() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                view.add(TRIANGLE);
+                var original = view.scene().getActiveCamera();
+                view.button("addCamera");
+                var added = view.scene().getActiveCamera();
+                assertNotSame(original, added);
+                view.select(first);
+                assertSame(added, view.scene().getActiveCamera());
+                view.<ComboBox<SceneCamera>>node("cameraSelector").getSelectionModel().select(original);
+                assertSame(original, view.scene().getActiveCamera());
+                view.button("deleteCamera");
+                assertSame(added, view.scene().getActiveCamera());
                 assertTrue(view.<Button>node("deleteCamera").isDisabled());
-                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                assertFalse(view.<Button>node("loadTexture").isDisabled());
-                assertTrue(view.<CheckBox>node("renderWireframe").isSelected());
-                for (String id : new String[]{"renderTexture"}) {
-                    assertTrue(view.<javafx.scene.Node>node(id).isDisabled(), id);
-                }
-                assertFalse(view.<CheckBox>node("renderWireframe").isDisabled());
-                assertFalse(view.<ColorPicker>node("baseColor").isDisabled());
-                assertFalse(view.<CheckBox>node("renderLighting").isDisabled());
-                assertEquals("Show polygon edges", view.<CheckBox>node("renderWireframe").getTooltip().getText());
-                TextField scale = view.node("scaleX");
-                scale.setText("2");
-                scale.fireEvent(new ActionEvent());
-                assertTrue(view.active().hasUnsavedChanges());
-                view.<Button>node("resetTransform").fire();
-                assertEquals(1, view.active().getTransform().getScale().x);
-                assertEquals(1, Float.parseFloat(scale.getText()));
-                assertFalse(view.active().hasUnsavedChanges());
-            } finally {
-                closeView(view);
             }
             return null;
         });
     }
 
     @Test
-    void filledRendererUsesUiColorWithoutChangingGeometryOrSavedState() throws Exception {
+    void lightsPanelAddsColorsPositionsIntensityAndAllowsRemovingAll() throws Exception {
         onFx(() -> {
-            View view = openView();
-            try {
-                var scene = view.active();
-                scene.installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
-                long revision = scene.getModel().getRevision();
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                view.<CheckBox>node("renderWireframe").fire();
-                assertFalse(scene.getRenderSettings().wireframe());
-                var color = view.<ColorPicker>node("baseColor");
-                color.setValue(javafx.scene.paint.Color.web("#123456"));
-                color.fireEvent(new ActionEvent());
+            try (var view = openView()) {
+                assertTrue(view.<CheckBox>node("lightFollowCamera").isSelected());
+                assertTrue(view.<TextField>node("lightX").isDisabled());
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                var picker = view.<ColorPicker>node("lightColor");
+                picker.setValue(Color.RED);
+                Event.fireEvent(picker, new ActionEvent());
+                assertEquals(0xff0000, light.getColorRgb());
+                var x = view.<TextField>node("lightX");
+                x.setText("1.23456789012345");
+                Event.fireEvent(x, new ActionEvent());
+                assertEquals(1.23456789012345, light.getPosition().x);
+                var intensity = view.<TextField>node("lightIntensity");
+                intensity.setText("2.5");
+                Event.fireEvent(intensity, new ActionEvent());
+                assertEquals(2.5, light.getIntensity());
+                intensity.setText("NaN");
+                Event.fireEvent(intensity, new ActionEvent());
+                assertEquals(2.5, light.getIntensity());
+                view.<CheckBox>node("lightEnabled").fire();
+                assertFalse(light.isEnabled());
+                view.button("removeLight");
+                view.button("removeLight");
+                assertTrue(view.scene().getLights().isEmpty());
+                assertTrue(view.<Button>node("removeLight").isDisabled());
+                view.button("addLight");
+                assertEquals(1, view.scene().getLights().size());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void editModeDeletesOnlyOnXAndCancelRestoresGeometry() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var object = view.add(TRIANGLE);
                 Canvas canvas = view.node("canvas");
-                var image = canvas.snapshot(null, null);
-                assertEquals(0xff123456, image.getPixelReader().getArgb((int) canvas.getWidth() / 2, (int) canvas.getHeight() / 2));
-                assertEquals(revision, scene.getModel().getRevision());
-                assertFalse(scene.hasUnsavedChanges());
-            } finally {
-                closeView(view);
+                view.button("editMode");
+                view.<ToggleButton>node("selectFaces").fire();
+                click(view, canvas.getWidth() / 2, canvas.getHeight() / 2);
+                assertTrue(view.<Label>node("geometryStatus").getText().startsWith("1 selected"));
+                press(view, KeyCode.DELETE);
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("1 faces"));
+                press(view, KeyCode.X);
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("0 faces"));
+                assertEquals(1, object.getModel().getPolygonCount());
+                view.button("cancelGeometry");
+                assertFalse(object.isEditing());
+                assertEquals(1, object.getModel().getPolygonCount());
+                assertFalse(object.hasUnsavedChanges());
             }
             return null;
         });
     }
 
     @Test
-    void allEightRenderModesUseLoadedTextureAndSmoothLightingWithoutChangingGeometry() throws Exception {
+    void switchingModelsKeepsDraftAndSelectionUntilApply() throws Exception {
         onFx(() -> {
-            View view = openView();
-            try {
-                var scene = view.active();
-                // One UV for three different vertices catches accidental use of vertex indices as UV indices.
-                scene.installModel(ObjReader.read(TRIANGLE.replace("f 1 2 3", "vt 0 0\nf 1/1 2/1 3/1")), Path.of("uv.obj"), 1);
-                scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("loaded.png"), 2, 1, new int[]{0xffc86432, 0xffc86432}));
-                String original = com.cgvsu.objwriter.ObjWriter.write(scene.getModel());
-                long revision = scene.getModel().getRevision();
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                var rotation = view.<TextField>node("rotationY");
-                rotation.setText("60");
-                rotation.fireEvent(new ActionEvent());
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                Canvas canvas = view.node("canvas");
+                view.button("editMode");
+                view.<ToggleButton>node("selectFaces").fire();
+                click(view, canvas.getWidth() / 2, canvas.getHeight() / 2);
+                var second = view.add(TRIANGLE);
+                second.getTransform().setTranslation(new Vector3f(5, 0, 0));
+                view.select(first);
+                assertTrue(first.isEditing());
+                assertTrue(view.<Label>node("geometryStatus").getText().startsWith("1 selected"));
+                press(view, KeyCode.X);
+                view.button("applyGeometry");
+                assertEquals(0, first.getModel().getPolygonCount());
+                assertEquals(1, second.getModel().getPolygonCount());
+                assertTrue(first.hasUnsavedChanges());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void windowCloseIncludesInactiveOpenDraftAndCancelKeepsIt() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                view.button("editMode");
+                view.add(TRIANGLE);
+                answerDialog(view, ButtonType.CANCEL);
+                assertFalse(view.controller.requestClose());
+                assertTrue(first.isEditing());
+                answerDialog(view, ButtonType.OK);
+                assertTrue(view.controller.requestClose());
+                assertFalse(first.isEditing());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void transformFieldsPreserveDoublePrecisionAndRejectInvalidInput() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var object = view.add(TRIANGLE);
+                var x = view.<TextField>node("positionX");
+                x.setText("1.23456789012345");
+                Event.fireEvent(x, new ActionEvent());
+                assertEquals(1.23456789012345, object.getTransform().getTranslation().x);
+                x.setText("Infinity");
+                Event.fireEvent(x, new ActionEvent());
+                assertEquals(1.23456789012345, object.getTransform().getTranslation().x);
+                view.button("resetTransform");
+                assertEquals(Vector3f.zero(), object.getTransform().getTranslation());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void exportDialogDefaultsToActiveObjectAndCanSelectAnotherOrCancel() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                var second = view.add(TRIANGLE);
+                Platform.runLater(() -> {
+                    var window = Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == view.stage).findFirst().orElseThrow();
+                    var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
+                    @SuppressWarnings("unchecked") var selector = (ComboBox<SceneModel>) pane.lookup("#exportModelSelector");
+                    assertSame(second, selector.getValue());
+                    selector.getSelectionModel().select(first);
+                    ((CheckBox) pane.lookup("#applyExportTransforms")).setSelected(false);
+                    ((Button) pane.lookupButton(ButtonType.OK)).fire();
+                });
+                var choice = ExportOptionsDialog.show(view.stage, view.scene()).orElseThrow();
+                assertSame(first, choice.model());
+                assertEquals(ExportMode.LOCAL_COORDINATES, choice.mode());
+                answerDialog(view, ButtonType.CANCEL);
+                assertTrue(ExportOptionsDialog.show(view.stage, view.scene()).isEmpty());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void exportDialogBlocksObjectWithOpenDraft() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.add(TRIANGLE);
+                view.button("editMode");
+                Platform.runLater(() -> {
+                    var window = Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == view.stage).findFirst().orElseThrow();
+                    var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
+                    assertTrue(pane.lookupButton(ButtonType.OK).isDisabled());
+                    ((Button) pane.lookupButton(ButtonType.CANCEL)).fire();
+                });
+                assertTrue(ExportOptionsDialog.show(view.stage, view.scene()).isEmpty());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void importAddsInsteadOfReplacingAndDoesNotResetExistingTransform(@TempDir Path directory) throws Exception {
+        Path input = directory.resolve("input.obj");
+        Files.writeString(input, TRIANGLE);
+        var view = onFx(ApplicationStartupTest::openView);
+        try {
+            var first = onFx(() -> {
+                var model = view.add(TRIANGLE);
+                model.getTransform().setTranslation(new Vector3f(4, 0, 0));
+                return model;
+            });
+            onFx(() -> observe(view.controller.loadModel(input))).get(20, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertEquals(2, view.scene().getModels().size());
+                assertNotSame(first, view.active());
+                assertEquals(4, first.getTransform().getTranslation().x);
+                assertTrue(first.hasUnsavedChanges());
+                assertEquals(1, first.getModel().getPolygonCount());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                view.close();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void transformedExportRemainsBoundToObjectAndSnapshot(@TempDir Path directory) throws Exception {
+        var view = onFx(ApplicationStartupTest::openView);
+        Path output = directory.resolve("export.obj");
+        try {
+            var first = onFx(() -> view.add(TRIANGLE));
+            onFx(() -> {
+                first.getTransform().setTranslation(new Vector3f(10, 0, 0));
+                var done = observe(view.controller.saveModel(first, output));
+                first.getTransform().setTranslation(new Vector3f(20, 0, 0));
+                view.add(TRIANGLE);
+                return done;
+            }).get(20, TimeUnit.SECONDS);
+            assertEquals(9, ObjReader.readFile(output).getVertex(0).x);
+            onFx(() -> {
+                assertEquals(-1, first.getModel().getVertex(0).x);
+                assertEquals(20, first.getTransform().getTranslation().x);
+                assertTrue(first.hasUnsavedChanges());
+                assertFalse(view.active().hasUnsavedChanges());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                view.close();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void localExportPreservesGeometryEditsButDoesNotMarkTransformSaved(@TempDir Path directory) throws Exception {
+        var view = onFx(ApplicationStartupTest::openView);
+        Path output = directory.resolve("local.obj");
+        try {
+            onFx(() -> {
+                var object = view.add(TRIANGLE);
+                object.getModel().setVertex(2, new Vector3f(0, 3, 0));
+                object.getTransform().setTranslation(new Vector3f(10, 0, 0));
+                return observe(view.controller.saveModel(object, output, ExportMode.LOCAL_COORDINATES));
+            }).get(20, TimeUnit.SECONDS);
+            var exported = ObjReader.readFile(output);
+            assertEquals(-1, exported.getVertex(0).x);
+            assertEquals(3, exported.getVertex(2).y);
+            onFx(() -> {
+                assertTrue(view.active().hasUnsavedChanges());
+                view.active().getTransform().reset();
+                assertFalse(view.active().hasUnsavedChanges());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                view.close();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void textureWorkerKeepsOriginatingObjectAndRemoveWorks(@TempDir Path directory) throws Exception {
+        Path image = directory.resolve("texture.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", image.toFile());
+        var view = onFx(ApplicationStartupTest::openView);
+        try {
+            var first = onFx(() -> view.add(UV_TRIANGLE));
+            onFx(() -> {
+                var done = observe(view.controller.loadTexture(first, image));
+                view.add(TRIANGLE);
+                return done;
+            }).get(20, TimeUnit.SECONDS);
+            onFx(() -> {
+                assertNull(view.active().getTexture());
+                assertNotNull(first.getTexture());
+                view.select(first);
+                assertEquals("texture.png", view.<Label>node("textureName").getText());
+                view.button("removeTexture");
+                assertNull(first.getTexture());
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                view.close();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void malformedImportPreservesObjectsAndShowsOkDialog(@TempDir Path directory) throws Exception {
+        Path bad = directory.resolve("bad.obj");
+        Files.writeString(bad, "v invalid 0 0");
+        var view = onFx(ApplicationStartupTest::openView);
+        try {
+            var first = onFx(() -> view.add(TRIANGLE));
+            var failed = onFx(() -> observe(view.controller.loadModel(bad)));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
+            onFx(() -> {
+                assertSame(first, view.active());
+                assertEquals(1, view.scene().getModels().size());
+                var window = Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == view.stage).findFirst().orElseThrow();
+                var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
+                assertTrue(pane.getContentText().contains("Line 1"));
+                ((Button) pane.lookupButton(ButtonType.OK)).fire();
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                view.close();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void failedTextureAndSourceExportPreserveState(@TempDir Path directory) throws Exception {
+        var scene = new SceneDocument();
+        var object = scene.addModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
+        var previous = new TextureData(Path.of("previous.png"), 1, 1, new int[]{0xffabcdef});
+        object.setTexture(previous);
+        object.getTransform().setTranslation(new Vector3f(1, 0, 0));
+        var reported = new CompletableFuture<Throwable>();
+        var operations = new SceneFileOperations(scene, () -> 1, () -> {
+        }, (title, model, path, error) -> reported.complete(error));
+        try {
+            var failed = onFx(() -> observe(operations.loadTexture(object, directory.resolve("missing.png"))));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
+            reported.get(20, TimeUnit.SECONDS);
+            assertSame(previous, object.getTexture());
+            assertTrue(object.hasUnsavedChanges());
+            var sourceExport = onFx(() -> observe(operations.save(object, object.getModelPath())));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> sourceExport.get(20, TimeUnit.SECONDS));
+            assertFalse(Files.exists(object.getModelPath()));
+            assertTrue(object.hasUnsavedChanges());
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void removingModelDuringTextureLoadDiscardsLateResult(@TempDir Path directory) throws Exception {
+        Path image = directory.resolve("texture.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image.toFile());
+        var scene = new SceneDocument();
+        var first = scene.addModel(ObjReader.read(TRIANGLE), Path.of("first.obj"), 1);
+        var second = scene.addModel(ObjReader.read(TRIANGLE), Path.of("second.obj"), 1);
+        var operations = new SceneFileOperations(scene, () -> 1, () -> {
+        }, (t, m, p, e) -> fail(e));
+        try {
+            onFx(() -> {
+                var done = observe(operations.loadTexture(first, image));
+                scene.removeModel(first);
+                return done;
+            }).get(20, TimeUnit.SECONDS);
+            assertNull(first.getTexture());
+            assertNull(second.getTexture());
+            assertSame(second, scene.getActiveModel());
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void closingDoesNotWaitForBusyObject() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.add(TRIANGLE).setBusy(true);
+                assertTrue(view.controller.requestClose());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void errorDialogsAreImmediateAndIndependent() throws Exception {
+        onFx(() -> {
+            try (var view = openView(); var dialogs = new ErrorDialogs(() -> view.stage)) {
+                var report = ErrorReport.unexpected("test", new IllegalArgumentException("synthetic"));
+                dialogs.show(report);
+                dialogs.show(report);
+                assertEquals(2, Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == view.stage).count());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void twoModelsShareDepthRegardlessOfDrawOrderIncludingWireframe() throws Exception {
+        onFx(() -> {
+            var scene = new SceneDocument();
+            var near = scene.addModel(ObjReader.read(TRIANGLE), Path.of("near.obj"), 1);
+            var far = scene.addModel(ObjReader.read(TRIANGLE), Path.of("far.obj"), 1);
+            scene.getCamera().setPose(new Vector3f(0, 0, 5), Vector3f.zero());
+            near.getTransform().setTranslation(new Vector3f(0, 0, 1));
+            near.setRenderSettings(new RenderSettings(false, false, false, 0xff0000));
+            far.setRenderSettings(new RenderSettings(true, false, false, 0x0000ff));
+            var a = ViewportFrame.capture(scene, near, near.getModel(), 100, 100);
+            var b = ViewportFrame.capture(scene, far, far.getModel(), 100, 100);
+            int[] reference = null;
+            for (var order : List.of(List.of(a, b), List.of(b, a))) {
+                Canvas canvas = new Canvas(100, 100);
+                RenderEngine.renderScene(canvas.getGraphicsContext2D(), order, 100, 100, 0x00ff00);
+                var image = canvas.snapshot(null, null);
+                assertEquals(0xffff0000, image.getPixelReader().getArgb(50, 50));
+                int[] pixels = new int[10000];
+                image.getPixelReader().getPixels(0, 0, 100, 100, javafx.scene.image.PixelFormat.getIntArgbInstance(), pixels, 0, 100);
+                if (reference == null) reference = pixels;
+                else assertArrayEquals(reference, pixels);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void allEightModesRenderWithoutMutatingGeometry() throws Exception {
+        onFx(() -> {
+            var scene = new SceneDocument();
+            var object = scene.addModel(ObjReader.read(UV_TRIANGLE), Path.of("a.obj"), 1);
+            object.setTexture(new TextureData(Path.of("red.png"), 1, 1, new int[]{0xffff0000}));
+            long revision = object.getModel().getRevision();
+            for (int mask = 0; mask < 8; mask++) {
+                object.setRenderSettings(new RenderSettings((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, 0xffffff));
+                Canvas canvas = new Canvas(100, 100);
+                RenderEngine.render(canvas.getGraphicsContext2D(), ViewportFrame.capture(scene, object, object.getModel(), 100, 100), 0x00ff00);
+                int color = canvas.snapshot(null, null).getPixelReader().getArgb(50, 50);
+                assertNotEquals(0xff000000, color);
+                if ((mask & 2) != 0) assertEquals(0, color & 0x00ffff);
+            }
+            assertEquals(revision, object.getModel().getRevision());
+            assertFalse(object.hasUnsavedChanges());
+            return null;
+        });
+    }
+
+    @Test
+    void rendererKeepsTriangleCrossingCameraPlane() throws Exception {
+        onFx(() -> {
+            var scene = new SceneDocument();
+            var object = scene.addModel(ObjReader.read("v -.5 -.5 0\nv .5 -.5 0\nv 0 .5 1.1\nf 1 2 3"), Path.of("clip.obj"), 1);
+            scene.getCamera().setPose(new Vector3f(0, 0, 1), Vector3f.zero());
+            object.setRenderSettings(new RenderSettings(false, false, false, 0xff0000));
+            Canvas canvas = new Canvas(80, 80);
+            RenderEngine.render(canvas.getGraphicsContext2D(), ViewportFrame.capture(scene, object, object.getModel(), 80, 80), 0);
+            var pixels = canvas.snapshot(null, null).getPixelReader();
+            int count = 0;
+            for (int y = 0; y < 80; y++) for (int x = 0; x < 80; x++) if (pixels.getArgb(x, y) == 0xffff0000) count++;
+            assertTrue(count > 0);
+            return null;
+        });
+    }
+
+    @Test
+    void fxmlPanelsRemainStandaloneAndLayoutResizes() throws Exception {
+        onFx(() -> {
+            for (String file : List.of("models", "lights", "cameras", "geometry-editor", "transform-panel", "scene-settings", "export-options")) {
+                FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/" + file + ".fxml"));
+                assertNotNull(loader.load());
+                assertNotNull(loader.getController());
+            }
+            try (var view = openView()) {
+                for (double width : new double[]{700, 1400, 800}) {
+                    view.stage.setWidth(width);
+                    var root = view.stage.getScene().getRoot();
+                    root.applyCss();
+                    root.layout();
+                    assertTrue(view.<Canvas>node("canvas").getWidth() > 0);
+                    assertTrue(view.<Canvas>node("canvas").getHeight() > 0);
+                }
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void focusedTransformFieldStepsWithWheelAndShift() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var object = view.add(TRIANGLE);
+                var field = view.<TextField>node("scaleX");
+                field.requestFocus();
+                for (boolean shift : new boolean[]{false, true}) {
+                    Event.fireEvent(field, new ScrollEvent(ScrollEvent.SCROLL, 0, 0, 0, 0,
+                            shift, false, false, false, false, false, 0, 40, 0, 40,
+                            ScrollEvent.HorizontalTextScrollUnits.NONE, 0, ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+                }
+                assertEquals(2.1, object.getTransform().getScale().x);
+                assertEquals(1, object.getTransform().getScale().y);
+            }
+            return null;
+        });
+    }
+
+    private static List<String> panelTitles(Parent container) {
+        List<String> titles = new ArrayList<>();
+        for (var child : container.getChildrenUnmodifiable()) {
+            if (child instanceof TitledPane pane) titles.add(pane.getText());
+            else if (child instanceof Parent nested) titles.addAll(panelTitles(nested));
+        }
+        return titles;
+    }
+
+    private static void wheel(TextField field, double dx, double dy, boolean shift, boolean control,
+                              boolean direct, boolean inertia) {
+        Event.fireEvent(field, new ScrollEvent(ScrollEvent.SCROLL, 0, 0, 0, 0,
+                shift, control, false, false, direct, inertia, dx, dy, dx, dy,
+                ScrollEvent.HorizontalTextScrollUnits.NONE, 0, ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+    }
+
+    @Test
+    void decimalFieldsShowTwoPlacesWithoutLosingStoredPrecision() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var object = view.add(TRIANGLE);
+                var transform = view.<TextField>node("positionX");
+                transform.requestFocus();
+                transform.setText("1.23456789012345");
+                Event.fireEvent(transform, new ActionEvent());
+                assertEquals("1.23", transform.getText());
+                assertEquals(1.23456789012345, object.getTransform().getTranslation().x);
+                view.<TextField>node("positionY").requestFocus();
+                assertEquals(1.23456789012345, object.getTransform().getTranslation().x);
+                transform.requestFocus();
+                wheel(transform, 0, 40, false, false, false, false);
+                assertEquals("1.33", transform.getText());
+                assertEquals(1.33456789012345, object.getTransform().getTranslation().x, 1e-14);
+
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                var x = view.<TextField>node("lightX");
+                x.requestFocus();
+                x.setText("2.3456789012345");
+                Event.fireEvent(x, new ActionEvent());
+                assertEquals("2.35", x.getText());
+                view.<TextField>node("lightY").requestFocus();
+                assertEquals(2.3456789012345, light.getPosition().x);
+                x.requestFocus();
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals("2.45", x.getText());
+                assertEquals(2.4456789012345, light.getPosition().x, 1e-14);
+                assertEquals("1.00", view.<TextField>node("lightIntensity").getText());
+                assertEquals("0.00", view.<TextField>node("rotationX").getText());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void activeModelOverlayFollowsSelectionAndDoesNotInterceptMouse() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var label = view.<Label>node("activeModelOverlay");
+                assertFalse(label.isVisible());
+                assertTrue(label.isMouseTransparent());
+                var first = view.add(TRIANGLE);
+                assertTrue(label.isVisible());
+                assertEquals("Active: " + first.getDisplayName(), label.getText());
+                var second = view.add(TRIANGLE);
+                assertEquals("Active: " + second.getDisplayName(), label.getText());
+                view.select(first);
+                assertEquals("Active: " + first.getDisplayName(), label.getText());
+                view.button("removeModel");
+                assertEquals("Active: " + second.getDisplayName(), label.getText());
+                view.button("removeModel");
+                assertFalse(label.isVisible());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void sidebarGroupsModelSettingsBeforeLightsAndCamerasWithoutFooterOrModelCaption() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                BorderPane root = (BorderPane) view.stage.getScene().getRoot();
+                assertNull(root.getBottom());
+                assertNull(view.node("activeModelName"));
+                var sidebar = (Parent) ((ScrollPane) root.getRight()).getContent();
+                assertEquals(List.of("Models", "Transform", "Texture", "Rendering", "Lights", "Cameras"), panelTitles(sidebar));
+                var sceneGroup = (javafx.scene.layout.VBox) sidebar.getChildrenUnmodifiable().getLast();
+                assertEquals(0, sceneGroup.getPadding().getTop());
+                view.add(TRIANGLE);
+                assertNull(view.node("activeModelName"));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void focusedLightCoordinatesStepWithWheelAndShiftIncludingHorizontalScroll() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                for (String id : List.of("lightX", "lightY", "lightZ")) {
+                    var field = view.<TextField>node(id);
+                    field.requestFocus();
+                    field.setText("0");
+                    Event.fireEvent(field, new ActionEvent());
+                    wheel(field, 0, 40, false, false, false, false);
+                    assertEquals(.1, Double.parseDouble(field.getText()));
+                    wheel(field, 40, 0, true, false, false, false);
+                    assertEquals(1.1, Double.parseDouble(field.getText()));
+                    wheel(field, 0, -40, false, false, false, false);
+                    assertEquals(1, Double.parseDouble(field.getText()));
+                }
+                assertEquals(new Vector3f(1, 1, 1), light.getPosition());
+                var x = view.<TextField>node("lightX");
+                x.requestFocus();
+                x.setText("-2");
+                Event.fireEvent(x, new ActionEvent());
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals(-1.9, light.getPosition().x);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void lightIntensityWheelClampsAtZeroAndTenAndKeepsInvalidInput() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var light = view.scene().getLights().getFirst();
+                var field = view.<TextField>node("lightIntensity");
+                field.requestFocus();
+                wheel(field, 0, 40, false, false, false, false);
+                assertEquals(1.1, light.getIntensity());
+                wheel(field, 0, 40, true, false, false, false);
+                assertEquals(2.1, light.getIntensity());
+                field.setText("9.95");
+                Event.fireEvent(field, new ActionEvent());
+                wheel(field, 0, 40, false, false, false, false);
+                assertEquals(10, light.getIntensity());
+                wheel(field, 0, 40, true, false, false, false);
+                assertEquals(10, light.getIntensity());
+                field.setText("0.05");
+                Event.fireEvent(field, new ActionEvent());
+                wheel(field, 0, -40, false, false, false, false);
+                assertEquals(0, light.getIntensity());
+                wheel(field, 0, -40, true, false, false, false);
+                assertEquals(0, light.getIntensity());
+                field.setText("NaN");
+                wheel(field, 0, 40, false, false, false, false);
+                assertEquals("NaN", field.getText());
+                assertEquals(0, light.getIntensity());
+                assertTrue(field.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("invalid")));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void lightWheelIgnoresUnfocusedDisabledAndModifiedOrTouchScroll() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.button("addLight");
+                var light = view.scene().getLights().getLast();
+                var x = view.<TextField>node("lightX");
+                var intensity = view.<TextField>node("lightIntensity");
+                intensity.requestFocus();
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals(0, light.getPosition().x);
+                x.requestFocus();
+                wheel(x, 0, 40, false, true, false, false);
+                wheel(x, 0, 40, false, false, true, false);
+                wheel(x, 0, 40, false, false, false, true);
+                assertEquals(0, light.getPosition().x);
+                view.<CheckBox>node("lightFollowCamera").fire();
+                assertTrue(x.isDisabled());
+                var position = light.getPosition();
+                wheel(x, 0, 40, false, false, false, false);
+                assertEquals(position, light.getPosition());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void vertexMultiselectionFocusAndDraftAreLocalToObject() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                Canvas canvas = view.node("canvas");
+                view.button("editMode");
+                var capture = ViewportFrame.capture(view.scene(), first, first.getModel(), canvas.getWidth(), canvas.getHeight());
+                var projected = new MeshPicker(first.getModel()).frame(capture.modelViewProjection(), canvas.getWidth(), canvas.getHeight());
+                var a = projected.vertex(0);
+                var b = projected.vertex(1);
+                click(view, a.x(), a.y());
+                click(view, b.x(), b.y(), true);
+                assertTrue(view.<Label>node("geometryStatus").getText().startsWith("2 selected"));
+                click(view, b.x(), b.y(), true);
+                var second = view.add(TRIANGLE);
+                second.getTransform().setTranslation(new Vector3f(5, 0, 0));
+                view.select(first);
+                assertTrue(view.<Label>node("geometryStatus").getText().startsWith("1 selected"));
+                view.<ListView<SceneModel>>node("modelSelector").requestFocus();
+                Event.fireEvent(view.<StackPane>node("viewport"), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.X, false, false, false, false));
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("3 vertices"));
+                press(view, KeyCode.X);
+                view.button("applyGeometry");
+                assertEquals(2, first.getModel().getVertexCount());
+                assertEquals(3, second.getModel().getVertexCount());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void hiddenObjectCannotBeDeletedUsingViewportShortcut() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var object = view.add(TRIANGLE);
+                Canvas canvas = view.node("canvas");
+                view.button("editMode");
+                view.<ToggleButton>node("selectFaces").fire();
+                click(view, canvas.getWidth() / 2, canvas.getHeight() / 2);
+                view.<CheckBox>node("modelVisible").fire();
+                press(view, KeyCode.X);
+                assertTrue(view.<Label>node("geometryStatus").getText().contains("1 faces"));
+                view.button("applyGeometry");
+                assertEquals(1, object.getModel().getPolygonCount());
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void otherModelOccludesSelectedFaceOverlayAndPicking() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var rear = view.add(TRIANGLE);
+                Canvas canvas = view.node("canvas");
+                view.button("editMode");
+                view.<ToggleButton>node("selectFaces").fire();
+                click(view, canvas.getWidth() / 2, canvas.getHeight() / 2);
+                var front = view.add(TRIANGLE);
+                front.getTransform().setTranslation(new Vector3f(0, 0, 1));
+                front.setRenderSettings(new RenderSettings(false, false, false, 0x00ff00));
+                view.select(rear);
+                var image = canvas.snapshot(null, null);
+                assertEquals(0xff00ff00, image.getPixelReader().getArgb((int) canvas.getWidth() / 2, (int) canvas.getHeight() / 2));
+                click(view, canvas.getWidth() / 2, canvas.getHeight() / 2);
+                assertTrue(view.<Label>node("geometryStatus").getText().startsWith("0 selected"));
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void viewportWireframeUsesThemeColorAndToggleRemovesIt() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                view.add(TRIANGLE);
+                Canvas canvas = view.node("canvas");
+                int theme = 0xff000000 | ((int) Math.round(UiTheme.WIREFRAME.getRed() * 255) << 16)
+                        | ((int) Math.round(UiTheme.WIREFRAME.getGreen() * 255) << 8) | (int) Math.round(UiTheme.WIREFRAME.getBlue() * 255);
+                for (boolean visible : new boolean[]{true, false}) {
+                    if (!visible) view.<CheckBox>node("renderWireframe").fire();
+                    var image = canvas.snapshot(null, null);
+                    boolean found = false;
+                    for (int y = 0; y < (int) image.getHeight(); y++)
+                        for (int x = 0; x < (int) image.getWidth(); x++)
+                            if (image.getPixelReader().getArgb(x, y) == theme) found = true;
+                    assertEquals(visible, found);
+                }
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void baseColorControlChangesOnlyActiveObjectDisplay() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                var first = view.add(TRIANGLE);
+                var second = view.add(TRIANGLE);
+                second.setVisible(false);
+                view.select(first);
+                long revision = first.getModel().getRevision();
                 var color = view.<ColorPicker>node("baseColor");
-                color.setValue(javafx.scene.paint.Color.web("#80a0c0"));
-                color.fireEvent(new ActionEvent());
-                int[] centers = new int[8];
-                for (int mask = 0; mask < 8; mask++) {
-                    int bit = 1;
-                    for (String id : new String[]{"renderWireframe", "renderTexture", "renderLighting"}) {
-                        CheckBox box = view.node(id);
-                        assertFalse(box.isDisabled(), id);
-                        if (box.isSelected() != ((mask & bit) != 0)) box.fire();
-                        bit <<= 1;
-                    }
-                    Canvas canvas = view.node("canvas");
-                    centers[mask] = canvas.snapshot(null, null).getPixelReader().getArgb((int) canvas.getWidth() / 2, (int) canvas.getHeight() / 2);
-                }
-                assertEquals(0xff80a0c0, centers[0]);
-                assertEquals(0xffc86432, centers[2]);
-                assertEquals(centers[0], centers[1]);
-                assertEquals(centers[2], centers[3]);
-                assertEquals(centers[4], centers[5]);
-                assertEquals(centers[6], centers[7]);
-                for (int mask : new int[]{4, 6}) {
-                    int base = centers[mask & 2];
-                    for (int shift : new int[]{0, 8, 16}) {
-                        int before = (base >> shift) & 255, after = (centers[mask] >> shift) & 255;
-                        assertTrue(after > before * .5 && after < before, "Lighting should shade the tilted face");
-                    }
-                }
-                assertEquals(original, com.cgvsu.objwriter.ObjWriter.write(scene.getModel()));
-                assertEquals(revision, scene.getModel().getRevision());
-                assertTrue(scene.hasUnsavedChanges()); // Only the explicit rotation is unsaved, not rendering preparation.
-            } finally {
-                closeView(view);
+                color.setValue(Color.web("#123456"));
+                Event.fireEvent(color, new ActionEvent());
+                Canvas canvas = view.node("canvas");
+                assertEquals(0xff123456, canvas.snapshot(null, null).getPixelReader().getArgb((int) canvas.getWidth() / 2, (int) canvas.getHeight() / 2));
+                assertEquals(RenderSettings.DEFAULT, second.getRenderSettings());
+                assertEquals(revision, first.getModel().getRevision());
+                assertFalse(first.hasUnsavedChanges());
             }
             return null;
         });
@@ -258,404 +1049,45 @@ class ApplicationStartupTest {
     @Test
     void rendererPreservesSeparateUvIndicesAtSharedGeometrySeams() throws Exception {
         onFx(() -> {
-            var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
-            scene.installModel(ObjReader.read("v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\nvt 0 0\nvt 1 1\nf 1/1 2/1 3/1\nf 1/2 3/2 4/2"), Path.of("seam.obj"), 1);
-            scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("seam.png"), 2, 2,
-                    new int[]{0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff}));
-            scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(false, true, false, 0));
+            var scene = new SceneDocument();
+            var object = scene.addModel(ObjReader.read("v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\nvt 0 0\nvt 1 1\nf 1/1 2/1 3/1\nf 1/2 3/2 4/2"), Path.of("seam.obj"), 1);
+            object.setTexture(new TextureData(Path.of("seam.png"), 2, 2, new int[]{0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff}));
+            object.setRenderSettings(new RenderSettings(false, true, false, 0));
             Canvas canvas = new Canvas(80, 80);
-            var frame = com.cgvsu.render_engine.ViewportFrame.capture(scene, scene.getModel(), 80, 80);
-            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame, 0x7697e8);
+            var frame = ViewportFrame.capture(scene, object, object.getModel(), 80, 80);
+            RenderEngine.render(canvas.getGraphicsContext2D(), frame, 0);
             var image = canvas.snapshot(null, null);
             for (int face = 0; face < 2; face++) {
-                var centroid = new Vector3f(face == 0 ? 1f / 3 : -1f / 3, face == 0 ? -1f / 3 : 1f / 3, 0);
+                var centroid = new Vector3f(face == 0 ? 1.0 / 3 : -1.0 / 3, face == 0 ? -1.0 / 3 : 1.0 / 3, 0);
                 var ndc = com.cgvsu.render_engine.GraphicConveyor.multiplyMatrix4ByVector3(frame.modelViewProjection(), centroid);
                 var pixel = com.cgvsu.render_engine.GraphicConveyor.vertexToPoint(ndc, 80, 80);
-                assertEquals(face == 0 ? 0xff0000ff : 0xff00ff00,
-                        image.getPixelReader().getArgb(Math.round(pixel.x), Math.round(pixel.y)));
+                assertEquals(face == 0 ? 0xff0000ff : 0xff00ff00, image.getPixelReader().getArgb((int) Math.round(pixel.x), (int) Math.round(pixel.y)));
             }
             return null;
         });
     }
 
     @Test
-    void rendererKeepsVisiblePartOfTriangleCrossingCameraPlane() throws Exception {
-        onFx(() -> {
-            var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
-            scene.installModel(ObjReader.read("v -.5 -.5 0\nv .5 -.5 0\nv 0 .5 1.1\nf 1 2 3"), Path.of("crossing.obj"), 1);
-            scene.getCamera().setPose(new Vector3f(0, 0, 1), Vector3f.zero());
-            scene.setRenderSettings(new com.cgvsu.scene.RenderSettings(false, false, false, 0x123456));
-            Canvas canvas = new Canvas(80, 80);
-            var frame = com.cgvsu.render_engine.ViewportFrame.capture(scene, scene.getModel(), 80, 80);
-            com.cgvsu.render_engine.RenderEngine.render(canvas.getGraphicsContext2D(), frame, 0x7697e8);
-            assertEquals(0xff123456, canvas.snapshot(null, null).getPixelReader().getArgb(40, 40));
-            return null;
-        });
-    }
-
-    @Test
-    void cameraPanelCreatesSwitchesDeletesAndKeepsCamerasLocalToTabs() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                var scene = view.active();
-                var first = scene.getActiveCamera();
-                view.<Button>node("addCamera").fire();
-                var second = scene.getActiveCamera();
-                assertEquals(2, scene.getCameras().size());
-                assertEquals(first.camera().getPosition(), second.camera().getPosition());
-                second.camera().translate(new Vector3f(2, 0, 0));
-                ComboBox<com.cgvsu.scene.SceneCamera> selector = view.node("cameraSelector");
-                selector.getSelectionModel().select(first);
-                assertSame(first, scene.getActiveCamera());
-                assertNotEquals(first.camera().getPosition(), second.camera().getPosition());
-                view.add.fire();
-                assertEquals(1, selector.getItems().size());
-                assertTrue(view.<Button>node("deleteCamera").isDisabled());
-                view.tabs.getSelectionModel().selectFirst();
-                assertEquals(2, selector.getItems().size());
-                assertSame(first, selector.getValue());
-                view.<Button>node("deleteCamera").fire();
-                assertSame(second, scene.getActiveCamera());
-                assertTrue(view.<Button>node("deleteCamera").isDisabled());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void settingsPanelBindsIndependentOptions() throws Exception {
-        onFx(() -> {
-            FXMLLoader loader = new FXMLLoader(Simple3DViewer.class.getResource("/com/cgvsu/fxml/scene-settings.fxml"));
-            loader.load();
-            SceneSettingsPanel panel = loader.getController();
-            var scene = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
-            scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nf 1/1 2/1 3/1"), Path.of("uv.obj"), 1);
-            scene.setTexture(new com.cgvsu.scene.TextureData(Path.of("a.png"), 1, 1, new int[]{0xffabcdef}));
-            int[] changes = {0};
-            panel.attach(() -> changes[0]++, () -> {
-            }, () -> {
-            });
-            panel.showScene(scene);
-            var wireframe = (CheckBox) loader.getNamespace().get("wireframe");
-            var texture = (CheckBox) loader.getNamespace().get("texture");
-            var lighting = (CheckBox) loader.getNamespace().get("lighting");
-            assertFalse(texture.isDisabled());
-            texture.fire();
-            lighting.fire();
-            wireframe.fire();
-            assertEquals(new com.cgvsu.scene.RenderSettings(false, true, true,
-                    com.cgvsu.scene.RenderSettings.DEFAULT.baseColorRgb()), scene.getRenderSettings());
-            assertEquals(3, changes[0]);
-            var color = (ColorPicker) loader.getNamespace().get("baseColor");
-            color.setValue(javafx.scene.paint.Color.web("#123456"));
-            color.fireEvent(new ActionEvent());
-            assertEquals(0x123456, scene.getRenderSettings().baseColorRgb());
-            assertEquals(4, changes[0]);
-            scene.removeTexture();
-            panel.showScene(scene);
-            assertTrue(texture.isDisabled());
-            assertFalse(texture.isSelected());
-            var other = new com.cgvsu.scene.SceneWorkspace().getActiveDocument();
-            panel.showScene(other);
-            assertTrue(wireframe.isSelected());
-            assertFalse(texture.isSelected());
-            assertFalse(lighting.isSelected());
-            assertEquals(4, changes[0]); // Rebinding must not write into either scene.
-            return null;
-        });
-    }
-
-    @Test
-    void exportOptionsDialogDefaultsToTransformsAllowsLocalCoordinatesAndCancel() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                for (int action = 0; action < 3; action++) {
-                    int selectedAction = action;
-                    var answered = new CompletableFuture<Void>();
-                    Platform.runLater(() -> {
-                        try {
-                            var window = javafx.stage.Window.getWindows().stream()
-                                    .filter(w -> w instanceof Stage stage && stage.getOwner() == view.stage).findFirst().orElseThrow();
-                            var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
-                            var apply = (CheckBox) pane.lookup("#applyExportTransforms");
-                            assertTrue(apply.isSelected());
-                            if (selectedAction == 1) apply.setSelected(false);
-                            ((Button) pane.lookupButton(selectedAction == 2 ? ButtonType.CANCEL : ButtonType.OK)).fire();
-                            answered.complete(null);
-                        } catch (Throwable failure) {
-                            for (var window : java.util.List.copyOf(javafx.stage.Window.getWindows())) {
-                                if (window instanceof Stage stage && stage.getOwner() == view.stage) stage.hide();
-                            }
-                            answered.completeExceptionally(failure);
-                        }
-                    });
-                    var result = ExportOptionsDialog.show(view.stage);
-                    assertTrue(answered.isDone());
-                    answered.join();
-                    if (action == 2) assertTrue(result.isEmpty());
-                    else assertEquals(action == 0 ? com.cgvsu.scene.ExportMode.APPLY_TRANSFORMS
-                            : com.cgvsu.scene.ExportMode.LOCAL_COORDINATES, result.orElseThrow());
-                }
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void localExportKeepsCommittedGeometryButDoesNotMarkTransformsSaved(@TempDir Path directory) throws Exception {
-        View view = onFx(ApplicationStartupTest::openView);
-        Path output = directory.resolve("local.obj");
-        try {
-            onFx(() -> {
-                var scene = view.active();
-                scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
-                scene.getModel().setVertex(2, new com.cgvsu.math.Vector3f(0, 3, 0));
-                scene.getTransform().setTranslation(new Vector3f(10, 0, 0));
-                return observe(view.controller.saveModel(scene, output, com.cgvsu.scene.ExportMode.LOCAL_COORDINATES));
-            }).get(20, TimeUnit.SECONDS);
-            var exported = ObjReader.readFile(output);
-            assertEquals(-1, exported.getVertex(0).x);
-            assertEquals(3, exported.getVertex(2).y);
-            onFx(() -> {
-                assertTrue(view.active().hasUnsavedChanges());
-                assertEquals(10, view.active().getTransform().getTranslation().x);
-                view.active().getTransform().reset();
-                assertFalse(view.active().hasUnsavedChanges());
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void textureLoadStaysWithOriginatingTabAndCanBeRemoved(@TempDir Path directory) throws Exception {
-        Path image = directory.resolve("texture.png");
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB),
-                "png", image.toFile());
-        View view = onFx(ApplicationStartupTest::openView);
-        try {
-            var original = view.active();
-            onFx(() -> {
-                original.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
-                var task = view.controller.loadTexture(original, image);
-                var done = observe(task);
-                view.add.fire();
-                return done;
-            }).get(20, TimeUnit.SECONDS);
-            onFx(() -> {
-                assertNull(view.active().getTexture());
-                assertNotNull(original.getTexture());
-                assertFalse(original.hasUnsavedChanges());
-                view.tabs.getSelectionModel().selectFirst();
-                assertTrue(view.<Label>node("textureName").getText().contains("texture.png"));
-                assertEquals("Requires an image and UVs on every face", view.<CheckBox>node("renderTexture").getTooltip().getText());
-                assertTrue(view.<CheckBox>node("renderTexture").isDisabled());
-                view.<Button>node("removeTexture").fire();
-                assertNull(original.getTexture());
-                assertEquals("No texture", view.<Label>node("textureName").getText());
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void failedTextureLoadKeepsPreviousImageAndUnsavedState(@TempDir Path directory) throws Exception {
-        var workspace = new com.cgvsu.scene.SceneWorkspace();
-        var scene = workspace.getActiveDocument();
-        var previous = new com.cgvsu.scene.TextureData(directory.resolve("previous.png"), 1, 1, new int[]{0xffabcdef});
+    void successfulExportMarksOnlyOriginCleanAndFailedOverwriteKeepsChanges(@TempDir Path directory) throws Exception {
+        var scene = new SceneDocument();
+        var first = scene.addModel(ObjReader.read(TRIANGLE), directory.resolve("first.obj"), 1);
+        var second = scene.addModel(ObjReader.read(TRIANGLE), directory.resolve("second.obj"), 1);
+        first.getTransform().setTranslation(new Vector3f(1, 0, 0));
+        second.getTransform().setTranslation(new Vector3f(2, 0, 0));
         var reported = new CompletableFuture<Throwable>();
-        var operations = new SceneFileOperations(workspace, () -> 1, () -> {
-        },
-                (title, document, file, failure) -> reported.complete(failure));
+        var operations = new SceneFileOperations(scene, () -> 1, () -> {
+        }, (t, m, p, e) -> reported.complete(e));
         try {
-            var failed = onFx(() -> {
-                scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
-                scene.getTransform().setTranslation(new Vector3f(1, 0, 0));
-                scene.setTexture(previous);
-                return observe(operations.loadTexture(scene, directory.resolve("missing.png")));
-            });
-            assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
-            assertInstanceOf(java.io.IOException.class, reported.get(20, TimeUnit.SECONDS));
-            onFx(() -> {
-                assertSame(previous, scene.getTexture());
-                assertFalse(scene.isBusy());
-                assertTrue(scene.hasUnsavedChanges());
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                operations.dispose();
-                return null;
-            });
-        }
-    }
-
-    private static CompletableFuture<DialogPane> answerUnsavedDialog(View view, ButtonType answer) {
-        CompletableFuture<DialogPane> response = new CompletableFuture<>();
-        Platform.runLater(() -> {
-            try {
-                var window = javafx.stage.Window.getWindows().stream()
-                        .filter(w -> w instanceof Stage stage && stage.getOwner() == view.stage).findFirst().orElseThrow();
-                var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
-                assertEquals("Unsaved changes", pane.getHeaderText());
-                ((Button) pane.lookupButton(answer)).fire();
-                response.complete(pane);
-            } catch (Throwable failure) {
-                for (var window : java.util.List.copyOf(javafx.stage.Window.getWindows())) {
-                    if (window instanceof Stage stage && stage.getOwner() == view.stage) stage.hide();
-                }
-                response.completeExceptionally(failure);
-            }
-        });
-        return response;
-    }
-
-    @Test
-    void closingInactiveChangedTabRequiresConfirmationForGeometryAndTransforms() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                for (boolean geometry : new boolean[]{false, true}) {
-                    SceneDocument changed = view.active();
-                    changed.installModel(ObjReader.read(TRIANGLE), Path.of("changed.obj"), 1);
-                    if (geometry) changed.getModel().setVertex(0, new Vector3f(-2, -1, 0));
-                    else changed.getTransform().setTranslation(new Vector3f(2, 0, 0));
-                    Tab tab = view.tabs.getSelectionModel().getSelectedItem();
-                    view.add.fire();
-                    SceneDocument active = view.active();
-                    var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
-                    Event.fireEvent(tab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
-                    assertTrue(cancel.isDone());
-                    assertTrue(cancel.join().getContentText().contains("changed.obj"));
-                    assertTrue(view.tabs.getTabs().contains(tab));
-                    assertSame(active, view.active());
-                    assertTrue(changed.hasUnsavedChanges());
-                    var discard = answerUnsavedDialog(view, ButtonType.OK);
-                    Event.fireEvent(tab, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
-                    assertTrue(discard.isDone());
-                    discard.join();
-                    assertFalse(view.tabs.getTabs().contains(tab));
-                    assertSame(active, view.active());
-                }
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void windowCloseWarnsAboutInactiveSceneAndPreservesEditsOnCancel() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                SceneDocument first = view.active();
-                first.installModel(ObjReader.read(TRIANGLE), Path.of("changed.obj"), 1);
-                first.getTransform().setTranslation(new Vector3f(2, 0, 0));
-                view.add.fire();
-                var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
-                assertFalse(view.controller.requestClose());
-                assertTrue(cancel.isDone());
-                assertTrue(cancel.join().getContentText().contains("changed.obj"));
-                assertTrue(first.hasUnsavedChanges());
-                assertEquals(2, first.getTransform().getTranslation().x);
-
-                view.tabs.getSelectionModel().selectFirst();
-                view.<Button>node("editMode").fire();
-                var discard = answerUnsavedDialog(view, ButtonType.OK);
-                assertTrue(view.controller.requestClose());
-                assertTrue(discard.isDone());
-                discard.join();
-                assertFalse(first.isEditing());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void replacementCanBeCancelledAndOnlySuccessfulImportResetsUnsavedState(@TempDir Path directory) throws Exception {
-        Path replacement = directory.resolve("new.obj");
-        Files.writeString(replacement, TRIANGLE);
-        View view = onFx(ApplicationStartupTest::openView);
-        try {
-            var loaded = onFx(() -> {
-                SceneDocument scene = view.active();
-                var original = ObjReader.read(TRIANGLE);
-                scene.installModel(original, directory.resolve("old.obj"), 1);
-                scene.getTransform().setScale(new Vector3f(2, 2, 2));
-                var cancel = answerUnsavedDialog(view, ButtonType.CANCEL);
-                assertNull(view.controller.loadModel(scene, replacement));
-                assertTrue(cancel.isDone());
-                cancel.join();
-                assertSame(original, scene.getModel());
-                assertFalse(scene.isBusy());
-                assertTrue(scene.hasUnsavedChanges());
-
-                var discard = answerUnsavedDialog(view, ButtonType.OK);
-                var task = view.controller.loadModel(scene, replacement);
-                assertTrue(discard.isDone());
-                discard.join();
-                return observe(task);
-            });
-            loaded.get(20, TimeUnit.SECONDS);
-            onFx(() -> {
-                assertEquals(replacement, view.active().getModelPath());
-                assertEquals(1, view.active().getTransform().getScale().x);
-                assertFalse(view.active().hasUnsavedChanges());
-                assertTrue(view.controller.requestClose());
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void successfulExportMarksCleanButFailedExportDoesNot(@TempDir Path directory) throws Exception {
-        var workspace = new com.cgvsu.scene.SceneWorkspace();
-        SceneDocument scene = workspace.getActiveDocument();
-        scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
-        scene.getTransform().setRotation(new Vector3f(0, .5f, 0));
-        var reported = new CompletableFuture<Throwable>();
-        var operations = new SceneFileOperations(workspace, () -> 1, () -> {
-        },
-                (title, document, file, failure) -> reported.complete(failure));
-        Path exported = directory.resolve("export.obj");
-        try {
-            onFx(() -> observe(operations.save(scene, exported))).get(20, TimeUnit.SECONDS);
-            onFx(() -> {
-                assertFalse(scene.hasUnsavedChanges());
-                scene.getTransform().setTranslation(new Vector3f(1, 0, 0));
-                assertTrue(scene.hasUnsavedChanges());
-                return null;
-            });
-            var failed = onFx(() -> observe(operations.save(scene, exported)));
+            Path output = directory.resolve("export.obj");
+            onFx(() -> observe(operations.save(first, output))).get(20, TimeUnit.SECONDS);
+            assertFalse(first.hasUnsavedChanges());
+            assertTrue(second.hasUnsavedChanges());
+            first.getTransform().setTranslation(new Vector3f(3, 0, 0));
+            var failed = onFx(() -> observe(operations.save(first, output)));
             assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
             assertInstanceOf(java.nio.file.FileAlreadyExistsException.class, reported.get(20, TimeUnit.SECONDS));
-            onFx(() -> {
-                assertTrue(scene.hasUnsavedChanges());
-                return null;
-            });
+            assertTrue(first.hasUnsavedChanges());
+            assertEquals(0, ObjReader.readFile(output).getVertex(0).x);
         } finally {
             onFx(() -> {
                 operations.dispose();
@@ -665,63 +1097,35 @@ class ApplicationStartupTest {
     }
 
     @Test
-    void transformPanelFollowsRightEdgeAfterGrowingAndShrinkingWindowContent() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                BorderPane root = (BorderPane) view.stage.getScene().getRoot();
-                StackPane viewport = view.node("viewport");
-                Canvas canvas = view.node("canvas");
-                var sidebar = (ScrollPane) root.getRight();
-                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("resize.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                for (boolean editing : new boolean[]{false, true}) {
-                    if (editing) view.<Button>node("editMode").fire();
-                    // Resize the scene root synchronously, without depending on window-manager timing.
-                    for (int[] size : new int[][]{{1920, 1080}, {1000, 700}, {640, 480}, {1600, 900}, {800, 600}}) {
-                        root.resize(size[0], size[1]);
-                        for (int pass = 0; pass < 3; pass++) root.layout();
-                        assertEquals(size[0], sidebar.getBoundsInParent().getMaxX(), .5,
-                                "Sidebar must follow the current width, not the largest previous Canvas width");
-                        assertEquals(root.getHeight() - root.getBottom().getBoundsInParent().getHeight(),
-                                sidebar.getBoundsInParent().getMaxY(), 1);
-                        assertEquals(sidebar.getLayoutX(), root.getCenter().getBoundsInParent().getMaxX(), .5);
-                        assertEquals(viewport.getWidth(), canvas.getWidth(), .5);
-                        assertEquals(viewport.getHeight(), canvas.getHeight(), .5);
-                        assertTrue(viewport.getWidth() > 0);
-                        assertTrue(viewport.getHeight() > 0);
-                    }
-                }
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    private static CompletableFuture<Void> observe(Task<?> task) {
-        CompletableFuture<Void> done = new CompletableFuture<>();
-        task.addEventHandler(WorkerStateEvent.WORKER_STATE_SUCCEEDED, event -> done.complete(null));
-        task.addEventHandler(WorkerStateEvent.WORKER_STATE_FAILED, event -> done.completeExceptionally(task.getException()));
-        return done;
+    void emptyEditedGeometryCanStillBeExportedAsBefore(@TempDir Path directory) throws Exception {
+        var scene = new SceneDocument();
+        var object = scene.addModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
+        object.getModel().setGeometry(List.of(), List.of(), List.of(), List.of());
+        var operations = new SceneFileOperations(scene, () -> 1, () -> {
+        }, (t, m, p, e) -> fail(e));
+        try {
+            Path output = directory.resolve("empty.obj");
+            onFx(() -> observe(operations.save(object, output))).get(20, TimeUnit.SECONDS);
+            assertEquals("", Files.readString(output));
+            assertFalse(object.hasUnsavedChanges());
+        } finally {
+            onFx(() -> {
+                operations.dispose();
+                return null;
+            });
+        }
     }
 
     @Test
-    void startsWindowAndWiresExportShortcut() throws Exception {
+    void actualApplicationStartsAndDisposesWithoutTabControls() throws Exception {
         onFx(() -> {
-            Stage stage = new Stage();
-            Simple3DViewer app = new Simple3DViewer();
+            var app = new Simple3DViewer();
+            var stage = new Stage();
             try {
                 app.start(stage);
                 assertTrue(stage.isShowing());
-                assertNull(stage.getScene().getRoot().lookup("#geometryXRay"));
-                assertNull(stage.getScene().getRoot().lookup("#renderFailureOverlay"));
-                var menus = (MenuBar) ((BorderPane) stage.getScene().getRoot()).getTop();
-                var export = menus.getMenus().getFirst().getItems().get(2);
-                assertEquals("Export Model As…", export.getText());
-                assertTrue(export.isDisable());
-                assertEquals(new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN), export.getAccelerator());
+                assertNotNull(stage.getScene().getRoot().lookup("#modelSelector"));
+                assertTrue(stage.getScene().getRoot().lookupAll(".tab-pane").isEmpty());
             } finally {
                 app.stop();
                 stage.close();
@@ -731,479 +1135,34 @@ class ApplicationStartupTest {
     }
 
     @Test
-    void editorPanelsAreDefinedInStandaloneFxmlLayouts() throws Exception {
+    void sceneLightsTintBothObjectsButRespectPerObjectLightingToggle() throws Exception {
         onFx(() -> {
-            FXMLLoader geometryLoader = new FXMLLoader(Simple3DViewer.class.getResource(
-                    "/com/cgvsu/fxml/geometry-editor.fxml"));
-            javafx.scene.layout.HBox toolbar = geometryLoader.load();
-            assertInstanceOf(GeometryEditor.class, geometryLoader.getController());
-            assertEquals("geometryToolbar", toolbar.getId());
-            assertEquals(2, toolbar.getChildren().size());
-            var tools = (javafx.scene.layout.HBox) toolbar.getChildren().getFirst();
-            assertEquals(6, tools.getChildren().size());
-            var vertices = (ToggleButton) toolbar.lookup("#selectVertices");
-            var edges = (ToggleButton) toolbar.lookup("#selectEdges");
-            var faces = (ToggleButton) toolbar.lookup("#selectFaces");
-            assertSame(vertices.getToggleGroup(), edges.getToggleGroup());
-            assertSame(vertices.getToggleGroup(), faces.getToggleGroup());
-            assertEquals(3, vertices.getToggleGroup().getToggles().size());
-            assertEquals("X: delete vertices and connected faces", vertices.getTooltip().getText());
-            assertNotNull(((Button) toolbar.lookup("#editMode")).getOnAction());
-            assertNotNull(((Button) toolbar.lookup("#applyGeometry")).getOnAction());
-            assertTrue(toolbar.lookup("#editMode").isDisabled());
-
-            FXMLLoader transformLoader = new FXMLLoader(Simple3DViewer.class.getResource(
-                    "/com/cgvsu/fxml/transform-panel.fxml"));
-            javafx.scene.layout.VBox panel = transformLoader.load();
-            assertInstanceOf(TransformPanel.class, transformLoader.getController());
-            assertEquals("transformPanel", panel.getId());
-            assertTrue(panel.isDisabled());
-            assertEquals(9, panel.lookupAll(".text-field").size());
-            for (String group : new String[]{"scale", "rotation", "position"}) {
-                for (String axis : new String[]{"X", "Y", "Z"}) {
-                    var field = (TextField) panel.lookup("#" + group + axis);
-                    assertNotNull(field, group + axis);
-                    assertNotNull(field.getTooltip());
-                    assertNotNull(field.getOnAction());
-                    assertEquals(8, field.getPrefColumnCount());
+            var scene = new SceneDocument();
+            var first = scene.addModel(ObjReader.read(TRIANGLE), Path.of("first.obj"), 1);
+            var second = scene.addModel(ObjReader.read(TRIANGLE), Path.of("second.obj"), 1);
+            scene.getCamera().setPose(new Vector3f(0, 0, 10), Vector3f.zero());
+            first.getTransform().setTranslation(new Vector3f(-1.5, 0, 0));
+            second.getTransform().setTranslation(new Vector3f(1.5, 0, 0));
+            first.setRenderSettings(new RenderSettings(false, false, true, 0xffffff));
+            second.setRenderSettings(new RenderSettings(false, false, true, 0xffffff));
+            scene.getLights().getFirst().setColorRgb(0xff0000);
+            var blue = scene.addLight();
+            blue.setColorRgb(0x0000ff);
+            blue.setFollowCamera(true);
+            for (boolean lit : new boolean[]{true, false}) {
+                second.setRenderSettings(new RenderSettings(false, false, lit, 0xffffff));
+                var frames = scene.getModels().stream().map(object -> ViewportFrame.capture(scene, object, object.getModel(), 200, 100)).toList();
+                Canvas canvas = new Canvas(200, 100);
+                RenderEngine.renderScene(canvas.getGraphicsContext2D(), frames, 200, 100, 0);
+                var image = canvas.snapshot(null, null);
+                for (int i = 0; i < 2; i++) {
+                    var ndc = com.cgvsu.render_engine.GraphicConveyor.multiplyMatrix4ByVector3(frames.get(i).modelViewProjection(), Vector3f.zero());
+                    var p = com.cgvsu.render_engine.GraphicConveyor.vertexToPoint(ndc, 200, 100);
+                    int color = image.getPixelReader().getArgb((int) Math.round(p.x), (int) Math.round(p.y));
+                    assertTrue(((color >> 16) & 255) > 240);
+                    assertTrue((color & 255) > 240);
+                    assertEquals(i == 1 && !lit ? 255 : 128, (color >> 8) & 255);
                 }
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void mainFxmlIncludesEditorControllersWithoutRebuildingTheirControls() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                Button editMode = view.node("editMode");
-                TextField scale = view.node("scaleX");
-                assertTrue(editMode.isDisabled());
-                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                assertFalse(editMode.isDisabled());
-                assertSame(editMode, view.node("editMode"));
-                assertSame(scale, view.node("scaleX"));
-                assertEquals(9, view.stage.getScene().getRoot().lookupAll(".text-field").size());
-                editMode.fire();
-                assertTrue(scale.isDisabled());
-                view.<Button>node("cancelGeometry").fire();
-                assertFalse(scale.isDisabled());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void geometryCountersStayRightAlignedInTheButtonRowWithoutAnExtraStatusRow() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                var toolbar = view.<javafx.scene.layout.HBox>node("geometryToolbar");
-                assertEquals(6, toolbar.getPadding().getTop());
-                assertEquals(6, toolbar.getPadding().getBottom());
-                view.stage.getScene().getRoot().applyCss();
-                view.stage.getScene().getRoot().layout();
-                // Region insets already include the border, snapped to the current display scale.
-                double chrome = toolbar.getInsets().getTop() + toolbar.getInsets().getBottom();
-                assertEquals(view.<Button>node("editMode").getHeight() + chrome, toolbar.getHeight(), .5);
-                Label status = view.node("geometryStatus");
-                assertEquals("", status.getText());
-                double idleHeight = toolbar.getHeight();
-                view.active().installModel(ObjReader.read(TRIANGLE), Path.of("model.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                view.<Button>node("editMode").fire();
-                view.stage.getScene().getRoot().applyCss();
-                view.stage.getScene().getRoot().layout();
-                assertEquals("0 selected · 3 vertices / 1 faces", status.getText());
-                assertFalse(status.isWrapText());
-                assertEquals(javafx.geometry.Pos.CENTER_RIGHT, status.getAlignment());
-                var statusBounds = status.getBoundsInParent();
-                assertEquals(toolbar.getWidth() - toolbar.getInsets().getRight(), statusBounds.getMaxX(), .5);
-                var button = view.<Button>node("applyGeometry");
-                var buttonBounds = toolbar.sceneToLocal(button.localToScene(button.getBoundsInLocal()));
-                assertEquals(buttonBounds.getCenterY(), statusBounds.getCenterY(), .5);
-                assertEquals(idleHeight, toolbar.getHeight(), .5);
-                view.<Button>node("cancelGeometry").fire();
-                assertEquals("", status.getText());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void tabsKeepIndependentModelsCamerasAndTransforms() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                SceneDocument first = view.active();
-                first.installModel(ObjReader.read(TRIANGLE), Path.of("one.obj"), 1);
-                first.getTransform().setTranslation(new Vector3f(1, 2, 3));
-                var pose = first.getCamera().getPosition();
-                view.add.fire();
-                assertNull(view.active().getModel());
-                assertTrue(view.save.isDisable());
-                assertEquals(0, view.active().getTransform().getTranslation().x);
-                view.tabs.getSelectionModel().selectFirst();
-                assertSame(first, view.active());
-                assertEquals(pose, first.getCamera().getPosition());
-                assertEquals(1, first.getTransform().getTranslation().x);
-                view.tabs.getSelectionModel().selectLast();
-                Event.fireEvent(view.tabs.getTabs().getLast(), new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
-                assertEquals(1, view.tabs.getTabs().size());
-                assertFalse(view.tabs.getTabs().getFirst().isClosable());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void bottomTabsHaveRoundedScreenTopCorners() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                var tab = (javafx.scene.layout.Region) view.tabs.lookup(".tab");
-                assertNotNull(tab);
-                var corners = tab.getBackground().getFills().getFirst().getRadii();
-                assertEquals(0, corners.getTopLeftHorizontalRadius());
-                assertEquals(0, corners.getTopRightHorizontalRadius());
-                assertEquals(5, corners.getBottomLeftHorizontalRadius());
-                assertEquals(5, corners.getBottomRightHorizontalRadius());
-                var stroke = tab.getBorder().getStrokes().getFirst();
-                assertEquals(2, stroke.getWidths().getTop());
-                assertEquals(0, stroke.getWidths().getBottom());
-                // The header's local bottom edge is the visible top edge for Side.BOTTOM.
-                assertTrue(tab.localToScene(0, 0).getY() > tab.localToScene(0, tab.getHeight()).getY());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void backgroundImportAndTransformedExportStayWithOriginatingTab(@TempDir Path directory) throws Exception {
-        Path input = directory.resolve("input.obj"), output = directory.resolve("edited.obj");
-        Files.writeString(input, TRIANGLE);
-        View view = onFx(ApplicationStartupTest::openView);
-        try {
-            onFx(() -> {
-                var done = observe(view.controller.loadModel(view.active(), input));
-                view.add.fire();
-                return done;
-            }).get(20, TimeUnit.SECONDS);
-            onFx(() -> {
-                view.tabs.getSelectionModel().selectFirst();
-                SceneDocument first = view.active();
-                first.getTransform().setTranslation(new Vector3f(10, 0, 0));
-                var done = observe(view.controller.saveModel(first, output));
-                // Export owns a detached snapshot, not a locked live model.
-                first.getModel().setVertex(0, new com.cgvsu.math.Vector3f(100, 0, 0));
-                view.tabs.getSelectionModel().selectLast();
-                return done;
-            }).get(20, TimeUnit.SECONDS);
-            assertEquals(9, ObjReader.readFile(output).getVertex(0).x);
-            assertEquals(TRIANGLE, Files.readString(input));
-            onFx(() -> {
-                assertNull(view.active().getModel());
-                view.tabs.getSelectionModel().selectFirst();
-                assertEquals(input, view.active().getModelPath());
-                assertEquals(10, view.active().getTransform().getTranslation().x);
-                assertTrue(view.active().hasUnsavedChanges()); // Live geometry changed after the export snapshot.
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void editModeDeletesOnlyOnXAndApplyResultCanBeExported(@TempDir Path directory) throws Exception {
-        Path output = directory.resolve("deleted.obj");
-        View view = onFx(ApplicationStartupTest::openView);
-        try {
-            onFx(() -> {
-                SceneDocument scene = view.active();
-                scene.installModel(ObjReader.read(TRIANGLE), directory.resolve("source.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                view.<Button>node("editMode").fire();
-                view.<ToggleButton>node("selectFaces").fire();
-                Canvas canvas = view.node("canvas");
-                click(canvas, (canvas.getWidth() - 1) / 2, (canvas.getHeight() - 1) / 2);
-                assertTrue(view.<Label>node("geometryStatus").getText().contains("1 selected"));
-                StackPane viewport = view.node("viewport");
-                viewport.requestFocus();
-                press(viewport, KeyCode.DELETE);
-                assertTrue(view.<Label>node("geometryStatus").getText().contains("1 faces"));
-                press(viewport, KeyCode.X);
-                assertEquals(1, scene.getModel().getPolygonCount());
-                view.<Button>node("applyGeometry").fire();
-                assertEquals(0, scene.getModel().getPolygonCount());
-                assertFalse(scene.isEditing());
-                assertFalse(view.save.isDisable());
-                return observe(view.controller.saveModel(scene, output));
-            }).get(20, TimeUnit.SECONDS);
-            assertFalse(Files.readString(output).contains("f "));
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void cancelRestoresModelAndTransformFieldsRejectInvalidInput() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                SceneDocument scene = view.active();
-                scene.installModel(ObjReader.read(TRIANGLE), Path.of("input.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                TextField scale = view.node("scaleX");
-                scale.setText("-2.5");
-                scale.fireEvent(new ActionEvent());
-                assertEquals(-2.5f, scene.getTransform().getScale().x);
-                scale.setText("NaN");
-                scale.fireEvent(new ActionEvent());
-                assertEquals(-2.5f, scene.getTransform().getScale().x);
-                assertTrue(scale.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("invalid")));
-                view.<Button>node("editMode").fire();
-                assertTrue(view.save.isDisable());
-                view.<Button>node("cancelGeometry").fire();
-                assertEquals(3, scene.getModel().getVertexCount());
-                assertEquals(1, scene.getModel().getPolygonCount());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void errorDialogsAreShownImmediatelyWithoutQueueOrDeduplication() throws Exception {
-        onFx(() -> {
-            Stage owner = new Stage();
-            owner.setScene(new Scene(new StackPane(), 100, 100));
-            owner.show();
-            ErrorDialogs dialogs = new ErrorDialogs(() -> owner);
-            try {
-                var report = ErrorReport.unexpected("test", new IllegalArgumentException("synthetic"));
-                dialogs.show(report);
-                dialogs.show(report);
-                assertEquals(2, javafx.stage.Window.getWindows().stream()
-                        .filter(window -> window instanceof Stage stage && stage.getOwner() == owner).count());
-            } finally {
-                dialogs.close();
-                owner.close();
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void closingDoesNotWaitForBusyScene() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                view.active().setBusy(true);
-                assertTrue(view.controller.requestClose());
-                view.add.fire();
-                Tab first = view.tabs.getTabs().getFirst();
-                assertTrue(first.isClosable());
-                Event.fireEvent(first, new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
-                assertEquals(1, view.tabs.getTabs().size());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void malformedImportPreservesOldModelAndShowsOkDialog(@TempDir Path directory) throws Exception {
-        Path bad = directory.resolve("bad.obj");
-        Files.writeString(bad, "v invalid 0 0");
-        View view = onFx(ApplicationStartupTest::openView);
-        try {
-            var original = ObjReader.read(TRIANGLE);
-            var failed = onFx(() -> {
-                view.active().installModel(original, directory.resolve("original.obj"), 1);
-                view.active().getTransform().setTranslation(new Vector3f(1, 0, 0));
-                var discard = answerUnsavedDialog(view, ButtonType.OK);
-                var task = view.controller.loadModel(view.active(), bad);
-                assertTrue(discard.isDone());
-                discard.join();
-                return observe(task);
-            });
-            assertThrows(java.util.concurrent.ExecutionException.class, () -> failed.get(20, TimeUnit.SECONDS));
-            onFx(() -> {
-                assertSame(original, view.active().getModel());
-                assertTrue(view.active().hasUnsavedChanges());
-                assertFalse(view.active().isBusy());
-                var window = javafx.stage.Window.getWindows().stream()
-                        .filter(w -> w instanceof Stage stage && stage.getOwner() == view.stage).findFirst().orElseThrow();
-                var pane = (DialogPane) window.getScene().getRoot().lookup(".dialog-pane");
-                assertTrue(pane.getContentText().contains("Line 1"));
-                ((Button) pane.lookupButton(ButtonType.OK)).fire();
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    private static void click(Canvas canvas, double x, double y) {
-        click(canvas, x, y, false);
-    }
-
-    private static void click(Canvas canvas, double x, double y, boolean shift) {
-        var point = canvas.localToScene(x, y);
-        Event.fireEvent(canvas, new MouseEvent(MouseEvent.MOUSE_CLICKED, point.getX(), point.getY(),
-                point.getX(), point.getY(), MouseButton.PRIMARY, 1, shift, false, false, false,
-                false, false, false, false, false, true, new PickResult(canvas, x, y)));
-    }
-
-    private static void press(StackPane viewport, KeyCode code) {
-        Event.fireEvent(viewport, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
-    }
-
-    @Test
-    void closingImportingTabDiscardsResultWithoutAffectingOtherScene(@TempDir Path directory) throws Exception {
-        Path input = directory.resolve("input.obj");
-        Files.writeString(input, TRIANGLE);
-        View view = onFx(ApplicationStartupTest::openView);
-        try {
-            SceneDocument removed = onFx(view::active);
-            onFx(() -> {
-                var done = observe(view.controller.loadModel(removed, input));
-                view.add.fire();
-                Event.fireEvent(view.tabs.getTabs().getFirst(), new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
-                return done;
-            }).get(20, TimeUnit.SECONDS);
-            onFx(() -> {
-                assertNull(removed.getModel());
-                assertNull(view.active().getModel());
-                assertFalse(view.active().isBusy());
-                assertEquals(1, view.tabs.getTabs().size());
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                closeView(view);
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void exportRejectsSourcePathEvenWhenSourceFileWasRemoved(@TempDir Path directory) throws Exception {
-        Path source = directory.resolve("source.obj");
-        var workspace = new com.cgvsu.scene.SceneWorkspace();
-        SceneDocument scene = workspace.getActiveDocument();
-        scene.installModel(ObjReader.read(TRIANGLE), source, 1);
-        var reported = new CompletableFuture<Throwable>();
-        var operations = new SceneFileOperations(workspace, () -> 1, () -> {
-        },
-                (title, document, file, failure) -> reported.complete(failure));
-        try {
-            var done = onFx(() -> observe(operations.save(scene, source)));
-            assertThrows(java.util.concurrent.ExecutionException.class, () -> done.get(20, TimeUnit.SECONDS));
-            assertInstanceOf(com.cgvsu.objwriter.ObjWriterException.class, reported.get(20, TimeUnit.SECONDS));
-            assertFalse(Files.exists(source));
-            onFx(() -> {
-                assertFalse(scene.isBusy());
-                return null;
-            });
-        } finally {
-            onFx(() -> {
-                operations.dispose();
-                return null;
-            });
-        }
-    }
-
-    @Test
-    void vertexSelectionDraftAndFocusRemainLocalToTab() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                SceneDocument first = view.active();
-                first.installModel(ObjReader.read(TRIANGLE), Path.of("first.obj"), 1);
-                view.add.fire();
-                SceneDocument second = view.active();
-                second.installModel(ObjReader.read(TRIANGLE), Path.of("second.obj"), 1);
-                view.tabs.getSelectionModel().selectFirst();
-                view.<Button>node("editMode").fire();
-                Canvas canvas = view.node("canvas");
-                var frame = com.cgvsu.render_engine.ViewportFrame.capture(first, first.getModel(), canvas.getWidth(), canvas.getHeight());
-                var picker = new com.cgvsu.editor.MeshPicker(first.getModel()).frame(
-                        frame.modelViewProjection(), frame.width(), frame.height());
-                var a = picker.vertex(0);
-                var b = picker.vertex(1);
-                click(canvas, a.x(), a.y());
-                click(canvas, b.x(), b.y(), true);
-                assertTrue(view.<Label>node("geometryStatus").getText().contains("2 selected"));
-                click(canvas, b.x(), b.y(), true);
-                view.tabs.getSelectionModel().selectLast();
-                view.<Button>node("editMode").fire();
-                view.<Button>node("applyGeometry").fire();
-                view.tabs.getSelectionModel().selectFirst();
-                assertTrue(view.<Label>node("geometryStatus").getText().contains("1 selected"));
-                StackPane viewport = view.node("viewport");
-                view.add.requestFocus();
-                press(viewport, KeyCode.X);
-                assertTrue(view.<Label>node("geometryStatus").getText().contains("3 vertices"));
-                viewport.requestFocus();
-                press(viewport, KeyCode.X);
-                view.<Button>node("applyGeometry").fire();
-                assertEquals(2, first.getModel().getVertexCount());
-                assertEquals(3, second.getModel().getVertexCount());
-            } finally {
-                closeView(view);
-            }
-            return null;
-        });
-    }
-
-    @Test
-    void focusedTransformFieldStillStepsWithWheelAndShift() throws Exception {
-        onFx(() -> {
-            View view = openView();
-            try {
-                SceneDocument first = view.active();
-                first.installModel(ObjReader.read(TRIANGLE), Path.of("first.obj"), 1);
-                view.add.fire();
-                view.tabs.getSelectionModel().selectFirst();
-                TextField scale = view.node("scaleX");
-                scale.requestFocus();
-                for (boolean shift : new boolean[]{false, true}) {
-                    Event.fireEvent(scale, new ScrollEvent(ScrollEvent.SCROLL,
-                            0, 0, 0, 0, shift, false, false, false, false, false,
-                            0, 40, 0, 40, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
-                            ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
-                }
-                assertEquals(2.1f, first.getTransform().getScale().x);
-                assertEquals(1, first.getTransform().getScale().y);
-            } finally {
-                closeView(view);
             }
             return null;
         });

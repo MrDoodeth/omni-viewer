@@ -73,17 +73,17 @@ public final class ObjWriter {
     private static void appendVector3List(Appendable result, String token, List<Vector3f> vectors, Integer precision) throws IOException {
         for (Vector3f vector : vectors) {
             result.append(token).append(' ')
-                    .append(formatFloat(vector.x, precision)).append(' ')
-                    .append(formatFloat(vector.y, precision)).append(' ')
-                    .append(formatFloat(vector.z, precision)).append(LINE_SEPARATOR);
+                    .append(formatDouble(vector.x, precision)).append(' ')
+                    .append(formatDouble(vector.y, precision)).append(' ')
+                    .append(formatDouble(vector.z, precision)).append(LINE_SEPARATOR);
         }
     }
 
     private static void appendVector2List(Appendable result, String token, List<Vector2f> vectors, Integer precision) throws IOException {
         for (Vector2f vector : vectors) {
             result.append(token).append(' ')
-                    .append(formatFloat(vector.x, precision)).append(' ')
-                    .append(formatFloat(vector.y, precision)).append(LINE_SEPARATOR);
+                    .append(formatDouble(vector.x, precision)).append(' ')
+                    .append(formatDouble(vector.y, precision)).append(LINE_SEPARATOR);
         }
     }
 
@@ -104,8 +104,8 @@ public final class ObjWriter {
         }
     }
 
-    private static String formatFloat(float value, Integer precision) {
-        return precision == null ? Float.toString(value) : String.format(Locale.ROOT, "%." + precision + "f", value);
+    private static String formatDouble(double value, Integer precision) {
+        return precision == null ? Double.toString(value) : String.format(Locale.ROOT, "%." + precision + "f", value);
     }
 
 }

@@ -1,9 +1,9 @@
 package com.cgvsu.editor;
 
-import com.cgvsu.model.Model;
-import com.cgvsu.scene.SceneDocument;
-
 import com.cgvsu.math.Matrix4f;
+import com.cgvsu.model.Model;
+import com.cgvsu.scene.SceneModel;
+
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -12,14 +12,14 @@ import java.util.Set;
  * Editing draft, selection and cached picking geometry for one scene.
  */
 public final class MeshEditState implements AutoCloseable {
-    private final SceneDocument.EditSession session;
+    private final SceneModel.EditSession session;
     private final Set<MeshPicker.Hit> selected = new LinkedHashSet<>();
     private MeshPicker.Mode mode = MeshPicker.Mode.VERTICES;
     private boolean dirty;
     private long pickerRevision = -1;
     private MeshPicker picker;
 
-    public MeshEditState(SceneDocument document) {
+    public MeshEditState(SceneModel document) {
         session = document.beginEditing();
     }
 

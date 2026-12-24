@@ -6,14 +6,17 @@ import com.cgvsu.io.SceneFileOperations;
 import com.cgvsu.model.Model;
 import com.cgvsu.scene.ExportMode;
 import com.cgvsu.scene.SceneDocument;
-import com.cgvsu.scene.SceneWorkspace;
+import com.cgvsu.scene.SceneModel;
 import com.cgvsu.scene.TextureData;
 import com.cgvsu.ui.state.SceneUiState;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.control.*;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 
@@ -31,7 +34,13 @@ public class GuiController {
     @FXML
     private Label emptySceneHint;
     @FXML
-    private TabPane sceneTabs;
+    private Label activeModelOverlay;
+    @FXML
+    private ModelsPanel modelsController;
+    @FXML
+    private LightsPanel lightsController;
+    @FXML
+    private CamerasPanel camerasController;
     @FXML
     private MenuItem loadModelMenuItem;
     @FXML
@@ -43,8 +52,7 @@ public class GuiController {
     @FXML
     private SceneSettingsPanel sceneSettingsController;
 
-    private final SceneWorkspace workspace = new SceneWorkspace();
-    private SceneTabs tabs;
+    private final SceneDocument scene = new SceneDocument();
     private SceneViewport sceneViewport;
     private SceneFileOperations fileOperations;
     private CameraInput cameraInput;
@@ -60,8 +68,8 @@ public class GuiController {
      * Called by the window close handler on the JavaFX thread.
      */
     public boolean requestClose() {
-        List<SceneDocument> changed = workspace.getDocuments().stream()
-                .filter(scene -> scene.hasUnsavedChanges() || scene.isEditing()).toList();
+        List<SceneModel> changed = scene.getModels().stream()
+                .filter(model -> model.hasUnsavedChanges() || model.isEditing()).toList();
         if (!changed.isEmpty() && !confirmDiscard(changed, "close the window")) return false;
         if (geometryEditorController != null && geometryEditorController.hasEdits()) {
             geometryEditorController.discardAll();
@@ -70,8 +78,8 @@ public class GuiController {
         return true;
     }
 
-    private boolean confirmDiscard(List<SceneDocument> documents, String action) {
-        String names = String.join("\n", documents.stream().map(SceneDocument::getDisplayName).toList());
+    private boolean confirmDiscard(List<SceneModel> documents, String action) {
+        String names = String.join("\n", documents.stream().map(SceneModel::getDisplayName).toList());
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION,
                 "Unsaved changes or open edits:\n\n" + names
                         + "\n\nDiscard changes and " + action + "?",
@@ -83,10 +91,6 @@ public class GuiController {
         return confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
 
-    private boolean requestCloseDocument(SceneDocument document) {
-        return !document.hasUnsavedChanges() || confirmDiscard(List.of(document), "close this tab");
-    }
-
     public void dispose() {
         if (disposed) return;
         disposed = true;
@@ -94,7 +98,6 @@ public class GuiController {
         if (geometryEditorController != null) disposeSafely(geometryEditorController::dispose);
         if (fileOperations != null) disposeSafely(fileOperations::dispose);
         if (sceneViewport != null) disposeSafely(sceneViewport::dispose);
-        if (tabs != null) disposeSafely(tabs::dispose);
         if (cameraInput != null) disposeSafely(cameraInput::dispose);
     }
 
@@ -109,46 +112,64 @@ public class GuiController {
 
     @FXML
     private void initialize() {
-        sceneViewport = new SceneViewport(canvas, viewport, workspace, this::showRenderError);
-        transformPanelController.setOnChanged(sceneViewport::render);
-        cameraInput = new CameraInput(viewport, workspace);
-        sceneSettingsController.attach(this::refreshSceneControls, () -> {
+        sceneViewport = new SceneViewport(canvas, viewport, scene, this::showRenderError);
+        transformPanelController.setOnChanged(() -> {
+            modelsController.refresh(fileOperations != null && fileOperations.isLoading());
+            sceneViewport.render();
+        });
+        cameraInput = new CameraInput(viewport, scene);
+        sceneSettingsController.attach(this::refreshSceneControls, this::openTextureChooser);
+        camerasController.attach(scene, () -> {
             cameraInput.reset();
             refreshSceneControls();
-        }, this::openTextureChooser);
-        geometryEditorController.attach(viewport, canvas, workspace, this::refreshSceneControls);
-        sceneViewport.setEditor(geometryEditorController);
-        tabs = new SceneTabs(sceneTabs, workspace, this::refreshSceneControls, this::requestCloseDocument);
-        sceneTabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
-            if (oldTab != newTab) cameraInput.reset();
         });
-        fileOperations = new SceneFileOperations(workspace, sceneViewport::aspectRatio,
+        geometryEditorController.attach(viewport, canvas, scene, sceneViewport::depthAt, this::refreshSceneControls);
+        sceneViewport.setEditor(geometryEditorController);
+        modelsController.attach(scene, () -> {
+            cameraInput.reset();
+            refreshSceneControls();
+        }, this::onOpenModelMenuItemClick, this::removeActiveModel);
+        lightsController.attach(scene, sceneViewport::render);
+        fileOperations = new SceneFileOperations(scene, sceneViewport::aspectRatio,
                 this::refreshSceneControls, this::showFileError);
         refreshSceneControls();
     }
 
-    @FXML
-    private void onNewSceneMenuItemClick() {
-        tabs.createScene();
+    SceneDocument getSceneDocument() {
+        return scene;
     }
 
-    private void refreshSceneControls() {
-        tabs.refresh();
-        SceneDocument active = workspace.getActiveDocument();
+    private void removeActiveModel() {
+        var object = scene.getActiveModel();
+        if (object == null) return;
+        if ((object.hasUnsavedChanges() || object.isEditing())
+                && !confirmDiscard(List.of(object), "remove this model")) return;
+        geometryEditorController.discard(object);
+        scene.removeModel(object);
+        refreshSceneControls();
+    }
+
+    void refreshSceneControls() {
+        SceneModel active = scene.getActiveModel();
+        activeModelOverlay.setText(active == null ? "" : "Active: " + active.getDisplayName());
+        activeModelOverlay.setVisible(active != null);
         SceneUiState state = SceneUiState.capture(active);
-        loadModelMenuItem.setDisable(!state.canLoad());
-        saveModelMenuItem.setDisable(!state.canSave());
-        transformPanelController.showScene(active, !state.canTransform());
-        sceneSettingsController.showScene(active);
+        modelsController.refresh(fileOperations != null && fileOperations.isLoading());
+        loadModelMenuItem.setDisable(fileOperations != null && fileOperations.isLoading());
+        saveModelMenuItem.setDisable(scene.getModels().stream().noneMatch(model -> SceneUiState.capture(model).canSave()));
+        transformPanelController.showModel(active, !state.canTransform());
+        sceneSettingsController.showScene(scene);
+        camerasController.refresh();
         geometryEditorController.refresh(state);
-        emptySceneHint.setVisible(active.getModel() == null);
-        emptySceneHint.setText(active.isBusy() ? "Loading model…" : "Load an OBJ model");
-        sceneViewport.render(); // Switching tabs clears the old frame immediately.
+        emptySceneHint.setVisible(scene.getModels().stream().noneMatch(SceneModel::isVisible));
+        emptySceneHint.setText(fileOperations != null && fileOperations.isLoading() ? "Loading model…"
+                : scene.getModels().isEmpty() ? "Load an OBJ model" : "All models are hidden");
+        sceneViewport.render();
     }
 
     private void showRenderError(RuntimeException failure) {
         prepareErrorResponse();
-        errors.show(ErrorReport.rendering(workspace.getActiveDocument().getDisplayName(), failure));
+        errors.show(ErrorReport.rendering("Scene", failure));
     }
 
     public void showUnexpectedError(Thread thread, Throwable failure) {
@@ -161,32 +182,29 @@ public class GuiController {
             return;
         }
         prepareErrorResponse();
-        errors.show(ErrorReport.unexpected("Scene: " + workspace.getActiveDocument().getDisplayName()
-                + "\nThread: " + thread.getName(), failure));
+        errors.show(ErrorReport.unexpected("Scene\nThread: " + thread.getName(), failure));
     }
 
     @FXML
     private void onOpenModelMenuItemClick() {
-        SceneDocument document = workspace.getActiveDocument();
-        if (document.isBusy() || document.isEditing()) return;
-        FileChooser chooser = modelFileChooser("Load Model — " + document.getName());
-        setInitialDirectory(chooser, document.getModelPath());
+        if (fileOperations.isLoading()) return;
+        SceneModel document = scene.getActiveModel();
+        FileChooser chooser = modelFileChooser("Add Model");
+        setInitialDirectory(chooser, document == null ? null : document.getModelPath());
         File file = chooser.showOpenDialog(canvas.getScene().getWindow());
-        if (file != null) loadModel(document, file.toPath());
+        if (file != null) loadModel(file.toPath());
     }
 
-    Task<Model> loadModel(SceneDocument document, Path file) {
-        if (document.hasUnsavedChanges() && !confirmDiscard(List.of(document), "load another model")) return null;
-        return fileOperations.load(document, file);
+    Task<Model> loadModel(Path file) {
+        return fileOperations.load(file);
     }
 
     @FXML
     private void onSaveModelMenuItemClick() {
-        SceneDocument document = workspace.getActiveDocument();
-        if (document.isBusy() || document.isEditing() || document.getModel() == null) return;
-        var choice = ExportOptionsDialog.show(canvas.getScene().getWindow());
+        var choice = ExportOptionsDialog.show(canvas.getScene().getWindow(), scene);
         if (choice.isEmpty()) return;
-        ExportMode mode = choice.get();
+        SceneModel document = choice.get().model();
+        ExportMode mode = choice.get().mode();
         FileChooser chooser = modelFileChooser("Export OBJ — " + document.getName());
         Path modelPath = document.getModelPath();
         String sourceName = modelPath == null ? "model.obj" : modelPath.getFileName().toString();
@@ -199,18 +217,20 @@ public class GuiController {
         saveModel(document, destination.toPath(), mode);
     }
 
-    Task<Path> saveModel(SceneDocument document, Path file) {
+    Task<Path> saveModel(SceneModel document, Path file) {
         return fileOperations.save(document, file);
     }
 
-    Task<Path> saveModel(SceneDocument document, Path file, ExportMode mode) {
+    Task<Path> saveModel(SceneModel document, Path file, ExportMode mode) {
         return fileOperations.save(document, file, mode);
     }
 
-    /** Texture selection belongs to the Texture section of the workspace settings panel. */
+    /**
+     * Texture selection belongs to the Texture section of the workspace settings panel.
+     */
     private void openTextureChooser() {
-        SceneDocument document = workspace.getActiveDocument();
-        if (document.isBusy() || document.isEditing() || document.getModel() == null) return;
+        SceneModel document = scene.getActiveModel();
+        if (document == null || document.isBusy() || document.isEditing()) return;
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Load Texture — " + document.getName());
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Texture (*.png, *.jpg, *.jpeg)",
@@ -220,7 +240,7 @@ public class GuiController {
         if (file != null) loadTexture(document, file.toPath());
     }
 
-    Task<TextureData> loadTexture(SceneDocument document, Path file) {
+    Task<TextureData> loadTexture(SceneModel document, Path file) {
         return fileOperations.loadTexture(document, file);
     }
 
@@ -236,9 +256,9 @@ public class GuiController {
             chooser.setInitialDirectory(modelPath.getParent().toFile());
     }
 
-    private void showFileError(String title, SceneDocument document, Path file, Throwable exception) {
+    private void showFileError(String title, SceneModel document, Path file, Throwable exception) {
         prepareErrorResponse();
-        errors.show(ErrorReport.file(title, document.getDisplayName(), file, exception));
+        errors.show(ErrorReport.file(title, document == null ? "Scene" : document.getDisplayName(), file, exception));
     }
 
 }

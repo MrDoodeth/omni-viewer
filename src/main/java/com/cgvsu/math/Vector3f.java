@@ -1,9 +1,9 @@
 package com.cgvsu.math;
 
 public class Vector3f extends Vector {
-    public final float x, y, z;
+    public final double x, y, z;
 
-    public Vector3f(float x, float y, float z) {
+    public Vector3f(double x, double y, double z) {
         super(x, y, z);
         this.x = x;
         this.y = y;
@@ -40,13 +40,13 @@ public class Vector3f extends Vector {
     }
 
     @Override
-    public Vector3f multiply(float other) {
+    public Vector3f multiply(double other) {
         Vector v = super.multiply(other);
         return new Vector3f(v.at(0), v.at(1), v.at(2));
     }
 
     @Override
-    public Vector3f divide(float other) {
+    public Vector3f divide(double other) {
         Vector v = super.divide(other);
         return new Vector3f(v.at(0), v.at(1), v.at(2));
     }

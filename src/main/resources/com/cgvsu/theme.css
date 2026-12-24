@@ -63,6 +63,13 @@
   -fx-text-fill: -omni-muted;
 }
 
+.active-model-overlay {
+  -fx-background-color: rgba(13, 16, 35, 0.8);
+  -fx-background-radius: 5;
+  -fx-padding: 5 8;
+  -fx-text-fill: -omni-text;
+}
+
 .geometry-toolbar {
   -fx-background-color: -omni-surface;
   -fx-padding: 6 9;
@@ -101,17 +108,6 @@
 
 .titled-pane > .title > .text {
   -fx-fill: -omni-text;
-}
-
-.status-bar {
-  -fx-background-color: -omni-surface;
-  -fx-border-color: -omni-border;
-  -fx-border-width: 1 0 0 0;
-}
-
-.new-scene-button {
-  -fx-font-size: 18px;
-  -fx-text-fill: -omni-cyan;
 }
 
 .button, .toggle-button {
@@ -270,69 +266,22 @@
   -fx-background-color: -omni-muted;
 }
 
-.tab-pane {
-  -fx-background-color: transparent;
-  -fx-open-tab-animation: NONE;
-  -fx-close-tab-animation: NONE;
-}
-
-.tab-pane > .tab-header-area {
-  -fx-padding: 0;
-}
-
-.tab-pane > .tab-header-area > .tab-header-background {
-  -fx-background-color: -omni-surface;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab {
-  -fx-background-color: #1a213e;
-  -fx-background-radius: 5 5 0 0;
-  -fx-border-color: transparent;
-  -fx-border-width: 0 0 2 0;
-  -fx-padding: 5 10;
-}
-
-/* JavaFX flips the bottom tab header, so local bottom corners appear at the top. */
-.tab-pane:bottom > .tab-header-area > .headers-region > .tab {
-  -fx-background-radius: 0 0 5 5;
-  -fx-border-width: 2 0 0 0;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab:hover {
-  -fx-background-color: #283457;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab:selected {
-  -fx-background-color: #293665;
-  -fx-border-color: -omni-cyan;
-}
-
-.tab .tab-label {
-  -fx-text-fill: -omni-muted;
-}
-
-.tab:selected .tab-label {
-  -fx-text-fill: #a1efff;
-}
-
-.tab .tab-close-button {
-  -fx-background-color: -omni-muted;
-}
-
-.tab .tab-close-button:hover {
-  -fx-background-color: -omni-lilac;
-}
-
-.tab .focus-indicator {
-  -fx-border-color: transparent;
-}
-
-.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button {
+.list-view, .combo-box {
   -fx-background-color: -omni-raised;
+  -fx-background-radius: 4;
+  -fx-border-color: #3d4c7a;
+  -fx-border-radius: 4;
 }
 
-.tab-pane > .tab-header-area > .control-buttons-tab .arrow {
-  -fx-background-color: -omni-cyan;
+.list-cell, .combo-box .list-cell {
+  -fx-background-color: -omni-surface;
+  -fx-text-fill: -omni-text;
+  -fx-padding: 6 8;
+}
+
+.list-cell:filled:selected, .combo-box-popup .list-cell:filled:hover {
+  -fx-background-color: #293665;
+  -fx-text-fill: #a1efff;
 }
 
 .scroll-pane, .scroll-pane > .corner {

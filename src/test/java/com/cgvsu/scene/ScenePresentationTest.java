@@ -1,17 +1,17 @@
 package com.cgvsu.scene;
 
+import com.cgvsu.math.Vector3f;
 import com.cgvsu.objreader.ObjReader;
 import org.junit.jupiter.api.Test;
 
-import com.cgvsu.math.Vector3f;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ScenePresentationTest {
     private SceneDocument loaded() {
-        var scene = new SceneWorkspace().getActiveDocument();
-        scene.installModel(ObjReader.read("v 0 0 0\nv 2 0 0\nv 0 2 0\nvt 0 0\nf 1/1 2/1 3/1"), Path.of("model.obj"), 1);
+        var scene = new SceneDocument();
+        scene.addModel(ObjReader.read("v 0 0 0\nv 2 0 0\nv 0 2 0\nvt 0 0\nf 1/1 2/1 3/1"), Path.of("model.obj"), 1);
         return scene;
     }
 
@@ -29,7 +29,7 @@ class ScenePresentationTest {
         assertNotEquals(first.camera().getPosition(), second.camera().getPosition());
         scene.selectCamera(first);
         assertSame(first.camera(), scene.getCamera());
-        assertFalse(scene.hasUnsavedChanges());
+        assertFalse(scene.getActiveModel().hasUnsavedChanges());
         assertThrows(UnsupportedOperationException.class, () -> scene.getCameras().clear());
     }
 
@@ -38,7 +38,7 @@ class ScenePresentationTest {
         var scene = loaded();
         assertThrows(IllegalStateException.class, scene::removeActiveCamera);
         assertThrows(IllegalArgumentException.class,
-                () -> scene.selectCamera(new SceneWorkspace().getActiveDocument().getActiveCamera()));
+                () -> scene.selectCamera(new SceneDocument().getActiveCamera()));
         var first = scene.getActiveCamera();
         var removed = scene.addCamera();
         assertEquals("Camera 2", removed.name());
@@ -50,13 +50,13 @@ class ScenePresentationTest {
 
     @Test
     void settingsAndTexturesAreLocalDisplayStateNotObjChanges() {
-        var scene = loaded();
+        var scene = loaded().getActiveModel();
         var settings = new RenderSettings(true, true, true, 0x123456);
         scene.setRenderSettings(settings);
         scene.setTexture(new TextureData(Path.of("texture.png"), 1, 1, new int[]{0xff123456}));
         assertTrue(scene.hasTextureCoordinates());
         assertFalse(scene.hasUnsavedChanges());
-        var other = new SceneWorkspace().getActiveDocument();
+        var other = new SceneModel("Other");
         assertEquals(RenderSettings.DEFAULT, other.getRenderSettings());
         assertNull(other.getTexture());
         scene.removeTexture();
@@ -66,17 +66,19 @@ class ScenePresentationTest {
     }
 
     @Test
-    void replacementClearsTextureOnlyOnSuccessAndKeepsCameras() {
+    void addingGeometryPreservesOtherTextureAndSharedCameras() {
         var scene = loaded();
         var texture = new TextureData(Path.of("texture.png"), 1, 1, new int[]{0xff123456});
-        scene.setTexture(texture);
+        scene.getActiveModel().setTexture(texture);
         scene.addCamera();
-        assertThrows(IllegalArgumentException.class,
-                () -> scene.installModel(new com.cgvsu.model.Model(), Path.of("bad.obj"), 1));
-        assertSame(texture, scene.getTexture());
-        scene.installModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("new.obj"), 1);
-        assertNull(scene.getTexture());
-        assertFalse(scene.hasTextureCoordinates());
+        var original = scene.getActiveModel();
+        assertThrows(NullPointerException.class,
+                () -> scene.addModel(null, Path.of("bad.obj"), 1));
+        assertSame(texture, original.getTexture());
+        var added = scene.addModel(ObjReader.read("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"), Path.of("new.obj"), 1);
+        assertSame(texture, original.getTexture());
+        assertNull(added.getTexture());
+        assertFalse(added.hasTextureCoordinates());
         assertEquals(2, scene.getCameras().size());
     }
 

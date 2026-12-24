@@ -2,6 +2,7 @@ package com.cgvsu.render_engine;
 
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.math.Vector4f;
 import com.cgvsu.render_engine.raster_tri.RasterVertex;
 
 /**
@@ -10,13 +11,10 @@ import com.cgvsu.render_engine.raster_tri.RasterVertex;
 public record ClipVertex(double x, double y, double z, double w,
                          Vector3f position, Vector3f normal, Vector2f uv) {
     public boolean finite() {
-        return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) && Double.isFinite(w)
-                && finite(position) && finite(normal)
-                && (uv == null || Float.isFinite(uv.x) && Float.isFinite(uv.y));
-    }
-
-    private static boolean finite(Vector3f v) {
-        return v != null && Float.isFinite(v.x) && Float.isFinite(v.y) && Float.isFinite(v.z);
+        return Vector4f.checkFinite(new Vector4f(x, y, z, w))
+                && Vector3f.checkFinite(position)
+                && Vector3f.checkFinite(normal)
+                && (uv == null || Vector2f.checkFinite(uv));
     }
 
     public ClipVertex withUv(Vector2f value) {
@@ -26,8 +24,8 @@ public record ClipVertex(double x, double y, double z, double w,
     public ClipVertex interpolate(ClipVertex other, double t) {
         return new ClipVertex(lerp(x, other.x, t), lerp(y, other.y, t), lerp(z, other.z, t), lerp(w, other.w, t),
                 lerp(position, other.position, t), lerp(normal, other.normal, t),
-                uv == null || other.uv == null ? null : new Vector2f((float) lerp(uv.x, other.uv.x, t),
-                        (float) lerp(uv.y, other.uv.y, t)));
+                uv == null || other.uv == null ? null : new Vector2f(lerp(uv.x, other.uv.x, t),
+                        lerp(uv.y, other.uv.y, t)));
     }
 
     private static double lerp(double a, double b, double t) {
@@ -35,7 +33,7 @@ public record ClipVertex(double x, double y, double z, double w,
     }
 
     private static Vector3f lerp(Vector3f a, Vector3f b, double t) {
-        return new Vector3f((float) lerp(a.x, b.x, t), (float) lerp(a.y, b.y, t), (float) lerp(a.z, b.z, t));
+        return new Vector3f(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
     }
 
     public RasterVertex project(int width, int height) {

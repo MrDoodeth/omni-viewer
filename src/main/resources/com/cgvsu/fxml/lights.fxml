@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<TitledPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.cgvsu.ui.LightsPanel" text="Lights" animated="false">
+    <content>
+        <VBox spacing="8" styleClass="settings-section">
+            <ComboBox fx:id="lights" id="lightSelector" maxWidth="Infinity" onAction="#onSelect"
+                      accessibleText="Selected light"/>
+            <HBox spacing="6">
+                <Button id="addLight" text="Add" onAction="#onAdd"/>
+                <Button fx:id="removeLight" id="removeLight" text="Remove" onAction="#onRemove"/>
+            </HBox>
+            <VBox fx:id="properties" spacing="8">
+                <CheckBox fx:id="enabled" id="lightEnabled" text="Enabled" onAction="#onChanged"/>
+                <ColorPicker fx:id="color" id="lightColor" maxWidth="Infinity" accessibleText="Light color"
+                             onAction="#onChanged"/>
+                <Label text="Intensity (0–10)"/>
+                <TextField fx:id="intensity" id="lightIntensity" accessibleText="Light intensity"/>
+                <CheckBox fx:id="followCamera" id="lightFollowCamera" text="Follow camera" onAction="#onChanged"/>
+                <GridPane hgap="6" vgap="6">
+                    <columnConstraints>
+                        <ColumnConstraints minWidth="16"/>
+                        <ColumnConstraints hgrow="ALWAYS"/>
+                    </columnConstraints>
+                    <Label text="X" GridPane.rowIndex="0"/>
+                    <TextField fx:id="positionX" id="lightX" accessibleText="Light X" GridPane.columnIndex="1"
+                               GridPane.rowIndex="0"/>
+                    <Label text="Y" GridPane.rowIndex="1"/>
+                    <TextField fx:id="positionY" id="lightY" accessibleText="Light Y" GridPane.columnIndex="1"
+                               GridPane.rowIndex="1"/>
+                    <Label text="Z" GridPane.rowIndex="2"/>
+                    <TextField fx:id="positionZ" id="lightZ" accessibleText="Light Z" GridPane.columnIndex="1"
+                               GridPane.rowIndex="2"/>
+                </GridPane>
+            </VBox>
+        </VBox>
+    </content>
+</TitledPane>

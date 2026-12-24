@@ -2,12 +2,12 @@ package com.cgvsu.math;
 
 public class Matrix4f extends Matrix {
     public Matrix4f(
-            float m11, float m12, float m13, float m14,
-            float m21, float m22, float m23, float m24,
-            float m31, float m32, float m33, float m34,
-            float m41, float m42, float m43, float m44
+            double m11, double m12, double m13, double m14,
+            double m21, double m22, double m23, double m24,
+            double m31, double m32, double m33, double m34,
+            double m41, double m42, double m43, double m44
     ) {
-        super(new float[][] {
+        super(new double[][] {
                 {m11, m12, m13, m14},
                 {m21, m22, m23, m24},
                 {m31, m32, m33, m34},
@@ -35,11 +35,10 @@ public class Matrix4f extends Matrix {
         return new Matrix4f(Matrix.identity(4));
     }
 
+    @Override
     public Matrix4f multiply(Matrix other) {
         if (other.rows != 4 || other.cols != 4) {
-            throw new MatrixMathException(
-                    "Можно умножить только матрицы 4х4"
-            );
+            throw new MatrixMathException("Можно умножить только матрицы 4х4");
         }
         return new Matrix4f(super.multiply(other));
     }

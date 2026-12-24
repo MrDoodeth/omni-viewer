@@ -12,7 +12,15 @@ public final class HomogeneousClipper {
 
     public static List<ClipVertex> triangle(ClipVertex a, ClipVertex b, ClipVertex c) {
         if (a == null || b == null || c == null || !a.finite() || !b.finite() || !c.finite()) return List.of();
-        List<ClipVertex> polygon = List.of(a, b, c);
+        return polygon(List.of(a, b, c));
+    }
+
+    /**
+     * Clip original polygon boundaries too, so picking agrees with rendering near the camera.
+     */
+    public static List<ClipVertex> polygon(List<ClipVertex> vertices) {
+        if (vertices.stream().anyMatch(v -> v == null || !v.finite())) return List.of();
+        List<ClipVertex> polygon = vertices;
         for (int plane = 0; plane < 6 && !polygon.isEmpty(); plane++) {
             List<ClipVertex> next = new ArrayList<>();
             ClipVertex previous = polygon.getLast();
