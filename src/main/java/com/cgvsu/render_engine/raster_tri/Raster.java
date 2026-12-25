@@ -2,11 +2,15 @@ package com.cgvsu.render_engine.raster_tri;
 
 import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
+import com.cgvsu.render_engine.Light;
 import com.cgvsu.render_engine.Lighting;
 import com.cgvsu.render_engine.Texture;
 import com.cgvsu.scene.RenderSettings;
 import javafx.scene.image.PixelWriter;
 import javafx.scene.paint.Color;
+
+import java.util.ArrayList;
+import java.util.List;
 
 
 /**
@@ -14,9 +18,10 @@ import javafx.scene.paint.Color;
  */
 public class Raster {
     private static final Vector3f ZERO = new Vector3f(0, 0, 0);
+    private static Lighting.Point ZEROLIGHT = new Lighting.Point(ZERO, 0, 0);
 
     public void drawSolidTriangle(PixelWriter writer, double[][] depth, Vector3f a, Vector3f b, Vector3f c, int rgb) {
-        drawTriangle(writer, depth, solid(a), solid(b), solid(c), new RenderSettings(false, false, false, rgb), null, ZERO);
+        drawTriangle(writer, depth, solid(a), solid(b), solid(c), new RenderSettings(false, false, false, rgb), null, List.of(ZEROLIGHT));
     }
 
     private static RasterVertex solid(Vector3f p) {
@@ -24,7 +29,7 @@ public class Raster {
     }
 
     public void drawTriangle(PixelWriter writer, double[][] depth, RasterVertex a, RasterVertex b, RasterVertex c,
-                             RenderSettings settings, Texture texture, Vector3f light) {
+                             RenderSettings settings, Texture texture, List<Lighting.Point> lights) {
         if (depth.length == 0 || depth[0].length == 0 || !finite(a) || !finite(b) || !finite(c)) return;
         double area = (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
         if (area == 0 || !Double.isFinite(area)) return;
@@ -65,8 +70,7 @@ public class Raster {
                 if (settings.lighting()) {
                     Vector3f norm = interpolatePoints3(a.normal(), b.normal(), c.normal(), bc);
                     Vector3f pos = interpolatePoints3(a.position(), b.position(), c.position(), bc);
-                    light = light.subtract(pos);
-                    color = Lighting.shade(color, norm, light);
+                    color = Lighting.shade(color, norm, pos, lights);
                 }
                 writer.setArgb(x, y, 0xff000000 | color); // The assignment uses opaque RGB, not alpha blending.
                 depth[x][y] = z;
@@ -148,9 +152,9 @@ public class Raster {
         return (bc.alpha()*a1+bc.beta()*a2+bc.gamma()*a3);
     }
     private Vector2f interpolatePoints2(Vector2f a, Vector2f b, Vector2f c, BarycentricCoords bc){
-        int x = (int) (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
-        int y = (int) (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
-        return new Vector2f(x, y);
+        double x =  (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
+        double y =  (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
+        return new Vector2f((float) x, (float) y);
     }
     private Vector3f interpolatePoints3(Vector3f a, Vector3f b, Vector3f c, BarycentricCoords bc){
         double x =  (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
