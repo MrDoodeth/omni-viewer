@@ -5,14 +5,16 @@ import com.cgvsu.math.Vector2f;
 import com.cgvsu.math.Vector3f;
 import com.cgvsu.math.Vector4f;
 import com.cgvsu.model.Model;
+import com.cgvsu.model.Polygon;
 import com.cgvsu.model.TriangulatedModel;
 import com.cgvsu.render_engine.raster_tri.Raster;
+import com.cgvsu.render_engine.raster_tri.RasterVertex;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.PixelWriter;
 
 import java.util.Arrays;
 import java.util.List;
 
-import static com.cgvsu.render_engine.GraphicConveyor.rotateScaleTranslate;
 import static com.cgvsu.render_engine.GraphicConveyor.vertexToPoint;
 import static com.cgvsu.render_engine.raster_tri.Raster.drawLineBresenham;
 
@@ -20,13 +22,6 @@ public class RenderEngine {
     private static final MeshPreparationCache preparedMeshes = new MeshPreparationCache();
     private static final Raster raster = new Raster();
     private static double[][] depthBuffer = new double[0][0];
-
-    /**
-     * Compatibility overloads keep their original wireframe-only behavior.
-     */
-    public static void render(GraphicsContext graphics, Camera camera, Model mesh, int width, int height) {
-        render(graphics, camera, mesh, rotateScaleTranslate(), width, height);
-    }
 
     public static void render(GraphicsContext graphics, Camera camera, Model mesh, Matrix4f modelMatrix, int width, int height) {
         if (width <= 0 || height <= 0) return;
@@ -83,24 +78,24 @@ public class RenderEngine {
     }
 
     private static void drawSurface(GraphicsContext graphics, Prepared prepared, double[][] depth) {
-        var frame = prepared.frame();
-        var mesh = prepared.mesh();
-        var projected = prepared.projected();
+        ViewportFrame frame = prepared.frame();
+        TriangulatedModel mesh = prepared.mesh();
+        ClipVertex[] projected = prepared.projected();
         int width = depth.length, height = depth[0].length;
         Texture texture = frame.texture() == null ? null : new Texture(frame.texture());
-        var pixels = graphics.getPixelWriter();
-        for (var triangle : mesh.getTriangles()) {
-            var corners = triangle.getVertexIndices();
-            var uvIndices = triangle.getTextureVertexIndices();
+        PixelWriter pixels = graphics.getPixelWriter();
+        for (Polygon triangle : mesh.getTriangles()) {
+            List<Integer> corners = triangle.getVertexIndices();
+            List<Integer> uvIndices = triangle.getTextureVertexIndices();
             ClipVertex[] points = new ClipVertex[3];
             for (int corner = 0; corner < 3; corner++) {
                 points[corner] = projected[corners.get(corner)];
                 if (uvIndices.size() == 3)
                     points[corner] = points[corner].withUv(mesh.getTextureVertices().get(uvIndices.get(corner)));
             }
-            var polygon = HomogeneousClipper.triangle(points[0], points[1], points[2]);
+            List<ClipVertex> polygon = HomogeneousClipper.triangle(points[0], points[1], points[2]);
             if (polygon.size() < 3) continue;
-            var a = polygon.getFirst().project(width, height);
+            RasterVertex a = polygon.getFirst().project(width, height);
             for (int i = 1; i < polygon.size() - 1; i++)
                 raster.drawTriangle(pixels, depth, a, polygon.get(i).project(width, height), polygon.get(i + 1).project(width, height),
                         frame.settings(), texture, frame.lights());
@@ -108,22 +103,22 @@ public class RenderEngine {
     }
 
     private static void drawWireframe(GraphicsContext graphics, Prepared prepared, double[][] depth, int wireframeRgb) {
-        var frame = prepared.frame();
-        var projected = prepared.projected();
-        var pixels = graphics.getPixelWriter();
+        ViewportFrame frame = prepared.frame();
+        ClipVertex[] projected = prepared.projected();
+        PixelWriter pixels = graphics.getPixelWriter();
         int width = depth.length, height = depth[0].length;
         if (frame.settings().wireframe()) {
-            for (var polygon : frame.model().getPolygons()) {
-                var corners = polygon.getVertexIndices();
+            for (Polygon polygon : frame.model().getPolygons()) {
+                List<Integer> corners = polygon.getVertexIndices();
                 for (int i = 0; i < corners.size(); i++) {
-                    var start = projected[corners.get(i)];
-                    var end = projected[corners.get((i + 1) % corners.size())];
+                    ClipVertex start = projected[corners.get(i)];
+                    ClipVertex end = projected[corners.get((i + 1) % corners.size())];
 
-                    var segment = HomogeneousClipper.line(start, end);
+                    List<ClipVertex> segment = HomogeneousClipper.line(start, end);
                     if (segment.isEmpty()) continue;
 
-                    var a = segment.get(0).project(width, height);
-                    var b = segment.get(1).project(width, height);
+                    RasterVertex a = segment.get(0).project(width, height);
+                    RasterVertex b = segment.get(1).project(width, height);
                     if (a != null && b != null) {
                         drawLineBresenham(pixels, depth, a, b, wireframeRgb);
                     }
@@ -134,7 +129,7 @@ public class RenderEngine {
 
     private static double[][] depth(int width, int height) {
         if (depthBuffer.length != width || depthBuffer[0].length != height) depthBuffer = new double[width][height];
-        for (var column : depthBuffer) Arrays.fill(column, Double.POSITIVE_INFINITY);
+        for (double[] column : depthBuffer) Arrays.fill(column, Double.POSITIVE_INFINITY);
         return depthBuffer;
     }
 

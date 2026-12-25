@@ -83,7 +83,7 @@ public class Vector {
     }
 
     public double length() {
-        return (double) Math.sqrt(lengthSquared());
+        return Math.sqrt(lengthSquared());
     }
 
     public double lengthSquared() {

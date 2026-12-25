@@ -38,9 +38,8 @@ public class Raster {
         int firstY = Math.max(0, (int) Math.ceil(Math.min(a.y(), Math.min(b.y(), c.y())) - .5));
         int lastY = Math.min(depth[0].length - 1, (int) Math.floor(Math.max(a.y(), Math.max(b.y(), c.y())) - .5));
         RasterVertex[] vertices = {a, b, c};
-        // Bounds are already clipped to the buffer; expanding them can index outside it.
         for (int y = firstY; y <= lastY; y++) {
-            double sampleY = (double) (y + .5), left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
+            double sampleY = (y + .5), left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
             for (int edge = 0; edge < 3; edge++) {
                 RasterVertex start = vertices[edge];
                 RasterVertex end = vertices[(edge + 1) % 3];
@@ -55,8 +54,6 @@ public class Raster {
             int firstX = Math.max(0, (int) Math.ceil(left - .5));
             int lastX = Math.min(depth.length - 1, (int) Math.floor(right - .5));
             for (int x = firstX; x <= lastX; x++) {
-                // Scanline bounds and barycentrics must sample the same pixel centre.
-                // Sampling (x, y) here leaves dark gaps along shared triangle edges.
                 BarycentricCoords bc = BarycentricCoords.of(x + .5, sampleY, a.getCoords(), b.getCoords(), c.getCoords());
                 if (bc.alpha() < -1e-10 || bc.beta() < -1e-10 || bc.gamma() < -1e-10) continue;
                 double z = interpolate(bc, a.z(), b.z(), c.z());
