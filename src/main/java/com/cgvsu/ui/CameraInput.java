@@ -14,10 +14,11 @@ import javafx.stage.Window;
 import java.util.EnumSet;
 
 /**
- * Viewport-scoped input: click the viewport, WASD/QE move, hold RMB to look, wheel moves forward/back.
+ * Viewport-scoped input: WASD/QE move, RMB looks, MMB moves, wheel moves forward/back.
  */
 final class CameraInput {
     private static final double LOOK_SENSITIVITY = .004;
+    private static final double MOVE_SENSITIVITY = .012;
     private final StackPane viewport;
     private final SceneDocument scene;
     private final EnumSet<KeyCode> keys = EnumSet.noneOf(KeyCode.class);
@@ -33,7 +34,7 @@ final class CameraInput {
     private final ChangeListener<Scene> sceneChanged = (observable, oldScene, scene) -> attachScene(oldScene, scene);
     private final ChangeListener<Window> windowChanged = (observable, oldWindow, window) -> attachWindow(oldWindow, window);
     private final AnimationTimer timer;
-    private boolean dragging;
+    private MouseButton dragging;
     private double lastX, lastY;
     private long lastTick;
 
@@ -97,10 +98,10 @@ final class CameraInput {
 
     void update(double seconds) {
         if (!Double.isFinite(seconds) || seconds <= 0) return;
-        float forward = (keys.contains(KeyCode.W) ? 1 : 0) - (keys.contains(KeyCode.S) ? 1 : 0);
-        float right = (keys.contains(KeyCode.D) ? 1 : 0) - (keys.contains(KeyCode.A) ? 1 : 0);
-        float up = (keys.contains(KeyCode.E) ? 1 : 0) - (keys.contains(KeyCode.Q) ? 1 : 0);
-        float distance = (float) (movementSpeed() * seconds * (keys.contains(KeyCode.SHIFT) ? 3 : 1));
+        double forward = (keys.contains(KeyCode.W) ? 1 : 0) - (keys.contains(KeyCode.S) ? 1 : 0);
+        double right = (keys.contains(KeyCode.D) ? 1 : 0) - (keys.contains(KeyCode.A) ? 1 : 0);
+        double up = (keys.contains(KeyCode.E) ? 1 : 0) - (keys.contains(KeyCode.Q) ? 1 : 0);
+        double distance = movementSpeed() * seconds * (keys.contains(KeyCode.SHIFT) ? 3 : 1);
         try {
             CameraNavigation.move(scene.getCamera(), forward, right, up, distance);
         } catch (IllegalArgumentException exception) {
@@ -116,21 +117,28 @@ final class CameraInput {
 
     private void mousePressed(MouseEvent event) {
         viewport.requestFocus();
-        if (event.getButton() == MouseButton.SECONDARY) {
-            dragging = true;
-            lastX = event.getSceneX();
-            lastY = event.getSceneY();
-            event.consume();
-        }
+        lastX = event.getSceneX();
+        lastY = event.getSceneY();
+        dragging = event.getButton();
+        event.consume();
     }
 
     private void mouseDragged(MouseEvent event) {
-        if (!dragging || !event.isSecondaryButtonDown()) return;
+        if (dragging == null) return;
         double dx = event.getSceneX() - lastX, dy = event.getSceneY() - lastY;
         lastX = event.getSceneX();
         lastY = event.getSceneY();
         try {
-            CameraNavigation.rotate(scene.getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY);
+            switch (dragging) {
+                case MouseButton.SECONDARY:
+                    CameraNavigation.rotate(scene.getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY);
+                    break;
+                case MouseButton.MIDDLE:
+                    CameraNavigation.move(scene.getCamera(),
+                            0, -dx, dy,
+                            movementSpeed() * MOVE_SENSITIVITY);
+                    break;
+            }
         } catch (IllegalArgumentException exception) {
             reset();
         }
@@ -138,7 +146,7 @@ final class CameraInput {
     }
 
     private void mouseReleased(MouseEvent event) {
-        if (event.getButton() == MouseButton.SECONDARY) dragging = false;
+        if (event.getButton() == MouseButton.SECONDARY) dragging = null;
     }
 
     private void scroll(ScrollEvent event) {
@@ -155,7 +163,7 @@ final class CameraInput {
 
     void reset() {
         keys.clear();
-        dragging = false;
+        dragging = null;
         lastTick = 0;
     }
 

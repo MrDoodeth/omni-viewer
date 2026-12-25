@@ -157,6 +157,40 @@ class ApplicationStartupTest {
     }
 
     @Test
+    void middleMouseDragMovesSharedCameraAndRightMouseDragStillRotates() throws Exception {
+        onFx(() -> {
+            try (var view = openView()) {
+                StackPane viewport = view.node("viewport");
+                var camera = view.scene().getCamera();
+                var position = camera.getPosition();
+                var target = camera.getTarget();
+                for (var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED)) {
+                    double x = type == MouseEvent.MOUSE_PRESSED ? 100 : 120;
+                    Event.fireEvent(viewport, new MouseEvent(type, x, 100, x, 100,
+                            MouseButton.MIDDLE, 1, false, false, false, false,
+                            false, type != MouseEvent.MOUSE_RELEASED, false, false, false, false,
+                            new PickResult(viewport, x, 100)));
+                }
+                var translation = camera.getPosition().subtract(position);
+                assertTrue(translation.length() > 0);
+                assertEquals(target.add(translation), camera.getTarget());
+                position = camera.getPosition();
+                target = camera.getTarget();
+                for (var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED)) {
+                    double x = type == MouseEvent.MOUSE_PRESSED ? 100 : 120;
+                    Event.fireEvent(viewport, new MouseEvent(type, x, 100, x, 100,
+                            MouseButton.SECONDARY, 1, false, false, false, false,
+                            false, false, type != MouseEvent.MOUSE_RELEASED, false, false, false,
+                            new PickResult(viewport, x, 100)));
+                }
+                assertEquals(position, camera.getPosition());
+                assertNotEquals(target, camera.getTarget());
+            }
+            return null;
+        });
+    }
+
+    @Test
     void startsEmptyWithoutAnyTabOrNewSceneCommand() throws Exception {
         onFx(() -> {
             try (var view = openView()) {
