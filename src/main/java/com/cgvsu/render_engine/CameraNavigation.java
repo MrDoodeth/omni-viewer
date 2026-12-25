@@ -31,6 +31,22 @@ public final class CameraNavigation {
     }
 
     /**
+     * От Андрея: мышь передаёт смещение, а не нажатые направления, поэтому здесь нет
+     * нормализации, как в move(). Иначе 1 и 100 пикселей дают одинаковый сдвиг,
+     * а результат жеста зависит от числа событий. Клавиатурный move() не меняем:
+     * ему нормализация нужна, чтобы диагональное движение не было быстрее.
+     */
+    public static void pan(Camera camera, double right, double up) {
+        if (!Double.isFinite(right) || !Double.isFinite(up))
+            throw new IllegalArgumentException("Invalid pan displacement.");
+        if (right == 0 && up == 0) return;
+        // От Андрея: сохраняем прежние оси — вправо относительно камеры, вверх по миру.
+        Vector3f upAxis = new Vector3f(0, 1, 0);
+        Vector3f rightAxis = upAxis.cross(camera.getForwardDirection().normalize()).normalize();
+        camera.translate(rightAxis.multiply(right).add(upAxis.multiply(up)));
+    }
+
+    /**
      * Positive yaw turns towards camera-right; positive pitch looks up.
      */
     public static void rotate(Camera camera, double yawDelta, double pitchDelta) {

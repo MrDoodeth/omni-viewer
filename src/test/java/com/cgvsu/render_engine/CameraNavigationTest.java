@@ -35,6 +35,33 @@ class CameraNavigationTest {
     }
 
     @Test
+    void panPreservesDisplacementAndMovesEyeAndTargetTogether() {
+        var camera = camera();
+        CameraNavigation.rotate(camera, Math.PI / 2, .4);
+        var position = camera.getPosition();
+        var target = camera.getTarget();
+        CameraNavigation.pan(camera, 3, 4);
+        var expected = new Vector3f(0, 4, 3);
+        assertTrue(expected.approxEquals(camera.getPosition().subtract(position)));
+        assertTrue(expected.approxEquals(camera.getTarget().subtract(target)));
+        assertEquals(5, camera.getPosition().subtract(position).length(), 1e-9);
+    }
+
+    @Test
+    void panIgnoresZeroAndRejectsNonFiniteDisplacementsWithoutChangingPose() {
+        var camera = camera();
+        var position = camera.getPosition();
+        var target = camera.getTarget();
+        CameraNavigation.pan(camera, 0, 0);
+        for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> CameraNavigation.pan(camera, invalid, 0));
+            assertThrows(IllegalArgumentException.class, () -> CameraNavigation.pan(camera, 0, invalid));
+        }
+        assertEquals(position, camera.getPosition());
+        assertEquals(target, camera.getTarget());
+    }
+
+    @Test
     void rotationPreservesEyeAndDistanceAndClampsPitch() {
         Camera camera = camera();
         CameraNavigation.rotate(camera, Math.PI / 2, 0);

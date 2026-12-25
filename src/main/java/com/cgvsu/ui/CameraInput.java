@@ -18,7 +18,7 @@ import java.util.EnumSet;
  */
 final class CameraInput {
     private static final double LOOK_SENSITIVITY = .004;
-    private static final double MOVE_SENSITIVITY = .012;
+    private static final double MOVE_SENSITIVITY = .002;
     private final StackPane viewport;
     private final SceneDocument scene;
     private final EnumSet<KeyCode> keys = EnumSet.noneOf(KeyCode.class);
@@ -134,9 +134,10 @@ final class CameraInput {
                     CameraNavigation.rotate(scene.getCamera(), dx * LOOK_SENSITIVITY, -dy * LOOK_SENSITIVITY);
                     break;
                 case MouseButton.MIDDLE:
-                    CameraNavigation.move(scene.getCamera(),
-                            0, -dx, dy,
-                            movementSpeed() * MOVE_SENSITIVITY);
+                    // От Андрея: сохраняем величину dx/dy; чувствительность теперь на пиксель,
+                    // а не на событие мыши. Знаки и зависимость от дистанции камеры прежние.
+                    double sensitivity = movementSpeed() * MOVE_SENSITIVITY;
+                    CameraNavigation.pan(scene.getCamera(), -dx * sensitivity, dy * sensitivity);
                     break;
             }
         } catch (IllegalArgumentException exception) {
@@ -146,7 +147,9 @@ final class CameraInput {
     }
 
     private void mouseReleased(MouseEvent event) {
-        if (event.getButton() == MouseButton.SECONDARY) dragging = null;
+        // От Андрея: завершаем и MMB, и RMB при отпускании именно перетаскиваемой кнопки.
+        // Отпускание другой кнопки не должно прерывать текущий жест.
+        if (event.getButton() == dragging) dragging = null;
     }
 
     private void scroll(ScrollEvent event) {

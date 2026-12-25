@@ -156,6 +156,68 @@ class ApplicationStartupTest {
                 new PickResult(canvas, x, y)));
     }
 
+    private static void mouse(StackPane viewport, javafx.event.EventType<MouseEvent> type,
+                              MouseButton button, double x, double y) {
+        boolean held = type != MouseEvent.MOUSE_RELEASED;
+        Event.fireEvent(viewport, new MouseEvent(type, x, y, x, y, button, 1,
+                false, false, false, false,
+                held && button == MouseButton.PRIMARY, held && button == MouseButton.MIDDLE,
+                held && button == MouseButton.SECONDARY, false, false, false,
+                new PickResult(viewport, x, y)));
+    }
+
+    @Test
+    void middleMousePanPreservesTotalDisplacementAcrossEventCounts() throws Exception {
+        onFx(() -> {
+            for (int events : new int[]{1, 4, 20}) {
+                var scene = new SceneDocument();
+                var viewport = new StackPane();
+                var input = new CameraInput(viewport, scene);
+                try {
+                    var camera = scene.getCamera();
+                    var position = camera.getPosition();
+                    var target = camera.getTarget();
+                    mouse(viewport, MouseEvent.MOUSE_PRESSED, MouseButton.MIDDLE, 100, 100);
+                    for (int i = 1; i <= events; i++)
+                        mouse(viewport, MouseEvent.MOUSE_DRAGGED, MouseButton.MIDDLE,
+                                100 + 40.0 * i / events, 100 + 20.0 * i / events);
+                    mouse(viewport, MouseEvent.MOUSE_RELEASED, MouseButton.MIDDLE, 140, 120);
+                    // Same 40×20-pixel gesture must preserve its length, not just its direction.
+                    var expected = new Vector3f(4.8, 2.4, 0);
+                    assertTrue(expected.approxEquals(camera.getPosition().subtract(position)), "Events: " + events);
+                    assertTrue(expected.approxEquals(camera.getTarget().subtract(target)), "Events: " + events);
+                } finally {
+                    input.dispose();
+                }
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void mouseReleaseStopsMatchingDragForMiddleAndRightButtons() throws Exception {
+        onFx(() -> {
+            for (var button : List.of(MouseButton.MIDDLE, MouseButton.SECONDARY)) {
+                var scene = new SceneDocument();
+                var viewport = new StackPane();
+                var input = new CameraInput(viewport, scene);
+                try {
+                    mouse(viewport, MouseEvent.MOUSE_PRESSED, button, 100, 100);
+                    mouse(viewport, MouseEvent.MOUSE_DRAGGED, button, 120, 110);
+                    mouse(viewport, MouseEvent.MOUSE_RELEASED, button, 120, 110);
+                    var position = scene.getCamera().getPosition();
+                    var target = scene.getCamera().getTarget();
+                    mouse(viewport, MouseEvent.MOUSE_DRAGGED, MouseButton.NONE, 150, 140);
+                    assertEquals(position, scene.getCamera().getPosition(), button.toString());
+                    assertEquals(target, scene.getCamera().getTarget(), button.toString());
+                } finally {
+                    input.dispose();
+                }
+            }
+            return null;
+        });
+    }
+
     @Test
     void middleMouseDragMovesSharedCameraAndRightMouseDragStillRotates() throws Exception {
         onFx(() -> {
