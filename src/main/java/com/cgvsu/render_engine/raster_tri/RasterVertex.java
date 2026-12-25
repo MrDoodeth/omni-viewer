@@ -9,6 +9,6 @@ import com.cgvsu.math.Vector3f;
 public record RasterVertex(double x, double y, double z, double reciprocalW,
                            Vector3f position, Vector3f normal, Vector2f uv) {
     public Vector3f getCoords(){
-        return new Vector3f((float) x, (float) y, (float) z);
+        return new Vector3f(x, y, z);
     }
 }

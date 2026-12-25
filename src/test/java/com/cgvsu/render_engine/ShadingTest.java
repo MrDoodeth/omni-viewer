@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.cgvsu.math.Matrix4f;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -20,9 +21,9 @@ class ShadingTest {
     private static final Vector3f ZERO = new Vector3f(0, 0, 0);
     private static final Vector3f NORMAL = new Vector3f(0, 0, 1);
 
-    private static float[][] depth() {
-        float[][] result = new float[8][8];
-        for (var column : result) Arrays.fill(column, Float.POSITIVE_INFINITY);
+    private static double[][] depth() {
+        double[][] result = new double[8][8];
+        for (var column : result) Arrays.fill(column, Double.POSITIVE_INFINITY);
         return result;
     }
 
@@ -68,7 +69,7 @@ class ShadingTest {
             var image = new WritableImage(8, 8);
             var depth = depth();
             new Raster().drawTriangle(image.getPixelWriter(), depth, a, b, c,
-                    new RenderSettings(false, true, false, 0x123456), texture, ZERO);
+                    new RenderSettings(false, true, false, 0x123456), texture, List.of());
             assertEquals(0xff123456, image.getPixelReader().getArgb(1, 1));
             assertEquals(0, depth[1][1]);
         }
@@ -82,7 +83,7 @@ class ShadingTest {
         for (int[] permutation : new int[][]{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}}) {
             var image = new WritableImage(8, 8);
             raster.drawTriangle(image.getPixelWriter(), depth(), vertices[permutation[0]], vertices[permutation[1]], vertices[permutation[2]],
-                    RenderSettings.DEFAULT, null, ZERO);
+                    RenderSettings.DEFAULT, null, List.of());
             assertEquals(0xff000000 | RenderSettings.DEFAULT.baseColorRgb(), image.getPixelReader().getArgb(1, 1));
             assertEquals(0, image.getPixelReader().getArgb(7, 7));
         }

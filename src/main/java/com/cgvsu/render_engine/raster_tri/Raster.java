@@ -38,7 +38,8 @@ public class Raster {
         int firstY = Math.max(0, (int) Math.ceil(Math.min(a.y(), Math.min(b.y(), c.y())) - .5));
         int lastY = Math.min(depth[0].length - 1, (int) Math.floor(Math.max(a.y(), Math.max(b.y(), c.y())) - .5));
         RasterVertex[] vertices = {a, b, c};
-        for (int y = firstY-2; y <= lastY+2; y++) {
+        // Bounds are already clipped to the buffer; expanding them can index outside it.
+        for (int y = firstY; y <= lastY; y++) {
             double sampleY = (double) (y + .5), left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
             for (int edge = 0; edge < 3; edge++) {
                 RasterVertex start = vertices[edge];
@@ -53,8 +54,10 @@ public class Raster {
             if (!Double.isFinite(left) || !Double.isFinite(right)) continue;
             int firstX = Math.max(0, (int) Math.ceil(left - .5));
             int lastX = Math.min(depth.length - 1, (int) Math.floor(right - .5));
-            for (int x = firstX-2; x <= lastX+2; x++) {
-                BarycentricCoords bc = BarycentricCoords.of(x, y, a.getCoords(), b.getCoords(), c.getCoords());
+            for (int x = firstX; x <= lastX; x++) {
+                // Scanline bounds and barycentrics must sample the same pixel centre.
+                // Sampling (x, y) here leaves dark gaps along shared triangle edges.
+                BarycentricCoords bc = BarycentricCoords.of(x + .5, sampleY, a.getCoords(), b.getCoords(), c.getCoords());
                 if (bc.alpha() < -1e-10 || bc.beta() < -1e-10 || bc.gamma() < -1e-10) continue;
                 double z = interpolate(bc, a.z(), b.z(), c.z());
                 if (!Double.isFinite(z) || z < -1 || z > 1 || z > depth[x][y]) continue;
@@ -154,13 +157,13 @@ public class Raster {
     private Vector2f interpolatePoints2(Vector2f a, Vector2f b, Vector2f c, BarycentricCoords bc){
         double x =  (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
         double y =  (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
-        return new Vector2f((float) x, (float) y);
+        return new Vector2f(x, y);
     }
     private Vector3f interpolatePoints3(Vector3f a, Vector3f b, Vector3f c, BarycentricCoords bc){
         double x =  (bc.alpha()*a.x+ bc.beta()*b.x+bc.gamma()*c.x);
         double y =  (bc.alpha()*a.y+ bc.beta()*b.y+bc.gamma()*c.y);
         double z = (bc.alpha()*a.z+ bc.beta()*b.z+bc.gamma()*c.z);
-        return new Vector3f((float) x, (float) y, (float) z);
+        return new Vector3f(x, y, z);
     }
     private Color mulColByNum(Color color, double num){
         return Color.rgb((int) (color.getRed()*num*255), (int) (color.getGreen()*num*255), (int) (color.getBlue()*num*255));
